@@ -1061,6 +1061,16 @@
         }
       }
     },
+    "A GameSir G8+ rumbles on its own motors instead, and stays silent while two are connected." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A GameSir G8+ rumbles on its own motors instead, and stays silent while two are connected."
+          }
+        }
+      }
+    },
     "A backup is being restored. Close and reopen ARMSX3, then open the link again." : {
       "localizations" : {
         "en" : {

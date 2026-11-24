@@ -4,7 +4,13 @@
 import Foundation
 
 enum RumbleTarget: Equatable {
-    case controller, phone, none
+    // `accessory`: a controller whose motors are reached over its External Accessory session, not CoreHaptics.
+    case controller, accessory, phone, none
+}
+
+// What to do with the GameSir G8+ pair after a connect or disconnect; `keep` leaves it as it is, pinned or not.
+enum GameSirPairing: Equatable {
+    case keep, pin, drop
 }
 
 enum RumbleMath {
@@ -46,11 +52,21 @@ enum RumbleMath {
         return UInt8((min(1, max(0, finite)) * 255).rounded())
     }
 
-    // Players 2-4 never get a phone stand-in; any slot outside 0-3 reaches nothing.
-    static func target(slot: Int, hasController: Bool, controllerHasHaptics: Bool, phoneHasHaptics: Bool) -> RumbleTarget {
+    // Slots outside 0-3 get nothing and only player 1 gets the phone; the paired accessory wins over haptics.
+    static func target(slot: Int, hasController: Bool, controllerHasHaptics: Bool, controllerHasAccessory: Bool = false,
+                       controllerIsSpareAccessory: Bool = false, phoneHasHaptics: Bool) -> RumbleTarget {
         guard (0..<4).contains(slot) else { return .none }
+        if hasController && controllerIsSpareAccessory { return controllerHasHaptics ? .controller : .none }
+        if hasController && controllerHasAccessory { return .accessory }
         if hasController && controllerHasHaptics { return .controller }
         return slot == 0 && phoneHasHaptics ? .phone : .none
+    }
+
+    // One accessory and one controller can only be the same G8+; a pair stays until either half leaves.
+    static func gameSirPairing(accessories: Int, controllers: Int, pinned: Bool,
+                               pinnedAccessoryStays: Bool = false, pinnedControllerStays: Bool = false) -> GameSirPairing {
+        if pinned { return pinnedAccessoryStays && pinnedControllerStays ? .keep : .drop }
+        return accessories == 1 && controllers == 1 ? .pin : .keep
     }
 
     struct ChangeGate {
