@@ -1158,18 +1158,11 @@ void compressed_zstd_serialization_file_handler::finalize(utils::serial& ar)
 		return;
 	}
 
-	auto& m_zd = m_stream->m_zd;
-
 	if (m_read_inited)
 	{
 		//ZSTD_decompressEnd(m_stream->m_zd);
-#if defined(__APPLE__) || defined(__ANDROID__)
-		// The free returns 0 on success; m_zd is the struct's member, so the destructor then frees nothing.
-		ZSTD_freeDCtx(m_zd);
-		m_zd = nullptr;
-#else
-		ensure(ZSTD_freeDCtx(m_zd));
-#endif
+		ensure(ZSTD_freeDCtx(m_stream->m_zd) == 0);
+		m_stream->m_zd = nullptr;
 		m_read_inited = false;
 		return;
 	}
