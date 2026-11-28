@@ -1508,6 +1508,21 @@ class spu_llvm_recompiler : public spu_recompiler_base, public cpu_translator
 					// Touch memory
 					utils::trigger_write_page_fault(vm::base(dest ^ (4096 / 2)));
 
+#ifdef __APPLE__
+					// Fail if the line changed after the GETLLAR, as the inline path does.
+					const u64 expected_rtime = _spu->rtime;
+
+					auto [old_res, ok] = res.fetch_op([&](u64& rval)
+					{
+						if (rval != expected_rtime)
+						{
+							return false;
+						}
+
+						rval |= 127;
+						return true;
+					});
+#else
 					auto [old_res, ok] = res.fetch_op([&](u64& rval)
 					{
 						if (rval % 128)
@@ -1518,6 +1533,7 @@ class spu_llvm_recompiler : public spu_recompiler_base, public cpu_translator
 						rval |= 127;
 						return true;
 					});
+#endif
 
 					if (!ok)
 					{
