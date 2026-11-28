@@ -3225,6 +3225,14 @@ open class MainActivityRuntime : ComponentActivity() {
                 KeyEvent.ACTION_UP -> heldKeys.remove(kc)
             }
         }
+        // The pad does nothing while XMB mode powers down: XMB mode is already off behind the black
+        // and the intro, and the library there would take the presses (Cross would start the
+        // highlighted game). After the held-key bookkeeping above, so the release of the Cross that
+        // chose Exit still clears it. The phone's volume keys stay the system's.
+        if (com.armsx2.ui.xmb.XmbShutdown.running.value) {
+            if (isVolumeKey(kc)) return false
+            return true
+        }
         // Track the active gamepad so PS2 rumble routes to its vibrator.
         if (event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
             event.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
@@ -4747,6 +4755,10 @@ open class MainActivityRuntime : ComponentActivity() {
         // Mirror the key-event routing priority so the analog stick drives every
         // surface the D-pad does.
         when {
+            // Leaving XMB mode: nothing moves in the library behind the black and the intro (the
+            // key path holds the pad the same way). The held direction's repeat stops as usual on
+            // release, since the motion itself is still read.
+            com.armsx2.ui.xmb.XmbShutdown.running.value -> {}
             com.armsx2.ui.home.LibraryKeyboard.visible.value -> {
                 // Controller search keyboard owns the stick/HAT/D-pad while it's up
                 // (this is the RP6 path — its D-pad arrives here as a HAT axis).
@@ -4955,6 +4967,8 @@ open class MainActivityRuntime : ComponentActivity() {
     }
 
     private fun handleControllerUiScroll(velocityY: Float) {
+        // Nor does the right stick scroll it while XMB mode powers down (see fireNavMove).
+        if (com.armsx2.ui.xmb.XmbShutdown.running.value) return
         if (WindowImpl.overlayVisible.value) {
             com.armsx2.ui.settings.SettingsControllerNav.setScrollVelocity(velocityY)
         } else if (com.armsx2.ui.home.HomeInputController.active()) {

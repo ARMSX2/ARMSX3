@@ -40,6 +40,10 @@ import kotlinx.coroutines.launch
  * every screen, so it stays up while XMB mode ends behind it.
  */
 object XmbShutdown {
+    /**
+     * The sequence is up. The library is behind it from the black on, so MainActivityRuntime holds
+     * the pad and the sticks until it ends (a tap still skips the intro).
+     */
     val running = mutableStateOf(false)
 
     fun start() {
