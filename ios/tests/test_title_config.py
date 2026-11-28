@@ -95,7 +95,7 @@ IOS_ONLY_TWO_SPU_THREADS = "Core:\\n  Preferred SPU Threads: 2\\n"
 IOS_ONLY_ROWS = {
     **{serial: IOS_ONLY_APPROXIMATE_XFLOAT for serial in GOD_OF_WAR_3},
     "NPUB30558": "Core:\\n  SPU loop detection: true\\n",
-    **{serial: "Core:\\n  MFC Commands Shuffling Limit: 1\\n" for serial in ("BLUS30687", "BLES01138")},
+    **{serial: "Core:\\n  MFC Commands Shuffling Limit: 1\\nVideo:\\n  Relaxed ZCULL Sync: true\\n" for serial in ("BLUS30687", "BLES01138")},
     "BLUS30837": IOS_ONLY_NO_INTERPRETER,
     "BLES01613": IOS_ONLY_NO_INTERPRETER,
     "BLUS30405": IOS_ONLY_SPU_COMPILE_PAUSE,
