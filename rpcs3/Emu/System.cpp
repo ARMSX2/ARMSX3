@@ -3669,11 +3669,23 @@ bool Emulator::Pause(bool freeze_emulation, bool show_resume_message)
 
 		auto refresh_l = [this, msg_ref, status]()
 		{
+#ifdef __ANDROID__
+			// ARMSX3: the notice fades in over a second, then the frame is drawn again only when
+			// something asks for it (android_app_state.h)
+			g_android_paused_redraw_until = get_system_time() + 1'200'000;
+#endif
+
 			while (*msg_ref && GetStatus(false) == status)
 			{
+#ifdef __ANDROID__
+				const bool redraw = get_system_time() < g_android_paused_redraw_until;
+#else
+				const bool redraw = true;
+#endif
+
 				// ARMSX3: out of sight there is nothing to draw it on, so no redraw and 4 checks a
 				// second instead of 30 (#196)
-				if (!g_android_app_backgrounded)
+				if (!g_android_app_backgrounded && redraw)
 				{
 					// Refresh Native UI
 					rsx::set_native_ui_flip();

@@ -5415,9 +5415,22 @@ extern "C" void _armsx3_kill() {
 }
 extern "C" void _armsx3_resume() { Emu.Resume(); }
 
+// A paused game draws its frame again only when asked (g_android_paused_redraw_until in
+// Emu/android_app_state.h). For a while rather than once, since a change can take a few draws:
+// ZeroFG handing the window over, a new window's swapchain being built. Harmless while the game
+// runs: the next pause sets its own.
+static void request_paused_redraw() {
+  g_android_paused_redraw_until = get_system_time() + 1'200'000;
+}
+
 // From the activity's onStart/onStop. See Emu/android_app_state.h for who reads it.
 extern "C" void _armsx3_setAppBackgrounded(bool backgrounded) {
   g_android_app_backgrounded = backgrounded;
+
+  // Back in sight over a paused game: its frame is drawn again for the window it is shown in.
+  if (!backgrounded) {
+    request_paused_redraw();
+  }
 }
 
 // For the app's "Compiling PPU modules" banner, polled twice a second while a game runs. 0 until
@@ -6853,6 +6866,7 @@ extern "C" void _armsx3_surfaceSizeChanged(int width, int height) {
 
   if (g_native_window_size.exchange(packed) != packed) {
     armsx3_android.notice("surface size now %dx%d", width, height);
+    request_paused_redraw();
   }
 }
 
@@ -6951,6 +6965,9 @@ extern "C" bool _armsx3_surfaceEvent(JNIEnv *env, jobject surface, jint event) {
                            prevWindow, newWindow);
     }
 
+    // A paused game's frame, drawn on the window it now has.
+    request_paused_redraw();
+
     if (event == 0 && g_paused_by_surface_loss && Emu.IsPaused()) {
       g_paused_by_surface_loss = false;
       Emu.Resume();
@@ -6996,17 +7013,29 @@ extern "C" void _armsx3_setPadSensor(int port, int x, int y, int z, int g) {
 // Device temperatures, pushed from the app layer -- see the note in overlay_perf_metrics.h for
 // why discovery lives there and not here. Values are degrees Celsius, or the 'none' sentinel.
 extern "C" void _armsx3_setThermals(float cpu, float gpu, float battery, bool show) {
+  // The readings come all the time; only showing or hiding them redraws a paused game.
+  const bool shown_before = rsx::overlays::thermals::g_show;
   rsx::overlays::thermals::g_cpu = cpu;
   rsx::overlays::thermals::g_gpu = gpu;
   rsx::overlays::thermals::g_battery = battery;
   rsx::overlays::thermals::g_show = show;
+
+  if (shown_before != show) {
+    request_paused_redraw();
+  }
 }
 
 // Where the letterboxed image sits in a portrait window, plus the cutout inset to clear once
 // it is at the top. See rsx::apply_render_position, which ignores landscape windows.
 extern "C" void _armsx3_setRenderPosition(bool portraitTop, int topInset) {
-  rsx::g_render_top_portrait = portraitTop ? 1 : 0;
-  rsx::g_render_top_inset = topInset > 0 ? static_cast<u32>(topInset) : 0;
+  const u32 top = portraitTop ? 1 : 0;
+  const u32 inset = topInset > 0 ? static_cast<u32>(topInset) : 0;
+
+  if (rsx::g_render_top_portrait != top || rsx::g_render_top_inset != inset) {
+    rsx::g_render_top_portrait = top;
+    rsx::g_render_top_inset = inset;
+    request_paused_redraw();
+  }
 }
 
 // Cardboard VR: the picture twice, side by side, for a phone in a VR headset (VKPresent.cpp,
@@ -7022,7 +7051,11 @@ extern "C" void _armsx3_setCardboardVr(bool on, int size, int spacing, int verti
   const u32 s = static_cast<u32>(std::clamp(size, 20, 100));
   const u32 sp = static_cast<u32>(std::clamp(spacing, -100, 100) + 128);
   const u32 v = static_cast<u32>(std::clamp(vertical, -100, 100) + 128);
-  g_cardboard_vr = (on ? 0x8000'0000u : 0u) | (v << 16) | (sp << 8) | s;
+  const u32 packed = (on ? 0x8000'0000u : 0u) | (v << 16) | (sp << 8) | s;
+
+  if (g_cardboard_vr.exchange(packed) != packed) {
+    request_paused_redraw();
+  }
 }
 
 // Set every port's controller class at once, and make it take effect now.
@@ -8747,6 +8780,9 @@ extern "C" bool _armsx3_settingsSet(std::string_view path,
     return false;
   }
 
+  // The app re-pushes every remembered value on each change, so only a real change redraws.
+  const bool changed = decoded != root->to_string();
+
   if (!root->from_string(decoded, !Emu.IsStopped())) {
     armsx3_android.error("settingsSet: node %s does not accept value '%s'", path,
                         decoded);
@@ -8754,6 +8790,12 @@ extern "C" bool _armsx3_settingsSet(std::string_view path,
   }
 
   save_global_cfg_edit({.path = std::string(path), .value = decoded});
+
+  // Changed over a paused game, in its in-game menu: the frame behind it is drawn with the change
+  // (the output scaling, a shader, ZeroFG).
+  if (changed) {
+    request_paused_redraw();
+  }
 
   // The overlays own live objects built from the config; they are not re-read
   // per frame. reset_*_overlay() is what applies a change to the running one
