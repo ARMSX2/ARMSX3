@@ -530,8 +530,10 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 		m_swapchain_dims.height = m_swapchain->get_height();
 	}
 
-	// ZeroFG's own device on this GPU, now that this one is up. Never fails this one: any problem
-	// leaves ZeroFG off and logged. The window is offered to it on the first present (flip).
+	// ZeroFG's own device on this GPU, now that this one is up, when ZeroFG is on. Never fails this one:
+	// any problem leaves ZeroFG off and logged. The window is offered to it on the first present (flip).
+	// ZeroFG keeps this device's details either way: switched on later in the game, its device comes up
+	// then, and it goes again when switched off (zerofg_update_authority).
 	{
 		const vk::physical_device& gpu = m_device->gpu();
 		VkPhysicalDeviceProperties gpu_props{};

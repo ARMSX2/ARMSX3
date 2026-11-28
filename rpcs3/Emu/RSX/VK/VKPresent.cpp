@@ -83,6 +83,19 @@ void VKGSRender::zerofg_update_authority()
 		return;
 	}
 
+	// ARMSX3: ZeroFG's device B exists only while ZeroFG is on. Switched on in game, it comes up here, before
+	// the swapchain is rebuilt for it below. Switched off, it goes once the window is this renderer's again:
+	// the swapchain rebuilt without ZeroFG and nothing connected, so no frame of this or an earlier flip
+	// still feeds it (the release also waits for this device to go idle).
+	if (wanted)
+	{
+		VKZeroFG::BringUpForSetting();
+	}
+	else if (m_swapchain_zerofg == wanted && !wsi->is_offscreen() && !VKZeroFG::Connected())
+	{
+		VKZeroFG::ReleaseForSetting();
+	}
+
 	if (m_swapchain_zerofg != wanted)
 	{
 		// ZeroFG was switched on or off in game, and the swapchain was built for the other state: its

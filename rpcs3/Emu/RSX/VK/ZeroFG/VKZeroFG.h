@@ -35,8 +35,9 @@
 namespace VKZeroFG
 {
 	/// Asked by GSDeviceVK::SelectDeviceExtensions: whether the GS device should carry what the
-	/// handoff needs from it (AHardwareBuffers, sync files, synchronization2). True only while
-	/// ZeroFG is built in and switched on.
+	/// handoff needs from it (AHardwareBuffers, sync files, synchronization2). ARMSX3: true whenever
+	/// ZeroFG is built in, on or off, so it can be switched on in game; device B exists only while
+	/// it is on (OnDeviceCreated, BringUpForSetting, ReleaseForSetting).
 	bool WantsSourceHandoff();
 
 	/// What the GS device enabled for the handoff: all of it, or nothing.
@@ -45,8 +46,8 @@ namespace VKZeroFG
 
 	/// The API version GSDeviceVK creates its instance with. Device B is created from the GS instance
 	/// too, because it presents on the GS device's surface (Android lets one surface connect a window
-	/// at a time), and it needs 1.3: [base] is raised to 1.3 while ZeroFG is switched on and the
-	/// loader has it. The GS device itself uses nothing past [base].
+	/// at a time), and it needs 1.3: [base] is raised to 1.3 where the loader has it (ARMSX3: at every
+	/// boot, so ZeroFG can be switched on in game). The GS device itself uses nothing past [base].
 	u32 InstanceApiVersion(u32 base);
 
 	/// The GS device ZeroFG takes frames from (device A).
@@ -64,8 +65,19 @@ namespace VKZeroFG
 	/// Called once from GSDeviceVK after its device and swap chain came up, on the GS thread
 	/// before it submits anything. When the user setting EmuCore/GS/ZeroFGEnabled is on, creates
 	/// device B on the same GPU, the engine on it, and qualifies the handoff from [source]. Any
-	/// failure leaves ZeroFG off and logs why; it never fails the GS device.
+	/// failure leaves ZeroFG off and logs why; it never fails the GS device. ARMSX3: [source] is kept,
+	/// ZeroFG on or off, for BringUpForSetting.
 	void OnDeviceCreated(const SourceDevice& source);
+
+	/// ARMSX3, on the GS thread at a flip, before the swap chain is rebuilt for ZeroFG: switched on in
+	/// a game that started with it off (or after ReleaseForSetting), brings device B, the engine, the
+	/// handoff and the presenter up from the source OnDeviceCreated kept. One try per switch-on.
+	void BringUpForSetting();
+
+	/// ARMSX3, on the GS thread at a flip, once ZeroFG is switched off and the window is the GS
+	/// device's again (its swap chain rebuilt without ZeroFG, nothing connected): releases device B
+	/// and everything on it, so nothing of ZeroFG stays in the session while it is off.
+	void ReleaseForSetting();
 
 	/// Releases the engine, device B and its instance. Safe to call when never brought up.
 	void Shutdown();

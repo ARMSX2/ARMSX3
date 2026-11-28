@@ -543,6 +543,16 @@ namespace VKZeroFG
 		State s_state;
 		// Set by GSDeviceVK::SelectDeviceExtensions for the device it is creating.
 		std::atomic<bool> s_source_handoff{false};
+		// The GS device as OnDeviceCreated last saw it: switched on later in the game, device B comes up from it
+		// (BringUpForSetting). Under s_mutex.
+		SourceDevice s_boot_source{};
+		bool s_have_boot_source = false;
+		// Device B was tried since ZeroFG was last switched on: a failure is not retried on every flip, only after
+		// ZeroFG is switched off and on again. Written under s_mutex; read without it by the flip's quick checks.
+		std::atomic<bool> s_bringup_tried{false};
+		// Device B exists (it may be up without the rest, after a failed handoff or presenter). Written under
+		// s_mutex; read without it, so a flip with ZeroFG off and nothing up costs no lock.
+		std::atomic<bool> s_device_b_up{false};
 #if ZEROFG_WITH_HOST_KIT
 		// The output settings the Post reads, written by the GS thread with each captured frame.
 		std::mutex s_paint_mutex;
@@ -646,6 +656,7 @@ namespace VKZeroFG
 			s.device = VK_NULL_HANDLE;
 			s.ifn = {};
 			s.dfn = {};
+			s_device_b_up.store(false, std::memory_order_release);
 		}
 
 		/// Device B is created from the GS device's instance and GPU: it presents
@@ -996,10 +1007,21 @@ namespace VKZeroFG
 			}
 		}
 
+		/// A handoff's self-test submits to device A's queue. At boot nothing else does yet; switched on in game,
+		/// the renderer, the offloader and the texture cache's flushes submit there too, so the test takes their
+		/// lock, as every other submit to that queue does (WaitIdleA).
+		bool SelfTestLocked(ZeroFGDeviceHandoff& handoff)
+		{
+			vk::acquire_global_submit_lock();
+			const bool ok = handoff.SelfTest();
+			vk::release_global_submit_lock();
+			return ok;
+		}
+
 		/// Devices A and B as the presenter and the handoff see them, then the handoff's startup
 		/// self-test: a pattern copied on device A into an AHardwareBuffer, read back on device B,
-		/// checked texel for texel, at two sizes. Runs on the GS thread before it submits anything,
-		/// so nothing else is using device A's queue meanwhile.
+		/// checked texel for texel, at two sizes. Runs on the GS thread, at boot or when ZeroFG is
+		/// switched on in game; its submits to device A's queue take the renderer's lock (SelfTestLocked).
 		bool QualifyHandoffLocked(const SourceDevice& source, std::string* why)
 		{
 			using xe::ui::vulkan::VulkanDevice;
@@ -1055,7 +1077,7 @@ namespace VKZeroFG
 
 			// The handoff lives on: the presenter consumes it once a window is connected and it is armed.
 			s.handoff = std::make_unique<ZeroFGDeviceHandoff>(s.kit_device_a.get(), s.kit_device_b.get());
-			if (!s.handoff->SelfTest())
+			if (!SelfTestLocked(*s.handoff))
 			{
 				WaitIdleA([&] { s.kit_device_a->vkDeviceWaitIdle()(source.device); });
 				s.dfn.DeviceWaitIdle(s.device);
@@ -1071,7 +1093,7 @@ namespace VKZeroFG
 			// RPCS3's overlay layer travels on a handoff of their own, which never holds the Source back (published without a
 			// consumer). Its failure only leaves ZeroGS without the HUD layer.
 			s.hud_handoff = std::make_unique<ZeroFGDeviceHandoff>(s.kit_device_a.get(), s.kit_device_b.get());
-			if (!s.hud_handoff->SelfTest())
+			if (!SelfTestLocked(*s.hud_handoff))
 			{
 				WaitIdleA([&] { s.kit_device_a->vkDeviceWaitIdle()(source.device); });
 				s.dfn.DeviceWaitIdle(s.device);
@@ -3000,8 +3022,10 @@ namespace VKZeroFG
 
 	bool WantsSourceHandoff()
 	{
-		// Without the presenter in the build nothing would use the handoff. Asked whether ZeroFG is on or off at boot:
-		// device A is prepared for it either way, so turning ZeroFG on in game needs no restart (OnDeviceCreated).
+		// Without the presenter in the build nothing would use the handoff. ARMSX3: asked at every boot, ZeroFG on
+		// or off, so it can be switched on later in the game. What that costs while ZeroFG is off is a capability,
+		// not work: the GS instance is made at 1.3 where the loader has it, and the GS device enables
+		// VK_KHR_external_semaphore_fd where it has it. Device B itself exists only while ZeroFG is on.
 		return ZEROFG_WITH_HOST_KIT;
 	}
 
@@ -3027,63 +3051,125 @@ namespace VKZeroFG
 		return std::max(base, VK_API_VERSION_1_3);
 	}
 
+	namespace
+	{
+		/// Device B, the engine on it, the handoff and the presenter, from the GS device [source]. Under s_mutex,
+		/// after DestroyLocked. A failure leaves ZeroFG off for this attempt and logs why; it never touches the GS
+		/// device. Tried once per switch-on (s_bringup_tried).
+		void BringUpLocked(const SourceDevice& source)
+		{
+			s_bringup_tried.store(true, std::memory_order_release);
+			Common::Timer timer;
+			zerofg::Capabilities caps;
+			std::string summary;
+			std::string backend;
+			std::string why;
+			if (!UseSourceInstanceLocked(source, &why) || !CreateDeviceLocked(&caps, &summary, &why) ||
+				!CreateEngineLocked(caps, &backend, &why))
+			{
+				DestroyLocked();
+				s_state.status = fmt::format("ZeroFG: unavailable, {}", why);
+				s_unavailable.store(true, std::memory_order_relaxed);
+				WARNING_LOG("{}", s_state.status);
+				return;
+			}
+			s_device_b_up.store(s_state.device != VK_NULL_HANDLE, std::memory_order_release);
+			INFO_LOG("ZeroFG: device B ready in {:.1f} ms: {}; engine {} ({}) built for {}x{}.", timer.GetTimeMilliseconds(),
+				summary, ModeName(s_state.engine_mode), backend, PROBE_WIDTH, PROBE_HEIGHT);
+			s_state.multiplier_logged = false; // each boot logs the multiplier it starts with
+
+#if ZEROFG_WITH_HOST_KIT
+			Common::Timer handoff_timer;
+			s_state.handoff_qualified = QualifyHandoffLocked(source, &why);
+			if (!s_state.handoff_qualified)
+			{
+				s_state.status = fmt::format("ZeroFG: device B ready ({}), handoff unavailable: {}", backend, why);
+				s_unavailable.store(true, std::memory_order_relaxed);
+				WARNING_LOG("{}", s_state.status);
+				return;
+			}
+			INFO_LOG("ZeroFG: the handoff qualified in {:.1f} ms.", handoff_timer.GetTimeMilliseconds());
+			if (!CreatePresenterLocked(&why))
+			{
+				s_state.status = fmt::format("ZeroFG: device B ready ({}), presenter unavailable: {}", backend, why);
+				s_unavailable.store(true, std::memory_order_relaxed);
+				WARNING_LOG("{}", s_state.status);
+				return;
+			}
+			s_state.status = fmt::format("ZeroFG: ready ({}), waiting for the window", backend);
+			INFO_LOG("ZeroFG: presenter created.");
+#else
+			s_state.status = fmt::format("ZeroFG: device B ready ({}), no presenter in this build", backend);
+			s_unavailable.store(true, std::memory_order_relaxed);
+#endif
+		}
+	} // namespace
+
 	void OnDeviceCreated(const SourceDevice& source)
 	{
 		std::unique_lock lock(s_mutex);
 		// A recreated GS device brings device B up again from nothing.
 		DestroyLocked();
 		s_unavailable.store(false, std::memory_order_relaxed);
+		s_boot_source = source;
+		s_have_boot_source = true;
+		s_bringup_tried.store(false, std::memory_order_release);
 
-		// Device B comes up at boot even with ZeroFG off: it then stays off the window (every frame path checks
-		// ZEROFG_USER_ENABLED) until it is turned on in game, which then needs no restart.
-		Common::Timer timer;
-		zerofg::Capabilities caps;
-		std::string summary;
-		std::string backend;
-		std::string why;
-		if (!UseSourceInstanceLocked(source, &why) || !CreateDeviceLocked(&caps, &summary, &why) ||
-			!CreateEngineLocked(caps, &backend, &why))
+		// ARMSX3: device B only while ZeroFG is on. Off at boot, nothing of it exists; switched on later in the
+		// game, it comes up then (BringUpForSetting), and it goes again when switched off (ReleaseForSetting).
+		if (!ZEROFG_USER_ENABLED)
 		{
+			s_state.status = "ZeroFG: off";
+			return;
+		}
+
+		BringUpLocked(source);
+	}
+
+	void BringUpForSetting()
+	{
+		// Every flip while ZeroFG is on: nothing to do once device B is up or was tried for this switch-on.
+		if (!ZEROFG_USER_ENABLED || s_device_b_up.load(std::memory_order_acquire) ||
+			s_bringup_tried.load(std::memory_order_acquire))
+			return;
+		std::unique_lock lock(s_mutex);
+		if (!ZEROFG_USER_ENABLED || s_state.device != VK_NULL_HANDLE || !s_have_boot_source ||
+			s_bringup_tried.load(std::memory_order_acquire))
+			return;
+		INFO_LOG("ZeroFG: switched on in game, bringing device B up.");
+		DestroyLocked();
+		s_unavailable.store(false, std::memory_order_relaxed);
+		BringUpLocked(s_boot_source);
+	}
+
+	void ReleaseForSetting()
+	{
+		// Every flip while ZeroFG is off: nothing to do unless device B is up or a switch-on was tried.
+		if (ZEROFG_USER_ENABLED ||
+			(!s_device_b_up.load(std::memory_order_acquire) && !s_bringup_tried.load(std::memory_order_acquire)))
+			return;
+		std::unique_lock lock(s_mutex);
+		if (ZEROFG_USER_ENABLED)
+			return;
+		// Switched on again later, device B is tried again.
+		s_bringup_tried.store(false, std::memory_order_release);
+		s_unavailable.store(false, std::memory_order_relaxed);
+		if (s_state.engine || s_state.device != VK_NULL_HANDLE)
+		{
+			Common::Timer timer;
 			DestroyLocked();
-			s_state.status = fmt::format("ZeroFG: unavailable, {}", why);
-			s_unavailable.store(true, std::memory_order_relaxed);
-			WARNING_LOG("{}", s_state.status);
-			return;
+			INFO_LOG("ZeroFG: switched off in game, device B released in {:.1f} ms.", timer.GetTimeMilliseconds());
 		}
-		INFO_LOG("ZeroFG: device B ready in {:.1f} ms: {}; engine {} ({}) built for {}x{}.", timer.GetTimeMilliseconds(),
-			summary, ModeName(s_state.engine_mode), backend, PROBE_WIDTH, PROBE_HEIGHT);
-		s_state.multiplier_logged = false; // each boot logs the multiplier it starts with
-
-#if ZEROFG_WITH_HOST_KIT
-		Common::Timer handoff_timer;
-		s_state.handoff_qualified = QualifyHandoffLocked(source, &why);
-		if (!s_state.handoff_qualified)
-		{
-			s_state.status = fmt::format("ZeroFG: device B ready ({}), handoff unavailable: {}", backend, why);
-			s_unavailable.store(true, std::memory_order_relaxed);
-			WARNING_LOG("{}", s_state.status);
-			return;
-		}
-		INFO_LOG("ZeroFG: the handoff qualified in {:.1f} ms.", handoff_timer.GetTimeMilliseconds());
-		if (!CreatePresenterLocked(&why))
-		{
-			s_state.status = fmt::format("ZeroFG: device B ready ({}), presenter unavailable: {}", backend, why);
-			s_unavailable.store(true, std::memory_order_relaxed);
-			WARNING_LOG("{}", s_state.status);
-			return;
-		}
-		s_state.status = fmt::format("ZeroFG: ready ({}), waiting for the window", backend);
-		INFO_LOG("ZeroFG: presenter created.");
-#else
-		s_state.status = fmt::format("ZeroFG: device B ready ({}), no presenter in this build", backend);
-		s_unavailable.store(true, std::memory_order_relaxed);
-#endif
+		s_state.status = "ZeroFG: off";
 	}
 
 	void Shutdown()
 	{
 		std::unique_lock lock(s_mutex);
 		DestroyLocked();
+		// The GS device goes with this renderer: a later switch-on waits for the next one's OnDeviceCreated.
+		s_have_boot_source = false;
+		s_bringup_tried.store(false, std::memory_order_release);
 	}
 
 	bool IsActive()
@@ -3704,6 +3790,8 @@ namespace VKZeroFG
 	bool SourceHandoffEnabled() { return false; }
 	u32 InstanceApiVersion(u32 base) { return base; }
 	void OnDeviceCreated(const SourceDevice&) {}
+	void BringUpForSetting() {}
+	void ReleaseForSetting() {}
 	void Shutdown() {}
 	bool IsActive() { return false; }
 	bool Unavailable() { return false; }
