@@ -1334,6 +1334,16 @@ namespace rsx
 					m_ctx->program.fragment_program.texture_params[i].bias[2] += (subpixel_bias * m_ctx->program.fragment_program.texture_params[i].scale[2]);
 				}
 			}
+#ifdef __APPLE__
+			else if (sampler_descriptors[i]->image_type == rsx::texture_dimension_extended::texture_dimension_1d ||
+				sampler_descriptors[i]->image_type == rsx::texture_dimension_extended::texture_dimension_2d)
+			{
+				// A coordinate exactly on a texel boundary has to pick the lower texel, as the hardware does
+				auto& params = m_ctx->program.fragment_program.texture_params[i];
+				params.bias[0] -= params.scale[0] / (512.f * std::max<u16>(tex.width(), 1));
+				params.bias[1] -= params.scale[1] / (512.f * std::max<u16>(tex.height(), 1));
+			}
+#endif
 
 			if (RSX(m_ctx)->get_backend_config().supports_hw_msaa && sampler_descriptors[i]->samples > 1)
 			{
