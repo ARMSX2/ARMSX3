@@ -2407,6 +2407,19 @@ spu_thread::spu_thread(utils::serial& ar, lv2_spu_group* group)
 
 	serialize_common(ar);
 
+#ifdef __APPLE__
+	// The shuffle countdown is not saved, and without it a queued command never runs after a load
+	if (mfc_size && g_cfg.core.mfc_transfers_shuffling)
+	{
+		mfc_queued_ops_timeout = g_cfg.core.mfc_shuffling_instructions;
+
+		if (g_cfg.core.spu_decoder != spu_decoder_type::llvm)
+		{
+			state += cpu_flag::pending;
+		}
+	}
+#endif
+
 	raddr = ::narrow<u32>(ar.pop<u64>());
 
 	if (raddr)
