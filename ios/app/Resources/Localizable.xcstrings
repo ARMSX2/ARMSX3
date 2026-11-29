@@ -1481,6 +1481,16 @@
         }
       }
     },
+    "ARMSX3 couldn't save your Discord sign-in, so you'll need to sign in again next time." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ARMSX3 couldn't save your Discord sign-in, so you'll need to sign in again next time."
+          }
+        }
+      }
+    },
     "ARMSX3 couldn't use the Bind address set in Network. Set it back to 0.0.0.0, then try again." : {
       "localizations" : {
         "en" : {
@@ -2794,6 +2804,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connect a controller to change buttons."
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting…"
           }
         }
       }
@@ -4204,12 +4234,72 @@
         }
       }
     },
+    "Discord" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discord"
+          }
+        }
+      }
+    },
+    "Discord isn't in this build" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discord isn't in this build"
+          }
+        }
+      }
+    },
+    "Discord sign-in didn't finish. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discord sign-in didn't finish. Try again."
+          }
+        }
+      }
+    },
     "Files › ARMSX3 › Recordings" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Files › ARMSX3 › Recordings"
+          }
+        }
+      }
+    },
+    "Friends in ARMSX3" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Friends in ARMSX3"
+          }
+        }
+      }
+    },
+    "Friends show here once ARMSX3 is connected to Discord." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Friends show here once ARMSX3 is connected to Discord."
+          }
+        }
+      }
+    },
+    "In the library" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the library"
           }
         }
       }
@@ -4224,12 +4314,92 @@
         }
       }
     },
+    "None of your Discord friends have ARMSX3 open right now." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None of your Discord friends have ARMSX3 open right now."
+          }
+        }
+      }
+    },
+    "Only in builds that include it. Discord's closed-source SDK, under Discord's developer terms. Ships as its own framework, loaded at runtime with dlopen through ARMSX3Discord.framework (MIT) and never linked into ARMSX3. The open-source notices it carries are in License-Notices.txt in the app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only in builds that include it. Discord's closed-source SDK, under Discord's developer terms. Ships as its own framework, loaded at runtime with dlopen through ARMSX3Discord.framework (MIT) and never linked into ARMSX3. The open-source notices it carries are in License-Notices.txt in the app."
+          }
+        }
+      }
+    },
     "Removed." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Removed."
+          }
+        }
+      }
+    },
+    "Show the Game in My Status" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the Game in My Status"
+          }
+        }
+      }
+    },
+    "Show your Discord friends what you're playing. ARMSX3 opens the Discord app, or the browser if it isn't installed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show your Discord friends what you're playing. ARMSX3 opens the Discord app, or the browser if it isn't installed."
+          }
+        }
+      }
+    },
+    "Sign In with Discord" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In with Discord"
+          }
+        }
+      }
+    },
+    "Sign out of Discord?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out of Discord?"
+          }
+        }
+      }
+    },
+    "Signed in to Discord." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in to Discord."
+          }
+        }
+      }
+    },
+    "Status" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
           }
         }
       }
@@ -14957,6 +15127,16 @@
         }
       }
     },
+    "This copy of ARMSX3 was built without Discord's SDK, so it can't show your game on Discord." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This copy of ARMSX3 was built without Discord's SDK, so it can't show your game on Discord."
+          }
+        }
+      }
+    },
     "This deletes %@ and everything installed with it. Save data stored separately is not touched. This cannot be undone." : {
       "localizations" : {
         "en" : {
@@ -16366,6 +16546,16 @@
         }
       }
     },
+    "Waiting for Discord…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for Discord…"
+          }
+        }
+      }
+    },
     "Waiting for SideStore…" : {
       "localizations" : {
         "en" : {
@@ -16552,6 +16742,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "What's new"
+          }
+        }
+      }
+    },
+    "When this is off, the member list says Playing ARMSX3 instead of the game. Your status clears while ARMSX3 is in the background." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When this is off, the member list says Playing ARMSX3 instead of the game. Your status clears while ARMSX3 is in the background."
           }
         }
       }
@@ -16822,6 +17022,16 @@
         }
       }
     },
+    "Your Discord sign-in expired. Sign in again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Discord sign-in expired. Sign in again."
+          }
+        }
+      }
+    },
     "Your imported file was rejected, so this one was used." : {
       "localizations" : {
         "en" : {
@@ -16898,6 +17108,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your place is saved automatically first."
+          }
+        }
+      }
+    },
+    "Your status stops showing ARMSX3, and you'll need to sign in again to bring it back." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your status stops showing ARMSX3, and you'll need to sign in again to bring it back."
           }
         }
       }

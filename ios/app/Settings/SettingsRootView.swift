@@ -10,7 +10,7 @@ extension SettingsPaneKind {
     // Derived from the title, never written down.
     var navigationKey: String { title.lowercased().filter { $0.isLetter || $0.isNumber } }
 
-    static let emulationPanes: [SettingsPaneKind] = [.renderer, .shaders, .cpu, .audio, .sounds, .performance, .fixes, .network, .rpcn]
+    static let emulationPanes: [SettingsPaneKind] = [.renderer, .shaders, .cpu, .audio, .sounds, .performance, .fixes, .network, .rpcn, .discord]
     static let controlPanes: [SettingsPaneKind] = [.controllers, .hotkeys, .skins, .background]
     static let managePanes: [SettingsPaneKind] = [.presets, .all, .backup, .jitDevice, .diagnostics, .about]
     static let rootPanes = emulationPanes + controlPanes + managePanes
@@ -279,6 +279,8 @@ struct SettingsScreen: View {
                                   onBack: { if !path.isEmpty { path.removeLast() }; return true })
                 } else if pane == .rpcn {
                     RpcnPane(controller: controller, onBack: { if !path.isEmpty { path.removeLast() }; return true })
+                } else if pane == .discord {
+                    DiscordPane(controller: controller, onBack: { if !path.isEmpty { path.removeLast() }; return true })
                 } else if pane == .diagnostics {
                     DiagnosticsPane(path: $path, controller: controller)
                 } else if pane == .about {
@@ -315,7 +317,7 @@ struct SettingsScreen: View {
     // The fixed pane list: it never renders empty, only its trailing counts vary.
     @ViewBuilder private var rootList: some View {
         // RPCN is not in a game's host: the account is global, and a sign-in mid-game would race the game's own session.
-        paneCard(model.fromGameHost ? SettingsPane.emulationPanes.filter { $0 != .rpcn } : SettingsPane.emulationPanes,
+        paneCard(model.fromGameHost ? SettingsPane.emulationPanes.filter { $0 != .rpcn && $0 != .discord } : SettingsPane.emulationPanes,
                  title: String(localized: "Emulation"))
         paneCard(SettingsPane.controlPanes, title: String(localized: "Controls"))
         // JIT and Device is not in a game's host, where nothing in it can change.
