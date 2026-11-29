@@ -220,9 +220,10 @@ import UIKit
     /// Where `entry` was left, in ms; 0 for the start.
     func resumeAt(_ entry: Entry) -> Int { resume[entry.key] ?? 0 }
 
-    /// Remembers where `key` was left; near either end it starts from the beginning next time.
-    func saveResume(_ key: String, positionMs: Int, durationMs: Int) {
-        XmbVideoRules.saveResume(key, positionMs: positionMs, durationMs: durationMs, marks: &resume, order: &resumeOrder)
+    /// Remembers where `key` was left, however near either end: a video stopped anywhere starts there next time. 0 when
+    /// it played to its end, the one thing that forgets its place.
+    func saveResume(_ key: String, positionMs: Int) {
+        XmbVideoRules.saveResume(key, positionMs: positionMs, marks: &resume, order: &resumeOrder)
         UserDefaults.standard.set(try? JSONEncoder().encode(resumeOrder.map { [$0, String(resume[$0] ?? 0)] }), forKey: Keys.resume)
     }
 
@@ -287,9 +288,10 @@ import UIKit
 
 /// The parts of the store with no I/O, so they can be checked on their own.
 enum XmbVideoRules {
-    /// Android keeps the last 200 places, dropping the oldest, and none within 10 s of the start or 15 s of the end.
-    static func saveResume(_ key: String, positionMs: Int, durationMs: Int, marks: inout [String: Int], order: inout [String]) {
-        if positionMs < 10_000 || (durationMs > 0 && positionMs > durationMs - 15_000) {
+    /// Android keeps the last 200 places, dropping the oldest, wherever a video was left, a clip of a few seconds too.
+    /// Under a second in is still its start.
+    static func saveResume(_ key: String, positionMs: Int, marks: inout [String: Int], order: inout [String]) {
+        if positionMs < 1_000 {
             marks[key] = nil
             order.removeAll { $0 == key }
         } else {

@@ -328,15 +328,21 @@ object XmbVideos {
     fun resumeAt(entry: Entry): Long =
         runCatching { JSONObject(MainActivityRuntime.prefs.getString(ResumeKey, "{}")).optLong(entry.key) }.getOrDefault(0L)
 
-    /** Remember where [key] was left; near either end it starts from the beginning next time. */
-    fun saveResume(key: String, positionMs: Long, durationMs: Long) {
+    /**
+     * Remember where [key] was left, however near either end: a video stopped anywhere starts there
+     * next time, a clip of a few seconds too. Under a second in is still its start.
+     */
+    fun saveResume(key: String, positionMs: Long) {
         val o = runCatching { JSONObject(MainActivityRuntime.prefs.getString(ResumeKey, "{}")) }.getOrDefault(JSONObject())
-        if (positionMs < 10_000 || (durationMs > 0 && positionMs > durationMs - 15_000)) o.remove(key) else o.put(key, positionMs)
+        if (positionMs < 1_000) o.remove(key) else o.put(key, positionMs)
         // The last 200 only, as the console keeps a few.
         val keys = o.keys().asSequence().toList()
         if (keys.size > 200) keys.take(keys.size - 200).forEach { o.remove(it) }
         MainActivityRuntime.prefs.edit { putString(ResumeKey, o.toString()) }
     }
+
+    /** [key] played to its end, the one thing that forgets its place: it starts from the beginning next time. */
+    fun forgetResume(key: String) = saveResume(key, 0)
 
     /** The console's Screen Mode, kept for every video: 0 Normal, 1 Full Screen (until one is picked), 2 Zoom, 3 Original. */
     fun screenMode(): Int = MainActivityRuntime.prefs.getInt(ScreenModeKey, 1).coerceIn(0, 3)
@@ -762,6 +768,9 @@ internal fun XmbVideoPlayer(
     val player = remember(entry.key) { MediaPlayer() }
     // Released last: the effects below are let go of first and still read where it was.
     DisposableEffect(entry.key) { onDispose { player.release() } }
+    // Android's player played the video to its end, and it has not been played or moved since: left
+    // then, it keeps no place (its place would be its end).
+    val ended = remember(entry.key) { booleanArrayOf(false) }
     // The player of the video on now, for the surface's callbacks, made once for the first video.
     val active = remember { arrayOfNulls<MediaPlayer>(1) }
     active[0] = player.takeIf { ffmpeg == false }
@@ -860,14 +869,17 @@ internal fun XmbVideoPlayer(
             }
             player.setOnCompletionListener {
                 playing = false
-                XmbVideos.saveResume(entry.key, 0, 0)
+                ended[0] = true
+                XmbVideos.forgetResume(entry.key)
                 poke()
             }
             player.setOnPreparedListener { p ->
                 duration = p.duration.toLong().coerceAtLeast(0)
                 val at = if (first) 0L else XmbVideos.resumeAt(entry)
                 first = false
-                if (at > 0) p.seekTo(at, MediaPlayer.SEEK_CLOSEST_SYNC)
+                // Back on the very frame it was left on, as FFmpeg's player comes back: the key
+                // frame nearest it can be seconds off, on a short clip its start.
+                if (at > 0) p.seekTo(at, MediaPlayer.SEEK_CLOSEST)
                 route[0]?.let { runCatching { p.setSurface(it) } }
                 p.start()
                 playing = true
@@ -876,7 +888,7 @@ internal fun XmbVideoPlayer(
             player.prepareAsync()
         }.onFailure { ffmpeg = true }
         onDispose {
-            runCatching { if (duration > 0 && ffmpeg == false) XmbVideos.saveResume(entry.key, player.currentPosition.toLong(), duration) }
+            runCatching { if (duration > 0 && ffmpeg == false && !ended[0]) XmbVideos.saveResume(entry.key, player.currentPosition.toLong()) }
             runCatching { player.stop() }
             runCatching { player.setSurface(null) }
         }
@@ -932,8 +944,11 @@ internal fun XmbVideoPlayer(
             android.util.Log.i("XmbVideo", "FFmpeg player $handle closed")
             if (handle != 0L) {
                 runCatching {
+                    // At its end it starts from the beginning next time, even when left before the
+                    // check below has seen the end; anywhere else, where it was.
                     val now = core().xmbPlayer(handle, 4, 0)
-                    if (core().xmbPlayer(handle, 6, 0) != 2L && duration > 0) XmbVideos.saveResume(entry.key, now, duration)
+                    if (core().xmbPlayer(handle, 6, 0) == 2L) XmbVideos.forgetResume(entry.key)
+                    else if (duration > 0) XmbVideos.saveResume(entry.key, now)
                 }
                 // Closed off the main thread: it waits for the decoder, which can be inside a read
                 // from a slow drive. Its sound goes quiet at once.
@@ -954,13 +969,13 @@ internal fun XmbVideoPlayer(
                 val state = core().xmbPlayer(h, 6, 0)
                 if (playing && state == 2L) {
                     playing = false
-                    XmbVideos.saveResume(entry.key, 0, 0)
+                    XmbVideos.forgetResume(entry.key)
                     poke()
                 } else if (playing && state == 3L) {
                     // The file stopped being readable partway (its drive taken out): held where it
                     // was, and the place kept.
                     playing = false
-                    if (duration > 0) XmbVideos.saveResume(entry.key, position, duration)
+                    if (duration > 0) XmbVideos.saveResume(entry.key, position)
                     poke()
                 }
             } else {
@@ -994,13 +1009,21 @@ internal fun XmbVideoPlayer(
             }
             core().xmbPlayer(h, 1, 0)
         } else {
+            // At the end, Android's player starts it again from the start itself.
+            ended[0] = false
             runCatching { player.start() }
         }
         playing = true
     }
     fun seekNow(to: Long) {
         val h = ff[0]
-        if (h != 0L) core().xmbPlayer(h, 3, to) else runCatching { player.seekTo(to, MediaPlayer.SEEK_CLOSEST_SYNC) }
+        if (h != 0L) {
+            core().xmbPlayer(h, 3, to)
+        } else {
+            // Moved back from the end, it has a place again.
+            ended[0] = false
+            runCatching { player.seekTo(to, MediaPlayer.SEEK_CLOSEST_SYNC) }
+        }
         position = to
     }
     // Leaving the app pauses it; coming back, it stays paused until Cross.

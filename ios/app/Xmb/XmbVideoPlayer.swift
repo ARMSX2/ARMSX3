@@ -173,7 +173,9 @@ import UIKit
             let at = first ? 0 : store.resumeAt(entry)
             first = false
             if at > 0 {
-                player.seek(to: CMTime(value: CMTimeValue(at), timescale: 1000))
+                // Back on the very frame it was left on: a plain seek may stop on a key frame seconds off, on a short
+                // clip its start.
+                player.seek(to: CMTime(value: CMTimeValue(at), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)
                 positionMs = at
             }
             player.play()
@@ -190,14 +192,15 @@ import UIKit
     private func finished() {
         playing = false
         ended = true
-        if let entry { store.saveResume(entry.key, positionMs: 0, durationMs: 0) }
+        if let entry { store.saveResume(entry.key, positionMs: 0) }
         poke()
     }
 
+    /// Where it was left, unless it played to its end and has not been played or moved since: its place would be its end.
     private func saveCurrent() {
-        guard let entry, durationMs > 0, !unsupported else { return }
+        guard let entry, durationMs > 0, !unsupported, !ended else { return }
         let seconds = player.currentTime().seconds
-        store.saveResume(entry.key, positionMs: seconds.isFinite ? Int(seconds * 1000) : positionMs, durationMs: durationMs)
+        store.saveResume(entry.key, positionMs: seconds.isFinite ? Int(seconds * 1000) : positionMs)
     }
 
     // MARK: - What the pad and a touch do
