@@ -98,8 +98,10 @@ struct ARMSX3FrontendRoot: View {
                 if phase == .active {
                     DiagnosticsSession.shared.scene(active: true)
                     UpdateStore.shared.appBecameActive()
+                    DiscordPresence.shared.setForeground(true)
                 } else if phase == .background {
                     DiagnosticsSession.shared.scene(active: false)
+                    DiscordPresence.shared.setForeground(false)
                 }
             }
             .alert(crashOfferTitle, isPresented: $crashOffer) {
@@ -166,6 +168,7 @@ struct ARMSX3FrontendRoot: View {
             }
             return
         }
+        if DiscordPresence.shared.handles(url) { return }
         if url.isFileURL, url.pathExtension.lowercased() == PadLayoutFile.fileExtension {
             tell(PadLayoutStore.shared.importMessage(url))
             return
@@ -311,6 +314,8 @@ struct ARMSX3FrontendRoot: View {
             UserDefaults.standard.set(Date(), forKey: SaveStateFiles.epochSinceKey)
         }
         Rpcs3Bridge.installLifecycleObservers()
+        // After the stderr drain, since the SDK may log as it loads.
+        DiscordPresence.shared.launch()
         // Registered before anything can boot. The handler runs on main; only imported files play.
         Rpcs3Bridge.setSoundHandler { path, volume in
             MainActor.assumeIsolated { _ = SystemSounds.shared.play(path: path, volume: volume) }

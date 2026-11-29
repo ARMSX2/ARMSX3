@@ -98,7 +98,10 @@ import Observation
         let status: Int = await withCheckedContinuation { continuation in
             Rpcs3Bridge.bootGame(game) { status in continuation.resume(returning: status) }
         }
-        if status == 0 { playingSerial = game.serial }
+        if status == 0 {
+            playingSerial = game.serial
+            DiscordPresence.shared.gameStarted(serial: game.serial, title: game.title)
+        }
         await refreshState()
         // Nothing runs after a failed boot, so the session activated for it goes.
         if status != 0 { await deactivateAudio() }
@@ -112,7 +115,10 @@ import Observation
             return Self.restoreRefused
         }
         let status = await loadState(path: path, game: game)
-        if status == 0 { playingSerial = game.serial }
+        if status == 0 {
+            playingSerial = game.serial
+            DiscordPresence.shared.gameStarted(serial: game.serial, title: game.title)
+        }
         if status != 0 { await deactivateAudio() }
         return status
     }
@@ -127,7 +133,10 @@ import Observation
         if status == 0 { await deactivateAudio() }
         // One final non-running observation, so the last interval is closed and saved.
         PlayTime.shared.observe(serial: playingSerial, running: false, at: Date())
-        if status == 0 { playingSerial = nil }
+        if status == 0 {
+            playingSerial = nil
+            DiscordPresence.shared.gameStopped()
+        }
         return status
     }
 
