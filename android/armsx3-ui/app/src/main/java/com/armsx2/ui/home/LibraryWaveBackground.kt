@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.armsx2.ui.theme.LibraryBackgroundColorPreferences
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -70,31 +71,89 @@ fun LibraryWaveBackground(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * The library's background as one colour (ARMSX2 issue #1094, ported from ARMSX2): the Background
+ * Color, the built-in blue when unset, or under RGB Cycle its hue drifting as the wave's does. With
+ * the PS3's monthly colours, and in XMB mode, the month's own colour as the XMB has it (its gradient,
+ * through the day and Theme Settings' Color), with no wave over it. It redraws only as the colour
+ * moves: every frame for a cycle, once a minute for the month's colour through the day.
+ */
+@Composable
+fun LibrarySolidBackground(modifier: Modifier = Modifier) {
+    val colorArgb by LibraryBackgroundColorPreferences.color
+    val rgbCycle by LibraryBackgroundColorPreferences.rgbCycle
+    val monthly by LibraryBackgroundColorPreferences.monthly
+    val xmbMode by com.armsx2.ui.xmb.XmbMode.active
+    val byMonth = monthly || xmbMode
+    // Theme Settings' Color Cycle, which XMB mode alone follows (XmbOriginalColors.now).
+    val xmbCycle = xmbMode && com.armsx2.ui.xmb.XmbMode.themeColor.value == com.armsx2.ui.xmb.XmbMode.CYCLE
+    val moving = if (byMonth) xmbCycle else rgbCycle
+    val timeSec = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(moving, byMonth) {
+        if (moving) {
+            var start = 0L
+            withInfiniteAnimationFrameNanos { start = it }
+            while (true) {
+                withInfiniteAnimationFrameNanos { now -> timeSec.floatValue = (now - start) / 1_000_000_000f }
+            }
+        } else if (byMonth) {
+            // XmbOriginalColors keeps the month's colour a minute at a time.
+            while (true) {
+                delay(60_000)
+                timeSec.floatValue += 60f
+            }
+        }
+    }
+    Canvas(modifier) {
+        val t = timeSec.floatValue
+        if (byMonth) {
+            drawMonthGradient(com.armsx2.ui.xmb.XmbOriginalColors.now())
+        } else {
+            drawRect(
+                when {
+                    rgbCycle -> Color.hsv(((t / 28f) * 360f) % 360f, 0.72f, 0.96f)
+                    colorArgb == 0 -> DEFAULT_WAVE
+                    else -> Color(colorArgb)
+                },
+            )
+        }
+    }
+}
+
 /** The built-in wave colour — matches XmbGlView.BG_BOT / LibraryBackgroundColorPreferences default. */
 private val DEFAULT_WAVE = Color(0xFF2E75F5)
+
+/**
+ * A month's own gradient at its own angle, end to end across the box like the CSS gradients it was
+ * measured as (see XmbOriginalColors.shaderDirection). Under the 2D wave, and the solid background.
+ */
+private fun DrawScope.drawMonthGradient(month: com.armsx2.ui.xmb.XmbOriginalColors.Gradient) {
+    val w = size.width
+    val h = size.height
+    val a = Math.toRadians(month.angleDeg.toDouble())
+    val dx = kotlin.math.sin(a).toFloat()
+    val dy = -kotlin.math.cos(a).toFloat()
+    val half = (kotlin.math.abs(w * dx) + kotlin.math.abs(h * dy)) / 2f
+    val c = Offset(w / 2f, h / 2f)
+    drawRect(
+        Brush.linearGradient(
+            colors = listOf(
+                Color(month.start[0], month.start[1], month.start[2]),
+                Color(month.end[0], month.end[1], month.end[2]),
+            ),
+            start = Offset(c.x - dx * half, c.y - dy * half),
+            end = Offset(c.x + dx * half, c.y + dy * half),
+        ),
+    )
+}
 
 private fun DrawScope.drawWaveScene(t: Float, base: Color, month: com.armsx2.ui.xmb.XmbOriginalColors.Gradient? = null) {
     val w = size.width
     val h = size.height
 
     if (month != null) {
-        // 1) The month's own gradient at its own angle, end to end across the box like the CSS
-        //    gradients it was measured as (see XmbOriginalColors.shaderDirection).
-        val a = Math.toRadians(month.angleDeg.toDouble())
-        val dx = kotlin.math.sin(a).toFloat()
-        val dy = -kotlin.math.cos(a).toFloat()
-        val half = (kotlin.math.abs(w * dx) + kotlin.math.abs(h * dy)) / 2f
-        val c = Offset(w / 2f, h / 2f)
-        drawRect(
-            Brush.linearGradient(
-                colors = listOf(
-                    Color(month.start[0], month.start[1], month.start[2]),
-                    Color(month.end[0], month.end[1], month.end[2]),
-                ),
-                start = Offset(c.x - dx * half, c.y - dy * half),
-                end = Offset(c.x + dx * half, c.y + dy * half),
-            ),
-        )
+        // 1) The month's own gradient.
+        drawMonthGradient(month)
     } else {
         // 1) Vertical gradient — near-black anchor at the top (where the content/grid sits), deepening
         //    to the chosen colour at the bottom. Same 0.20 top/bottom ratio the GL path uses.

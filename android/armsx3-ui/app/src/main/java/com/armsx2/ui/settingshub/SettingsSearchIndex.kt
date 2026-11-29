@@ -19,6 +19,7 @@ internal data class SettingsSearchEntry(val text: String, val isI18nKey: Boolean
 internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("perf.configDb.apply", true, SettingsCategory.General),
     SettingsSearchEntry("app.bg.simple", true, SettingsCategory.General),
+    SettingsSearchEntry("app.bg.solid", true, SettingsCategory.General),
     SettingsSearchEntry("app.bg.flurry", true, SettingsCategory.General),
     SettingsSearchEntry("app.bg.saver", true, SettingsCategory.General),
     SettingsSearchEntry("app.bg.flurry.preset", true, SettingsCategory.General),

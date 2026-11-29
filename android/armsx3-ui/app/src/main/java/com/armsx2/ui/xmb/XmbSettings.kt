@@ -245,7 +245,7 @@ private fun xmbSystemIcons(): (XmbNode) -> XmbIcon? {
         val logo = XmbIcon("explore_category_game", "item_tex_ps3logo", "\u25B6")
         val byTitle = HashMap<String, XmbIcon>()
         fun put(icon: XmbIcon, vararg keys: String) = keys.forEach { byTitle[I18n.get(it)] = icon }
-        put(theme, "app.theme", "app.bg.simple", "app.bg.flurry", "app.bg.saver", "app.bg.flurry.preset", "app.bg.flux.preset",
+        put(theme, "app.theme", "app.bg.simple", "app.bg.solid", "app.bg.flurry", "app.bg.saver", "app.bg.flurry.preset", "app.bg.flux.preset",
             "app.barOpacity", "app.barColor", "app.bgDimming", "app.bgColor", "app.bgColor.rgb", "app.bgColor.monthly")
         put(music, "app.libraryMusic", "app.libraryMusic.volume", "app.libraryMusic.choose", "app.libraryMusic.reset",
             "app.pauseMusic", "app.pauseMusic.volume", "app.pauseMusic.choose", "app.pauseMusic.reset", "xmb.music.import")
@@ -353,14 +353,19 @@ private fun xmbThemeSettings(controller: XmbController): XmbNode {
     val backgroundsDesc = str("xmb.theme.backgrounds.desc")
     val icons = str("xmb.theme.icons")
     val iconsDesc = str("xmb.theme.icons.desc")
-    // What moves behind the XMB with no theme: the console's wave, the simple 2D wave, or one of
-    // the library's screensavers. The same choice the library makes, so both stay in step.
-    val bgLabels = listOf(str("xmb.theme.background.wave"), str("xmb.theme.background.simple"), str("xmb.theme.background.saver"))
+    // What moves behind the XMB with no theme: the console's wave, the simple 2D wave, one of the
+    // library's screensavers, or the XMB's colour alone. The same choice the library makes, so both
+    // stay in step.
+    val bgLabels = listOf(
+        str("xmb.theme.background.wave"), str("xmb.theme.background.simple"), str("xmb.theme.background.saver"),
+        str("xmb.theme.background.solid"),
+    )
     val background = XmbNode.Setting(
         key = "theme.background",
         title = str("xmb.theme.background"),
         icon = icon,
         editor = XmbEditor.Choice(bgLabels, { xmbBackground() }) { i ->
+            com.armsx2.ui.home.LibraryBackground.setSolid(i == 3)
             com.armsx2.ui.home.LibraryBackground.setFlurry(i == 2)
             com.armsx2.ui.home.LibraryBackground.setAnimated2D(i == 1)
         },
@@ -791,8 +796,12 @@ object XmbCoreSettings {
     }
 }
 
-/** XMB mode's background with no theme: 0 the console's wave, 1 the simple 2D wave, 2 a screensaver. */
+/**
+ * XMB mode's background with no theme: 0 the console's wave, 1 the simple 2D wave, 2 a screensaver,
+ * 3 the XMB's colour alone. In the order the backdrop takes them (LibraryBackdrop).
+ */
 internal fun xmbBackground(): Int = when {
+    com.armsx2.ui.home.LibraryBackground.solid.value -> 3
     com.armsx2.ui.home.LibraryBackground.flurry.value -> 2
     com.armsx2.ui.home.LibraryBackground.animated2D.value -> 1
     else -> 0

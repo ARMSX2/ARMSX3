@@ -458,6 +458,16 @@ private fun LibraryLookRows() {
                 description = str("app.bg.simple.desc"),
                 onChange = { com.armsx2.ui.home.LibraryBackground.setAnimated2D(it) },
             )
+            // One plain colour, the one below, with nothing moving (ARMSX2 issue #1094: the sliders
+            // only tinted the animated background, and a one-colour PNG was the way to a plain one).
+            // Ported from ARMSX2. XMB mode's own list has it too (XmbCollector), and Theme Settings'
+            // Background offers it as Solid Color.
+            ToggleRow(
+                label = str("app.bg.solid"),
+                value = com.armsx2.ui.home.LibraryBackground.solid.value,
+                description = str("app.bg.solid.desc"),
+                onChange = { com.armsx2.ui.home.LibraryBackground.setSolid(it) },
+            )
             // Flurry: Calum Robinson's 2002 screensaver, ported and offered as the backdrop.
             // Requested by a tester who has wanted it on a handheld since the Mac original.
             //

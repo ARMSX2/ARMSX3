@@ -34,6 +34,7 @@ object LibraryBackground {
     private const val PREF = "library.background.uri"
     private const val PREF_ANIM = "library.background.animated2d"
     private const val PREF_FLURRY = "library.background.flurry"
+    private const val PREF_SOLID = "library.background.solid"
     private const val PREF_FLURRY_PRESET = "library.background.flurry.preset"
     private const val PREF_SAVER_KIND = "library_saver_kind"
     private const val PREF_RSS_PRESET = "library_rss_preset"
@@ -81,6 +82,14 @@ object LibraryBackground {
      * default cost where it is.
      */
     val flurry = mutableStateOf(false)
+
+    /**
+     * The library's background as one plain colour: the Background Color (or its RGB cycle, or the
+     * PS3's monthly colours), no waves, no animation, no image to make for it (ARMSX2 issue #1094:
+     * a one-colour PNG was the only way). Takes precedence over the animated backgrounds; a custom
+     * background image still overrides it, as it overrides them. Ported from ARMSX2.
+     */
+    val solid = mutableStateOf(false)
 
     /** Preset for the above. 99 = pick one at random each time the library opens. */
     val flurryPreset = mutableStateOf(99)
@@ -162,6 +171,7 @@ object LibraryBackground {
             ?.takeIf { it.isFile && uri.value?.let { u -> Uri.parse(u).path }?.let(::File)?.parentFile == it.parentFile }
         animated2D.value = runCatching { MainActivityRuntime.prefs.getBoolean(PREF_ANIM, false) }.getOrDefault(false)
         flurry.value = runCatching { MainActivityRuntime.prefs.getBoolean(PREF_FLURRY, false) }.getOrDefault(false)
+        solid.value = runCatching { MainActivityRuntime.prefs.getBoolean(PREF_SOLID, false) }.getOrDefault(false)
         flurryPreset.value = runCatching { MainActivityRuntime.prefs.getInt(PREF_FLURRY_PRESET, 99) }.getOrDefault(99)
         saverKind.value = runCatching { MainActivityRuntime.prefs.getInt(PREF_SAVER_KIND, 0) }.getOrDefault(0)
         rssPreset.value = runCatching { MainActivityRuntime.prefs.getInt(PREF_RSS_PRESET, 99) }.getOrDefault(99)
@@ -178,6 +188,11 @@ object LibraryBackground {
     fun setAnimated2D(on: Boolean) {
         animated2D.value = on
         runCatching { MainActivityRuntime.prefs.edit().putBoolean(PREF_ANIM, on).apply() }
+    }
+
+    fun setSolid(on: Boolean) {
+        solid.value = on
+        runCatching { MainActivityRuntime.prefs.edit().putBoolean(PREF_SOLID, on).apply() }
     }
 
     fun setFlurry(on: Boolean) {

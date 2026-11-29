@@ -1433,8 +1433,8 @@ private fun GameMenuAction(glyph: String, label: String, modifier: Modifier = Mo
 
 /**
  * The library's background as the library draws it, under its scrim: by default the XMB wave, or
- * Flurry or another saver; otherwise the user's picture, a PS3 theme's slideshow, or a theme's
- * scene played live over its still.
+ * one solid colour, or Flurry or another saver; otherwise the user's picture, a PS3 theme's
+ * slideshow, or a theme's scene played live over its still.
  */
 @Composable
 internal fun LibraryBackdrop() {
@@ -1450,6 +1450,8 @@ internal fun LibraryBackdrop() {
             // began the wave again.
             val booting = com.armsx2.ui.xmb.XmbMode.booting.value
             when {
+                // The XMB's colour with no wave over it.
+                !booting && LibraryBackground.solid.value -> LibrarySolidBackground(Modifier.fillMaxSize())
                 !booting && LibraryBackground.flurry.value -> SaverBackdrop()
                 !booting && LibraryBackground.animated2D.value -> LibraryWaveBackground(Modifier.fillMaxSize())
                 else -> XmbWave()
@@ -1469,7 +1471,10 @@ internal fun LibraryBackdrop() {
         // finally get an animated, recolourable backdrop instead of the old fixed GIF. The
         // bundled still is the cheap floor shown during GL startup (and, once the wave is up,
         // sits hidden behind it). Custom backgrounds below override all of this.
-        if (LibraryBackground.flurry.value) {
+        if (LibraryBackground.solid.value) {
+            // One plain colour, nothing moving (ARMSX2 issue #1094).
+            LibrarySolidBackground(Modifier.fillMaxSize())
+        } else if (LibraryBackground.flurry.value) {
             SaverBackdrop()
         } else if (LibraryBackground.animated2D.value) {
             // User opted into the lightweight 2D animated wave everywhere (#Luminz) — the same
