@@ -536,6 +536,11 @@ static bool armsx3_write_frame(const std::string &path) {
   return true;
 }
 
+// Every frame the game has presented (GraphicsFrame::flip), the frames RPCS3's performance overlay
+// counts for its framerate. Only ever counts up: the app takes the frames between two of its own
+// readings over the time between them, as the overlay does, for the second screen's FPS.
+static std::atomic<u64> g_presented_frames{0};
+
 struct GraphicsFrame : GSFrameBase {
   mutable ANativeWindow *activeNativeWindow = nullptr;
   mutable int width = 0;
@@ -702,6 +707,7 @@ struct GraphicsFrame : GSFrameBase {
       const u64 now = get_system_time();
 
       m_frames_since_log++;
+      g_presented_frames.fetch_add(1, std::memory_order_relaxed);
 
       if (!m_fps_window_start) {
         m_fps_window_start = now;
@@ -5598,6 +5604,9 @@ extern "C" std::string _armsx3_getTitle() { return Emu.GetTitle(); }
 // ADPF: what the last frame actually cost, and which OS thread presents it. The app feeds
 // these to PerformanceHintManager. Zero means 'not measured yet' -- the caller must skip.
 extern "C" u64 _armsx3_getFramePeriodNs() { return rpcs3::utils::get_frame_period_ns(); }
+
+// The frames presented so far (see g_presented_frames), for an FPS that reads as the overlay's.
+extern "C" u64 _armsx3_getPresentedFrames() { return g_presented_frames.load(std::memory_order_relaxed); }
 extern "C" u64 _armsx3_getFrameWorkNs() { return rpcs3::utils::get_frame_work_ns(); }
 extern "C" s32 _armsx3_getRsxThreadTid() { return rpcs3::utils::get_rsx_thread_tid(); }
 

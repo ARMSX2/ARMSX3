@@ -380,6 +380,8 @@ class ARMSX3 {
     /** ADPF telemetry: flip-to-flip period, CPU work in that window, and the presenting
      *  thread's OS tid. All return 0 when not yet measured -- treat 0 as "skip". */
     external fun getFramePeriodNs(): Long
+    /** The frames the game has presented so far, only ever counting up (0 on an older core). */
+    external fun getPresentedFrames(): Long
     external fun getFrameWorkNs(): Long
     external fun getRsxThreadTid(): Int
     external fun supportsCustomDriverLoading(): Boolean

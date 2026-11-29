@@ -157,7 +157,13 @@ object SecondScreen {
         }.getOrNull()
     }
 
-    private fun refresh(context: Context) {
+    private fun refresh(context: Context, retry: Boolean = false) {
+        // A fresh look (a display added, the app back in front) starts the retries below over, and
+        // leaves none of an earlier chain waiting.
+        if (!retry) {
+            handler.removeCallbacks(retryRefresh)
+            retries = 0
+        }
         if (!enabled.value || !foreground) { detach(); return }
         val target = secondaryDisplay(context)
         if (target == null) { detach(); return }
@@ -169,8 +175,23 @@ object SecondScreen {
             p.show()
             presentation = p
             applyOsdRouting()
-        }
+        }.onFailure { e ->
+            // Cold start: the host window isn't visible yet, so the system rejects the panel. Retry.
+            // Contributed by LuK1337 (ARMSX2 PR #1088), with ARMSX2's later change: each wait twice
+            // the last, 50 ms to 1.6 s (about three seconds in all), so a slow first frame is still
+            // caught without twenty quick tries.
+            if (retries < RETRY_MS.size) {
+                if (retries == 0) android.util.Log.w("ARMSX3", "second screen panel refused, retrying: ${e.message}")
+                retryContext = context.applicationContext
+                handler.postDelayed(retryRefresh, RETRY_MS[retries++])
+            }
+        }.onSuccess { retries = 0 }
     }
+
+    private var retries = 0
+    private var retryContext: Context? = null
+    private val retryRefresh = Runnable { retryContext?.let { refresh(it, retry = true) } }
+    private val RETRY_MS = longArrayOf(50, 100, 200, 400, 800, 1600)
 
     /**
      * The XMB's colour for now, for the panel in XMB mode: the month's gradient at its angle, dimmed
@@ -514,15 +535,16 @@ object SecondScreen {
             val paused = inGame && runCatching { com.armsx3.core.ARMSX3.getState() == com.armsx3.core.EmulatorState.Paused }.getOrDefault(false)
             pause.text = I18n.get(if (paused) "action.resume" else "secondScreen.pause")
 
+            // The FPS the OSD shows: RPCS3's performance overlay's, the game's frames over a moment.
+            // LuK1337 had ARMSX2's panel match its OSD (ARMSX2 PR #1092); here the bridge had no
+            // FPS at all, so this read 0.0 whatever the game did.
             val fps = runCatching { NativeApp.getFPS() }.getOrDefault(0f)
             running.text = buildString {
                 append("FPS ").append(String.format(java.util.Locale.US, "%.1f", fps))
-                // Carrying the OSD for the game screen: add the speed vs the game's own target,
-                // so the panel replaces what was hidden up top rather than showing less.
-                if (moveOsd.value) {
-                    val nominal = runCatching { NativeApp.getNominalFrameRate() }.getOrDefault(0f)
-                    if (nominal > 1f) append("   ").append((fps / nominal * 100f).toInt()).append('%')
-                    if (runCatching { MainActivityRuntime.isFastForwardActive() }.getOrDefault(false)) append("   ▶▶")
+                // No speed beside it, as the overlay shows none: a PS3 game has no one rate to be a
+                // share of (30 can be all of one), and the 60 it was taken against was a stand-in.
+                if (moveOsd.value && runCatching { MainActivityRuntime.isFastForwardActive() }.getOrDefault(false)) {
+                    append("   ▶▶")
                 }
             }
 

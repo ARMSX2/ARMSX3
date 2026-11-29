@@ -1141,11 +1141,33 @@ object Rpcs3Bridge {
     @JvmStatic
     fun getVersion(): String = runCatching { ARMSX3.instance.getVersion() }.getOrDefault("")
 
+    /**
+     * The FPS RPCS3's performance overlay shows: the frames the game presented between two readings,
+     * over the time between them. A reading comes no sooner than 400 ms after the last, so callers
+     * asking more often share it; one after more than two seconds starts over (0) rather than
+     * averaging the gap, which could reach back into another game.
+     */
     @JvmStatic
-    fun getFps(): Float {
-        Unsupported.note("getFPS")
-        return 0f
+    fun getFps(): Float = synchronized(fpsLock) {
+        val now = android.os.SystemClock.elapsedRealtimeNanos()
+        val frames = runCatching { ARMSX3.instance.getPresentedFrames() }.getOrDefault(0L)
+        val gap = now - fpsAtNs
+        if (fpsFrames < 0 || frames < fpsFrames || gap > 2_000_000_000L) {
+            fpsFrames = frames
+            fpsAtNs = now
+            fps = 0f
+        } else if (gap >= 400_000_000L) {
+            fps = (frames - fpsFrames) * 1e9f / gap
+            fpsFrames = frames
+            fpsAtNs = now
+        }
+        fps
     }
+
+    private val fpsLock = Any()
+    private var fpsFrames = -1L
+    private var fpsAtNs = 0L
+    private var fps = 0f
 
     // ---------------------------------------------------------------
     // Pad input
