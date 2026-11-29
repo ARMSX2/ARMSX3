@@ -5828,6 +5828,25 @@ public:
 
 	llvm::Value* wait_rchcnt(u32 off, u32 inv = 0)
 	{
+#ifdef __APPLE__
+		// suspend_all waits until every thread has cpu_flag::wait, so a blocking wait must set it as get_ch_value does
+		auto wait_on_channel = [](spu_thread* _spu, spu_channel* ch, u32 is_read) -> u32
+		{
+			_spu->state += cpu_flag::wait;
+
+			if (is_read)
+			{
+				ch->pop_wait(*_spu, false);
+			}
+			else
+			{
+				ch->push_wait(*_spu, 0, false);
+			}
+
+			static_cast<void>(_spu->test_stopped());
+			return ch->get_count();
+		};
+#else
 		auto wait_on_channel = [](spu_thread* _spu, spu_channel* ch, u32 is_read) -> u32
 		{
 			if (is_read)
@@ -5841,6 +5860,7 @@ public:
 
 			return ch->get_count();
 		};
+#endif
 
 		return m_ir->CreateXor(call("wait_on_spu_channel", +wait_on_channel, m_thread, _ptr(m_thread, off), m_ir->getInt32(inv == 0u)), m_ir->getInt32(inv));
 	}
@@ -5916,10 +5936,21 @@ public:
 			}
 			case SPU_RdInMbox:
 			{
+#ifdef __APPLE__
+				// Sets cpu_flag::wait for suspend_all, as wait_on_channel above does
+				auto wait_inbox = [](spu_thread* _spu, spu_channel_4_t* ch) -> u32
+				{
+					_spu->state += cpu_flag::wait;
+					ch->pop_wait(*_spu, false);
+					static_cast<void>(_spu->test_stopped());
+					return ch->get_count();
+				};
+#else
 				auto wait_inbox = [](spu_thread* _spu, spu_channel_4_t* ch) -> u32
 				{
 					return ch->pop_wait(*_spu, false), ch->get_count();
 				};
+#endif
 
 				res.value = call("wait_spu_inbox", +wait_inbox, m_thread, spu_ptr(&spu_thread::ch_in_mbox));
 				break;
