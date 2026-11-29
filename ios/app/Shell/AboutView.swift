@@ -50,6 +50,8 @@ struct AboutView: View {
         Notice(component: "idevice", licence: "MIT", note: String(localized: "Built from source for the JIT enabler.")),
         Notice(component: "librashader", licence: "MPL-2.0",
                note: String(localized: "Used under MPL-2.0 (offered as MPL-2.0 OR GPL-3.0-only). Ships as its own file, Frameworks/librashader.dylib, loaded at runtime with dlopen and never linked into ARMSX3. Source: github.com/SnowflakePowered/librashader at commit 87e8a97b.")),
+        Notice(component: "Discord Social SDK", licence: "Proprietary",
+               note: String(localized: "Only in builds that include it. Discord's closed-source SDK, under Discord's developer terms. Ships as its own framework, loaded at runtime with dlopen through ARMSX3Discord.framework (MIT) and never linked into ARMSX3. The open-source notices it carries are in License-Notices.txt in the app.")),
     ]
 
     static var appVersion: String {
