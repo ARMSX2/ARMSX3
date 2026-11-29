@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Builds ARMSX3Discord.framework and embeds it with Discord's SDK; project.yml includes this file only when ARMSX3_DISCORD_SDK is set.
+targets:
+  # MIT sources only, because it links the proprietary SDK; the app dlopens it and never links it.
+  ARMSX3Discord:
+    type: framework
+    platform: iOS
+    sources:
+      - path: discord_bridge.cpp
+      - path: discord_bridge.h
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.armsx3.ARMSX3.Discord
+        GENERATE_INFOPLIST_FILE: YES
+        CLANG_CXX_LANGUAGE_STANDARD: gnu++20
+        HEADER_SEARCH_PATHS:
+          - "$(inherited)"
+          # The headers ship inside the framework and are the same in every slice.
+          - "$(SRCROOT)/build-deps/discord/discord_partner_sdk.xcframework/ios-arm64/discord_partner_sdk.framework/Headers"
+        # The executable sits in Frameworks/, beside the SDK framework it links.
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@loader_path/.."
+          - "@executable_path/Frameworks"
+        SKIP_INSTALL: YES
+        # A plain C ABI resolved with dlsym, so no module map.
+        DEFINES_MODULE: NO
+    dependencies:
+      - framework: ../build-deps/discord/discord_partner_sdk.xcframework
+        embed: false
+
+  ARMSX3:
+    # The notices for the open-source parts inside the SDK travel with it.
+    sources:
+      - path: ../build-deps/discord/License-Notices.txt
+        buildPhase: resources
+    dependencies:
+      - target: ARMSX3Discord
+        embed: true
+        link: false
+      - framework: ../build-deps/discord/discord_partner_sdk.xcframework
+        embed: true
+        codeSign: true
+        link: false
