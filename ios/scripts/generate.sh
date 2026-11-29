@@ -24,6 +24,16 @@ esac
 
 export ARMSX3_CMAKE_CONFIG
 
+# Discord ships only in a build whose SDK was staged by hand; an explicit ARMSX3_DISCORD_SDK wins.
+if [[ -z "${ARMSX3_DISCORD_SDK+set}" ]]; then
+	if [[ -d "${ROOT_DIR}/build-deps/discord/discord_partner_sdk.xcframework" ]]; then
+		ARMSX3_DISCORD_SDK=1
+	else
+		ARMSX3_DISCORD_SDK=0
+	fi
+fi
+export ARMSX3_DISCORD_SDK
+
 # Name the repair command with the failure, so the message can be acted on without a second document.
 
 if ! command -v xcodebuild >/dev/null 2>&1; then
@@ -52,7 +62,7 @@ fi
 
 cd "${ROOT_DIR}"
 
-echo "xcodegen: project=${PROJECT_NAME} entitlements=app/ARMSX3.entitlements core=${ARMSX3_CMAKE_CONFIG}"
+echo "xcodegen: project=${PROJECT_NAME} entitlements=app/ARMSX3.entitlements core=${ARMSX3_CMAKE_CONFIG} discord=${ARMSX3_DISCORD_SDK}"
 xcodegen generate --spec project.yml --project .
 
 if [[ ! -d "${ROOT_DIR}/${PROJECT_NAME}.xcodeproj" ]]; then

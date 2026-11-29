@@ -261,10 +261,15 @@ if [[ "${SIGN}" == 0 ]]; then
 	# The same sources Xcode is given under SIGN=1.
 	adhoc_entitlements "${ROOT_DIR}/app/ARMSX3.entitlements" "${ADHOC_APP_ENTS}"
 	adhoc_entitlements "${ROOT_DIR}/jit-enabler/JITEnabler.entitlements" "${ADHOC_APPEX_ENTS}"
-	# Dylibs are signed ad hoc without entitlements, then appexes, then the app; a framework stays unsigned and the verify loop refuses it.
+	# Dylibs and frameworks are signed ad hoc without entitlements, then appexes, then the app.
 	for dylib in "${APP}"/Frameworks/*.dylib; do
 		[[ -e "${dylib}" ]] || continue
 		codesign --force --sign - "${dylib}"
+	done
+	# Only a build with Discord's SDK staged embeds frameworks.
+	for framework in "${APP}"/Frameworks/*.framework; do
+		[[ -e "${framework}" ]] || continue
+		codesign --force --sign - "${framework}"
 	done
 	while IFS= read -r nested; do
 		codesign --force --sign - --entitlements "${ADHOC_APPEX_ENTS}" "${nested}"
