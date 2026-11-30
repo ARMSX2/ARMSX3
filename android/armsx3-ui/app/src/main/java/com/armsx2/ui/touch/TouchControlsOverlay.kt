@@ -1735,9 +1735,10 @@ private fun StickWidget(cfg: TouchButtonCfg, edit: Boolean) {
                 // or release mid-gesture (worse with the floating origin, which
                 // would then re-capture at the surviving finger's position).
                 var activeId: androidx.compose.ui.input.pointer.PointerId? = null
-                // When the gesture began, and the furthest it has been from where it landed: a
-                // short one that never left that spot is a tap (TouchControls.stickTapClick).
+                // When and where the gesture began, and the furthest it has been from that spot: a
+                // short one that never left it is a tap (TouchControls.stickTapClick).
                 var downAtMs = 0L
+                var downAt = Offset.Zero
                 var maxDrift = 0f
                 // End the gesture: recentre, and let go of the stick and the extra button.
                 fun letGo() {
@@ -1778,6 +1779,7 @@ private fun StickWidget(cfg: TouchButtonCfg, edit: Boolean) {
                         if (activeId == null) {
                             activeId = tracked.id
                             downAtMs = android.os.SystemClock.uptimeMillis()
+                            downAt = tracked.position
                             maxDrift = 0f
                         }
                         val cxLocal = size.width / 2f
@@ -1809,7 +1811,10 @@ private fun StickWidget(cfg: TouchButtonCfg, edit: Boolean) {
                         // at full tilt whatever the travel.
                         val travelPx = capPx * TouchControls.stickTravelPercent.intValue / 100f
                         val r = hypot(dx, dy)
-                        if (r > maxDrift) maxDrift = r
+                        // From where the finger landed, not from the stick's centre: on a fixed stick
+                        // the two differ by wherever the thumb happened to land, and measuring from
+                        // the centre made any tap away from dead centre a nudge instead of a click.
+                        (tracked.position - downAt).getDistance().let { if (it > maxDrift) maxDrift = it }
                         val scale = if (r > travelPx) travelPx / r else 1f
                         var nx = (dx * scale / travelPx).coerceIn(-1f, 1f)
                         var ny = (dy * scale / travelPx).coerceIn(-1f, 1f)
