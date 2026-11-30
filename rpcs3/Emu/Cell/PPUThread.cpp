@@ -6362,7 +6362,9 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 	// Each jit_compiler's code lives in one pool-3 unit of MemoryManager1::c_max_size (JITLLVM.cpp).
 	// At 100 modules a large title overflowed the unit and allocate() aborted; at 50 the largest
 	// unit seen is about 38 MiB. Change this and c_max_size together.
-	constexpr u32 c_modules_per_jit = 50;
+	// A 4 GB device takes 16: each group's symbol resolver declares every function in the group, and compiling it is
+	// the highest memory point of a first boot.
+	const u32 c_modules_per_jit = utils::low_memory_device() ? 16 : 50;
 #else
 	constexpr u32 c_modules_per_jit = 100;
 #endif
