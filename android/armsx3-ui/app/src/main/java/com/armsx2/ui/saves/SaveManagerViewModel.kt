@@ -358,7 +358,7 @@ private val slotOrder = compareBy<SaveStateItem> { it.slot == null }
  * Where savestates can live. "sstates" is the ARMSX2 name and is kept so an install carried over
  * from it is not left with an unreachable directory; the core writes "savestates".
  */
-private fun savestateRoots(context: android.content.Context): List<File> {
+internal fun savestateRoots(context: android.content.Context): List<File> {
     val root = MainActivityRuntime.assetCopyRoot(context)
     return listOf("config/savestates", "savestates", "sstates")
         .map { File(root, it) }

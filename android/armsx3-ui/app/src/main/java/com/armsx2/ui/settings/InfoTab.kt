@@ -60,6 +60,9 @@ fun InfoTab(game: GameInfo?) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val serial = game.serial?.takeIf { it.isNotBlank() }
+    // Bumped when an add-on, the install data or anything else on the hard drive goes, so the
+    // version and add-on rows read the disk again.
+    var dlcRevision by remember { mutableStateOf(0) }
     // CRC only reads true for the currently-running game; skip it otherwise so a
     // library entry doesn't show another game's CRC.
     // The running VM is the cheap source, but it only knows the game it booted — so outside a game
@@ -122,18 +125,16 @@ fun InfoTab(game: GameInfo?) {
             // update install?" was unanswerable from this screen -- the only way to tell was to
             // read APP_VER out of the emulator log. It matters: unpatched 1.00 Portal 2 behaves
             // differently from the patched build, and a missing update reads as an emulator bug.
+            val updateVersion = remember(serial, dlcRevision) { com.armsx2.Ps3Sfo.installedUpdateVersion(serial) }
             InfoRow(
                 str("info.gameVersion"),
-                com.armsx2.Ps3Sfo.installedUpdateVersion(serial)
-                    ?.let { "$it (update)" }
-                    ?: str("info.noUpdate"),
+                updateVersion?.let { "$it (update)" } ?: str("info.noUpdate"),
                 clipboard,
             )
             // Add-ons, listed from licence files and separate content directories -- see
             // Ps3Sfo.installedDlc for why a folder check would not answer this. A PSN game's own
             // licence carries its serial too, so the content id its EBOOT uses is read first and
             // left out. That reads the EBOOT, so it runs on IO and the list streams in.
-            var dlcRevision by remember { mutableStateOf(0) }
             val dlc by androidx.compose.runtime.produceState<List<com.armsx2.Ps3Sfo.Dlc>?>(null, serial, dlcRevision) {
                 value = withContext(Dispatchers.IO) {
                     val own = if (game.isPsn && serial != null) {
@@ -260,6 +261,9 @@ fun InfoTab(game: GameInfo?) {
                     ) { Text(str("info.removeCover")) }
                 }
             }
+
+            // Delete install data, save data or ARMSX3's data for this game, each asked first.
+            if (serial != null) DeleteGameDataSection(serial) { dlcRevision++ }
         }
     }
 }

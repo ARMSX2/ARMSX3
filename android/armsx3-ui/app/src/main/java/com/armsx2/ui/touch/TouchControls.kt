@@ -1288,6 +1288,23 @@ object TouchControls {
         }
     }
 
+    /** Whether [serial] has a touch layout, or a profile choice, of its own. */
+    fun hasGameSettings(serial: String?): Boolean {
+        if (serial.isNullOrEmpty()) return false
+        val prefs = MainActivityRuntime.prefs
+        return prefs.contains(KEY_LAYOUT_GAME_PREFIX + serial) ||
+            prefs.contains(KEY_LAYOUT_GAME_PREFIX + serial + ".portrait") ||
+            prefs.contains(KEY_ACTIVE_GAME_PREFIX + serial)
+    }
+
+    /** Drop [serial]'s own layout and profile choice, so it follows the global profile again
+     *  (the Info tab's Delete ARMSX3 data). */
+    fun forgetGame(serial: String?) {
+        if (serial.isNullOrEmpty()) return
+        clearGameLayout(serial)
+        MainActivityRuntime.prefs.edit { remove(KEY_ACTIVE_GAME_PREFIX + serial) }
+    }
+
     /** Reset chip: only clear the running game's per-serial layout when a VM is
      *  actually up. From the library (Global Default edit) there is no per-game
      *  key to clear, and MainActivityRuntime.currentGame may still point at the last-played

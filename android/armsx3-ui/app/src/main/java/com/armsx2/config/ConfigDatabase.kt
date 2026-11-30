@@ -595,6 +595,14 @@ object ConfigDatabase {
 
     private fun ignoreKey(serial: String) = "configDb.ignore.$serial"
 
+    /** Forget the database keys switched off for [serial], for the Info tab's Delete ARMSX3 data.
+     *  The withheld-keys file needs nothing: writeUserKeys rewrites it before every boot. */
+    fun forgetTitle(serial: String) {
+        val title = serial.trim()
+        if (title.isEmpty()) return
+        MainActivityRuntime.prefs.edit { remove(ignoreKey(title)) }
+    }
+
     /**
      * Tell the core which keys of this title's database entry not to apply.
      *
