@@ -2990,6 +2990,7 @@ void ppu_thread::cpu_task()
 		}
 		case ppu_cmd::entry_call:
 		{
+#ifdef __APPLE__
 			if (const u32 caller_id = start_gate_caller.exchange(0))
 			{
 				// The caller of sys_ppu_thread_start has higher or equal priority and waits for the exchange above:
@@ -3025,6 +3026,7 @@ void ppu_thread::cpu_task()
 				}
 			}
 
+#endif
 			cmd_pop(), fast_call(entry_func.addr, entry_func.rtoc, true);
 			break;
 		}
@@ -3145,7 +3147,9 @@ void ppu_thread::cpu_sleep()
 		ptr->compare_and_swap(this, nullptr);
 	}
 
+#ifdef __APPLE__
 	hw_sleep_time = 0;
+#endif
 	lv2_obj::awake(this);
 }
 
@@ -3212,7 +3216,9 @@ void ppu_thread::cpu_wait(bs_t<cpu_flag> old)
 		return;
 	}
 
+#ifdef __APPLE__
 	hw_sleep_time = 0;
+#endif
 	state.wait(old);
 }
 

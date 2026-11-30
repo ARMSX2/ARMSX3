@@ -8,7 +8,9 @@
 #include "Emu/Cell/PPUThread.h"
 #include "Emu/Cell/PPUCallback.h"
 #include "Emu/Cell/PPUOpcodes.h"
+#ifdef __APPLE__
 #include "Emu/Cell/timers.hpp"
+#endif
 #include "Emu/Memory/vm_locking.h"
 #include "sys_event.h"
 #include "sys_process.h"
@@ -565,8 +567,10 @@ error_code sys_ppu_thread_start(ppu_thread& ppu, u32 thread_id)
 
 	sys_ppu_thread.trace("sys_ppu_thread_start(thread_id=0x%x)", thread_id);
 
+#ifdef __APPLE__
 	bool is_lower_prio = false;
 
+#endif
 	const auto thread = idm::get<named_thread<ppu_thread>>(thread_id, [&, notify = lv2_obj::notify_all_t()](ppu_thread& thread) -> CellError
 	{
 		if (!thread.state.test_and_reset(cpu_flag::stop))
@@ -575,6 +579,7 @@ error_code sys_ppu_thread_start(ppu_thread& ppu, u32 thread_id)
 			return CELL_EBUSY;
 		}
 
+#ifdef __APPLE__
 		is_lower_prio = thread.is_lower_priority_than(ppu);
 
 		if (!is_lower_prio)
@@ -582,6 +587,7 @@ error_code sys_ppu_thread_start(ppu_thread& ppu, u32 thread_id)
 			thread.start_gate_caller = ppu.id;
 		}
 
+#endif
 		ensure(lv2_obj::awake(&thread));
 
 		thread.cmd_list
@@ -601,6 +607,7 @@ error_code sys_ppu_thread_start(ppu_thread& ppu, u32 thread_id)
 	{
 		return thread.ret;
 	}
+#ifdef __APPLE__
 
 	thread->cmd_notify.store(1);
 	thread->cmd_notify.notify_one();
@@ -628,6 +635,12 @@ error_code sys_ppu_thread_start(ppu_thread& ppu, u32 thread_id)
 		{
 			std::this_thread::yield();
 		}
+#else
+	else
+	{
+		thread->cmd_notify.store(1);
+		thread->cmd_notify.notify_one();
+#endif
 	}
 
 	return CELL_OK;
