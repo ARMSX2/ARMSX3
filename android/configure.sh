@@ -51,7 +51,7 @@ exec "$CM/cmake" -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
   -DUSE_DISCORD_RPC=OFF \
   -DUSE_FAUDIO=OFF \
   -DUSE_LIBEVDEV=OFF \
-  `# LLVM 22 from the pinned submodule, statically linked` \
+  `# LLVM 23 from the pinned submodule, statically linked` \
   -DWITH_LLVM=ON \
   -DBUILD_LLVM=ON \
   -DSTATIC_LINK_LLVM=ON \
