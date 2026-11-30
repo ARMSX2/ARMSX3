@@ -51,7 +51,8 @@ namespace
 	}
 
 	// Under g_mutex. The router found before when it still answers (the device may have moved to
-	// another network since), otherwise a new search, which takes about two seconds.
+	// another network since), otherwise a new search, which takes about four seconds: the router has
+	// two to answer, and two more of quiet end the search.
 	bool find_router()
 	{
 		if (g_found)
@@ -112,7 +113,7 @@ namespace
 
 // Looks for the router. Writes this device's address on the router's network into lan_addr and
 // returns true when there is a router to ask, with a public address of its own. Blocks for about
-// two seconds the first time: call it off the main thread.
+// four seconds the first time: call it off the main thread.
 extern "C" bool _armsx3_remotePlayUpnpPrepare(char* lan_addr, int lan_addr_len)
 {
 	std::lock_guard lock(g_mutex);
