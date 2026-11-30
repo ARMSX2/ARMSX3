@@ -63,11 +63,6 @@ namespace rsx
 
 	void user_command(context* ctx, u32, u32 arg)
 	{
-#ifdef __APPLE__
-		// USER_COMMAND induces a full drain of the backend and frontend.
-		RSX(ctx)->sync();
-
-#endif
 		if (!RSX(ctx)->isHLE)
 		{
 			sys_rsx_context_attribute(ctx->id(), 0xFEF, 0, arg, 0, 0);

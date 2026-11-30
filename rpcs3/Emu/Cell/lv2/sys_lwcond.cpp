@@ -384,17 +384,9 @@ error_code _sys_lwcond_signal(ppu_thread& ppu, u32 lwcond_id, u32 lwmutex_id, u6
 				{
 					return CELL_OK;
 				}
-#ifdef __APPLE__
-
-				return not_an_error(CELL_EPERM);
-			}
-
-			return { CELL_EPERM, ppu_thread_id };
-#else
 			}
 
 			return not_an_error(CELL_EPERM);
-#endif
 		}
 
 		return CELL_OK;
