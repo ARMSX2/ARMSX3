@@ -232,7 +232,13 @@ object LibraryKeyboard {
         if (!visible.value) return
         // XMB mode types on a keyboard drawn as the console's: the same keys and the same pad.
         if (com.armsx2.ui.xmb.XmbMode.active.value && !useSystemIme.value) {
-            XmbPanel(scope)
+            // Never mirrored, as the rest of XMB mode: Arabic or Persian would otherwise reverse
+            // its rows of keys (Armsx2LayoutDirection lays the app out by the app's language).
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+            ) {
+                XmbPanel(scope)
+            }
             return
         }
         with(scope) {

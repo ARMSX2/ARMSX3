@@ -270,8 +270,16 @@ object WindowImpl {
                 // here for the same reason as the keyboard: reachable above every surface. In XMB
                 // mode, the console's notices in the top right instead, the friends', invites' and
                 // compiling ones with it (XmbNotices).
-                if (com.armsx2.ui.xmb.XmbMode.active.value) com.armsx2.ui.xmb.XmbNotices()
-                else com.armsx2.ui.WelcomeBannerOverlay(this)
+                if (com.armsx2.ui.xmb.XmbMode.active.value) {
+                    // In the console's places, left to right in any language, as the XMB itself.
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+                    ) {
+                        com.armsx2.ui.xmb.XmbNotices()
+                    }
+                } else {
+                    com.armsx2.ui.WelcomeBannerOverlay(this)
+                }
 
                 // "Compiling PPU modules" while a game compiles code during play (CompileBanner.kt).
                 com.armsx2.ui.CompileBannerOverlay(this)
