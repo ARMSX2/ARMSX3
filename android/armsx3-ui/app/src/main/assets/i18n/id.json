@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "Buang",
  "touch.editor.floatingStickOff": "Stik Mengambang Mati",
  "touch.editor.floatingStickOn": "Stik Mengambang Aktif",
+ "touch.editor.stickTapOff": "Ketuk Stik L3/R3 Mati",
+ "touch.editor.stickTapOn": "Ketuk Stik L3/R3 Aktif",
  "touch.editor.fullHalfSticksOff": "Stik Setengah Layar Mati",
  "touch.editor.fullHalfSticksOn": "Stik Setengah Layar Aktif",
  "touch.editor.glideFollow": "Geser: Ikuti",

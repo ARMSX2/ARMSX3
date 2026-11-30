@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "破棄",
  "touch.editor.floatingStickOff": "フローティングスティックオフ",
  "touch.editor.floatingStickOn": "フローティングスティックオン",
+ "touch.editor.stickTapOff": "スティックタップで L3/R3 オフ",
+ "touch.editor.stickTapOn": "スティックタップで L3/R3 オン",
  "touch.editor.fullHalfSticksOff": "画面半分スティックオフ",
  "touch.editor.fullHalfSticksOn": "画面半分スティックオン",
  "touch.editor.glideFollow": "スライド: 追従",

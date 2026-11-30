@@ -1345,6 +1345,8 @@
  "touch.editor.discard": "Descartar",
  "touch.editor.floatingStickOff": "Analógico flutuante desativado",
  "touch.editor.floatingStickOn": "Analógico flutuante ativado",
+ "touch.editor.stickTapOff": "Toque no analógico L3/R3 desativado",
+ "touch.editor.stickTapOn": "Toque no analógico L3/R3 ativado",
  "touch.editor.fullHalfSticksOff": "Analógicos de meia tela desativados",
  "touch.editor.fullHalfSticksOn": "Analógicos de meia tela ativados",
  "touch.editor.glideFollow": "Deslizar: Seguir",

@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "Loại bỏ",
  "touch.editor.floatingStickOff": "Cần nổi: tắt",
  "touch.editor.floatingStickOn": "Cần nổi: bật",
+ "touch.editor.stickTapOff": "Chạm cần L3/R3: tắt",
+ "touch.editor.stickTapOn": "Chạm cần L3/R3: bật",
  "touch.editor.fullHalfSticksOff": "Cần nửa màn hình: tắt",
  "touch.editor.fullHalfSticksOn": "Cần nửa màn hình: bật",
  "touch.editor.glideFollow": "Trượt: Theo",

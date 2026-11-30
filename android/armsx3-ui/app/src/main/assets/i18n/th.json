@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "ทิ้ง",
  "touch.editor.floatingStickOff": "อนาล็อกลอย: ปิด",
  "touch.editor.floatingStickOn": "อนาล็อกลอย: เปิด",
+ "touch.editor.stickTapOff": "แตะอนาล็อกเป็น L3/R3: ปิด",
+ "touch.editor.stickTapOn": "แตะอนาล็อกเป็น L3/R3: เปิด",
  "touch.editor.fullHalfSticksOff": "อนาล็อกครึ่งหน้าจอ: ปิด",
  "touch.editor.fullHalfSticksOn": "อนาล็อกครึ่งหน้าจอ: เปิด",
  "touch.editor.glideFollow": "เลื่อน: ตาม",

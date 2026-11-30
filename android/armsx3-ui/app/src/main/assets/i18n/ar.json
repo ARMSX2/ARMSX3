@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "تجاهل",
  "touch.editor.floatingStickOff": "العصا العائمة معطلة",
  "touch.editor.floatingStickOn": "العصا العائمة مفعّلة",
+ "touch.editor.stickTapOff": "نقر العصا L3/R3 معطّل",
+ "touch.editor.stickTapOn": "نقر العصا L3/R3 مفعّل",
  "touch.editor.fullHalfSticksOff": "عصي نصف الشاشة معطلة",
  "touch.editor.fullHalfSticksOn": "عصي نصف الشاشة مفعّلة",
  "touch.editor.glideFollow": "الانزلاق: تتبّع",

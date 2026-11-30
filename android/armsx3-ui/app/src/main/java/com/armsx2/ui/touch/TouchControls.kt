@@ -80,6 +80,7 @@ object TouchControls {
     /** Set once [migrateDpadSpacing] has run. */
     private const val KEY_DPAD_SPACING_MIGRATED = "touch.dpadSpacing.migrated"
     private const val KEY_FLOATING_STICK = "touch.floatingStick"
+    private const val KEY_STICK_TAP_CLICK = "touch.stickTapClick"
     private const val KEY_FULL_HALF_STICKS = "touch.fullHalfSticks"
     private const val KEY_FULL_HALF_KEEP_LEFT = "touch.fullHalfKeepLeftStick"
     private const val KEY_ANALOG_EXTRA = "touch.analogExtra"
@@ -283,6 +284,13 @@ object TouchControls {
     // easier to grab without looking. Snaps back to rest on release. Global; persisted
     // under KEY_FLOATING_STICK.
     val floatingStick = mutableStateOf(false)
+
+    // A quick tap on an on-screen stick, lifted before it was dragged anywhere, clicks the stick
+    // (L3 / R3) as pressing a real thumbstick in does; a drag still moves it. Suggested by
+    // KitsunetsukiOP on Discord, so the stick clicks need no buttons of their own. Off by default:
+    // games that read a stick being touched lightly would otherwise get clicks they never had.
+    // Global; persisted under KEY_STICK_TAP_CLICK.
+    val stickTapClick = mutableStateOf(false)
 
     // Full-half invisible analog sticks: the entire LEFT half of the screen acts as
     // the left stick and the RIGHT half as the right stick, with nothing drawn — each finger drives
@@ -911,6 +919,7 @@ object TouchControls {
         dpadSpacing.floatValue =
             MainActivityRuntime.prefs.getFloat(KEY_DPAD_SPACING, DEFAULT_DPAD_SPACING).coerceIn(0.0f, 0.35f)
         floatingStick.value = MainActivityRuntime.prefs.getBoolean(KEY_FLOATING_STICK, false)
+        stickTapClick.value = MainActivityRuntime.prefs.getBoolean(KEY_STICK_TAP_CLICK, false)
         fullHalfSticks.value = MainActivityRuntime.prefs.getBoolean(KEY_FULL_HALF_STICKS, false)
         fullHalfKeepLeftStick.value = MainActivityRuntime.prefs.getBoolean(KEY_FULL_HALF_KEEP_LEFT, false)
         analogExtraEnabled.value = MainActivityRuntime.prefs.getBoolean(KEY_ANALOG_EXTRA, false)
@@ -1017,6 +1026,7 @@ object TouchControls {
                 .putBoolean(KEY_TIGHT_SHOULDERS, tightShoulders.value)
                 .putFloat(KEY_DPAD_SPACING, dpadSpacing.floatValue)
                 .putBoolean(KEY_FLOATING_STICK, floatingStick.value)
+                .putBoolean(KEY_STICK_TAP_CLICK, stickTapClick.value)
                 .putBoolean(KEY_FULL_HALF_STICKS, fullHalfSticks.value)
                 .putBoolean(KEY_FULL_HALF_KEEP_LEFT, fullHalfKeepLeftStick.value)
                 .putBoolean(KEY_GRID_SNAP, gridSnap.value)
@@ -1419,6 +1429,11 @@ object TouchControls {
 
     fun setFloatingStick(enabled: Boolean) {
         floatingStick.value = enabled
+        persist()
+    }
+
+    fun setStickTapClick(enabled: Boolean) {
+        stickTapClick.value = enabled
         persist()
     }
 

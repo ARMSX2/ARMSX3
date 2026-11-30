@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "Davêjin",
  "touch.editor.floatingStickOff": "Stickê herikbar: Girtî",
  "touch.editor.floatingStickOn": "Stickê herikbar: Vekirî",
+ "touch.editor.stickTapOff": "Lêxistina stickê L3/R3: Girtî",
+ "touch.editor.stickTapOn": "Lêxistina stickê L3/R3: Vekirî",
  "touch.editor.fullHalfSticksOff": "Stickên nîv-ekran: Girtî",
  "touch.editor.fullHalfSticksOn": "Stickên nîv-ekran: Vekirî",
  "touch.editor.glideFollow": "Şemitîn: Bişopîne",

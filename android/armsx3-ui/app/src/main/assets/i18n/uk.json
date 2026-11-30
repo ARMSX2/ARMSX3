@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "Відкинути",
  "touch.editor.floatingStickOff": "Плаваючий джойстик вимкнено",
  "touch.editor.floatingStickOn": "Плаваючий джойстик увімкнено",
+ "touch.editor.stickTapOff": "Дотик до джойстика L3/R3 вимкнено",
+ "touch.editor.stickTapOn": "Дотик до джойстика L3/R3 увімкнено",
  "touch.editor.fullHalfSticksOff": "Джойстики на пів екрана вимкнено",
  "touch.editor.fullHalfSticksOn": "Джойстики на пів екрана увімкнено",
  "touch.editor.glideFollow": "Ковзання: стежити",

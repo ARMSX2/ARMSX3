@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "At",
  "touch.editor.floatingStickOff": "Yüzen Çubuk Kapalı",
  "touch.editor.floatingStickOn": "Yüzen Çubuk Açık",
+ "touch.editor.stickTapOff": "Çubuğa Dokun L3/R3 Kapalı",
+ "touch.editor.stickTapOn": "Çubuğa Dokun L3/R3 Açık",
  "touch.editor.fullHalfSticksOff": "Yarım Ekran Çubukları Kapalı",
  "touch.editor.fullHalfSticksOn": "Yarım Ekran Çubukları Açık",
  "touch.editor.glideFollow": "Kaydırma: Takip et",

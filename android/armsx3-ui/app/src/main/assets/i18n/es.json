@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "Descartar",
  "touch.editor.floatingStickOff": "Joystick flotante apagado",
  "touch.editor.floatingStickOn": "Joystick flotante encendido",
+ "touch.editor.stickTapOff": "Tocar joystick L3/R3 apagado",
+ "touch.editor.stickTapOn": "Tocar joystick L3/R3 encendido",
  "touch.editor.fullHalfSticksOff": "Joysticks de media pantalla desactivados",
  "touch.editor.fullHalfSticksOn": "Joysticks de media pantalla activados",
  "touch.editor.glideFollow": "Deslizar: Seguir",

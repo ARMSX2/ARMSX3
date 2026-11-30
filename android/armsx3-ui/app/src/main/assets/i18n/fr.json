@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "Abandonner",
  "touch.editor.floatingStickOff": "Stick flottant désactivé",
  "touch.editor.floatingStickOn": "Stick flottant activé",
+ "touch.editor.stickTapOff": "Toucher le stick L3/R3 désactivé",
+ "touch.editor.stickTapOn": "Toucher le stick L3/R3 activé",
  "touch.editor.fullHalfSticksOff": "Sticks demi-écran désactivés",
  "touch.editor.fullHalfSticksOn": "Sticks demi-écran activés",
  "touch.editor.glideFollow": "Glissement : Suivre",

@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "丢弃",
  "touch.editor.floatingStickOff": "浮动摇杆关闭",
  "touch.editor.floatingStickOn": "浮动摇杆开启",
+ "touch.editor.stickTapOff": "轻点摇杆 L3/R3 关闭",
+ "touch.editor.stickTapOn": "轻点摇杆 L3/R3 开启",
  "touch.editor.fullHalfSticksOff": "半屏摇杆关闭",
  "touch.editor.fullHalfSticksOn": "半屏摇杆开启",
  "touch.editor.glideFollow": "滑动：跟随",

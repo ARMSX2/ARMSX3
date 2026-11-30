@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "Verwerfen",
  "touch.editor.floatingStickOff": "Schwebender Stick aus",
  "touch.editor.floatingStickOn": "Schwebender Stick ein",
+ "touch.editor.stickTapOff": "Stick antippen L3/R3 aus",
+ "touch.editor.stickTapOn": "Stick antippen L3/R3 ein",
  "touch.editor.fullHalfSticksOff": "Sticks auf Bildschirmhälfte aus",
  "touch.editor.fullHalfSticksOn": "Sticks auf Bildschirmhälfte ein",
  "touch.editor.glideFollow": "Gleiten: Folgen",

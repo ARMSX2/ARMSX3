@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "폐기",
  "touch.editor.floatingStickOff": "플로팅 스틱 끄기",
  "touch.editor.floatingStickOn": "플로팅 스틱 켜기",
+ "touch.editor.stickTapOff": "스틱 탭 L3/R3 끄기",
+ "touch.editor.stickTapOn": "스틱 탭 L3/R3 켜기",
  "touch.editor.fullHalfSticksOff": "절반 화면 스틱 꺼짐",
  "touch.editor.fullHalfSticksOn": "절반 화면 스틱 켜짐",
  "touch.editor.glideFollow": "글라이드: 따라가기",

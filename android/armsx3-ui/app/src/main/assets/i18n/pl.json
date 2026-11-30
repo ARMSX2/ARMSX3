@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "Odrzuć",
  "touch.editor.floatingStickOff": "Pływający drążek wyłączony",
  "touch.editor.floatingStickOn": "Pływający drążek włączony",
+ "touch.editor.stickTapOff": "Stuknięcie drążka L3/R3 wyłączone",
+ "touch.editor.stickTapOn": "Stuknięcie drążka L3/R3 włączone",
  "touch.editor.fullHalfSticksOff": "Drążki na pół ekranu wyłączone",
  "touch.editor.fullHalfSticksOn": "Drążki na pół ekranu włączone",
  "touch.editor.glideFollow": "Przesuwanie: Podążaj",

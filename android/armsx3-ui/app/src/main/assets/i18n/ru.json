@@ -1343,6 +1343,8 @@
  "touch.editor.discard": "Отбросить",
  "touch.editor.floatingStickOff": "Плавающий джойстик выключен",
  "touch.editor.floatingStickOn": "Плавающий джойстик включен",
+ "touch.editor.stickTapOff": "Нажатие на джойстик L3/R3 выключено",
+ "touch.editor.stickTapOn": "Нажатие на джойстик L3/R3 включено",
  "touch.editor.fullHalfSticksOff": "Джойстики на пол-экрана выключены",
  "touch.editor.fullHalfSticksOn": "Джойстики на пол-экрана включены",
  "touch.editor.glideFollow": "Скольжение: следовать",

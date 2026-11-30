@@ -1344,6 +1344,8 @@
  "touch.editor.discard": "دور انداختن",
  "touch.editor.floatingStickOff": "استیک شناور خاموش",
  "touch.editor.floatingStickOn": "استیک شناور روشن",
+ "touch.editor.stickTapOff": "ضربه روی استیک L3/R3 خاموش",
+ "touch.editor.stickTapOn": "ضربه روی استیک L3/R3 روشن",
  "touch.editor.fullHalfSticksOff": "استیک‌های نیمه‌صفحه خاموش",
  "touch.editor.fullHalfSticksOn": "استیک‌های نیمه‌صفحه روشن",
  "touch.editor.glideFollow": "لغزش: دنبال‌کردن",
