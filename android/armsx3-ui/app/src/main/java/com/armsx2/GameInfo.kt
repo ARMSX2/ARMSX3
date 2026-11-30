@@ -9,6 +9,56 @@ import androidx.compose.runtime.mutableStateOf
 import java.io.File
 
 /**
+ * Where PS3 covers are downloaded from, as ARMSX2's Cover Source (its issue #1086). Empty:
+ * aldostools' Resources, as always. Else a GitHub repository laid out as aldostools' is
+ * (COV/<title id>.JPG), named "owner/repo" or "owner/repo@branch" (main when no branch is given),
+ * or a full http(s) address with {serial} in it.
+ */
+object CoverSource {
+    private const val KEY = "library.coverSource"
+    private val REPO = Regex("^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?:@([A-Za-z0-9_./-]+))?$")
+
+    val custom = mutableStateOf("")
+
+    /** The library's sheet for it is open. */
+    val editing = mutableStateOf(false)
+
+    fun load() {
+        custom.value = runCatching { MainActivityRuntime.prefs.getString(KEY, "") }.getOrNull().orEmpty()
+    }
+
+    fun set(value: String) {
+        custom.value = value.trim()
+        MainActivityRuntime.prefs.edit().putString(KEY, custom.value).apply()
+    }
+
+    private fun template(v: String) = v.contains("{serial}") && (v.startsWith("https://") || v.startsWith("http://"))
+
+    /** Whether [value] is a source this understands (empty is the default). */
+    fun valid(value: String): Boolean = value.trim().let { it.isEmpty() || REPO.matches(it) || template(it) }
+
+    /** A PS3 cover's address in the source chosen, or null for the default's. */
+    fun url(serial: String): String? {
+        val v = custom.value.trim()
+        if (v.isEmpty()) return null
+        REPO.matchEntire(v)?.let { m ->
+            val branch = m.groupValues[2].ifEmpty { "main" }
+            return "https://raw.githubusercontent.com/${m.groupValues[1]}/$branch/COV/$serial.JPG"
+        }
+        if (template(v)) return v.replace("{serial}", serial)
+        return null
+    }
+
+    /**
+     * A PS3 cover's address: the source chosen, else aldostools/Resources, which is flat:
+     * COV/<TITLE_ID>.JPG, keyed by exactly the id PARAM.SFO gives us. The extension is UPPER-case
+     * there; the lower-case URL 404s.
+     */
+    fun ps3Url(serial: String): String = url(serial)
+        ?: "https://raw.githubusercontent.com/aldostools/Resources/main/COV/$serial.JPG"
+}
+
+/**
  * Show the romanised title for games whose real title isn't English (issue #338).
  *
  * Default OFF = show each game under its own name, which for a Japanese release is the
@@ -476,12 +526,8 @@ data class GameInfo(
     val discIconFile: java.io.File? get() = serial?.let { DiscIcons.fileFor(it) }?.takeIf { it.length() > 0L }
 
     private fun coverUrlFor(s: String): String {
-        // PS3 art comes from aldostools/Resources, which is flat: COV/<TITLE_ID>.JPG
-        // keyed by exactly the id PARAM.SFO gives us. Extension is UPPER-case there,
-        // the lower-case URL 404s.
-        if (platform == GamePlatform.PS3) {
-            return "https://raw.githubusercontent.com/aldostools/Resources/main/COV/$s.JPG"
-        }
+        // PS3 art comes from the Cover Source the player chose, aldostools/Resources by default.
+        if (platform == GamePlatform.PS3) return CoverSource.ps3Url(s)
         val repo = when (platform) {
             GamePlatform.PS2 -> "ps2-covers"
             GamePlatform.PS1 -> "psx-covers"

@@ -2548,6 +2548,7 @@ open class MainActivityRuntime : ComponentActivity() {
         applyEmulationOrientation()
         com.armsx2.GridLabels.load()
         com.armsx2.EnglishTitles.load()
+        com.armsx2.CoverSource.load()
         com.armsx2.CustomNames.load()
         com.armsx2.HiddenGames.load()
         com.armsx2.AutoPlaylists.load()

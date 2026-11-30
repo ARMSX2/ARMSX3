@@ -80,8 +80,11 @@ object XmbMedia {
         else -> null
     }
 
-    fun icon0(game: GameInfo, dir: File?): Any? =
-        game.discIconFile ?: dir?.let { File(it, "ICON0.PNG") }?.takeIf { it.isFile } ?: game.coverModel
+    fun icon0(game: GameInfo, dir: File?): Any? = icon0File(game, dir) ?: game.coverModel
+
+    /** [icon0] from disk only: no cover address, which follows the Cover Source and so is read when drawn. */
+    fun icon0File(game: GameInfo, dir: File?): File? =
+        game.discIconFile ?: dir?.let { File(it, "ICON0.PNG") }?.takeIf { it.isFile }
 
     fun pic1(dir: File?): File? = dir?.let { File(it, "PIC1.PNG") }?.takeIf { it.isFile }
     fun pic0(dir: File?): File? = dir?.let { File(it, "PIC0.PNG") }?.takeIf { it.isFile }

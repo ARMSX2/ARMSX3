@@ -192,7 +192,8 @@ private fun xmbHomeColumns(
     // so the column is not rebuilt (and every icon looked up again) for each game as it lands.
     val media by produceState<Map<String, GameMedia>>(emptyMap(), state.visibleGames) {
         val games = state.visibleGames
-        fun of(game: GameInfo, dir: File?) = GameMedia(dir, XmbMedia.icon0(game, dir))
+        // The picture on disk only; a game without one shows its cover, from the Cover Source as it is now.
+        fun of(game: GameInfo, dir: File?) = GameMedia(dir, XmbMedia.icon0File(game, dir))
         value = withContext(Dispatchers.IO) { games.associate { it.uri.toString() to of(it, XmbMedia.dirOf(context, it, extract = false)) } }
         var found = value
         var shown = android.os.SystemClock.uptimeMillis()
@@ -274,8 +275,10 @@ private fun xmbHomeColumns(
         )
     }
 
-    // Built again only when the games, their media or the words change, not on every redraw.
-    val games = remember(state.visibleGames, media, forceEn, lastPlayed) {
+    // Built again only when the games, their media, the words or the Cover Source change, not on
+    // every redraw.
+    val coverSource = com.armsx2.CoverSource.custom.value
+    val games = remember(state.visibleGames, media, forceEn, lastPlayed, coverSource) {
         state.visibleGames.map { game ->
         val found = media[game.uri.toString()]
         val dir = found?.dir

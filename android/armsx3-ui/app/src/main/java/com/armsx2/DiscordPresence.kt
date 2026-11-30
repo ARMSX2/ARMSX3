@@ -62,12 +62,11 @@ data class DiscordFriend(
      * back a proxied form of an image URL, and re-deriving keeps a friend's row looking exactly like
      * the same game does on the home screen.
      *
-     * Same repository the library uses. This pointed at xlenore's ps2-covers, which has no PS3
-     * art in it at all, so every friend's cover here was a 404.
+     * Same source the library uses (the Cover Source, aldostools/Resources by default). This
+     * pointed at xlenore's ps2-covers, which has no PS3 art in it at all, so every friend's cover
+     * here was a 404.
      */
-    val coverUrl: String? get() = serial.takeIf { it.isNotBlank() }?.let { s ->
-        "https://raw.githubusercontent.com/aldostools/Resources/main/COV/$s.JPG"
-    }
+    val coverUrl: String? get() = serial.takeIf { it.isNotBlank() }?.let { s -> CoverSource.ps3Url(s) }
 }
 
 object DiscordPresence {

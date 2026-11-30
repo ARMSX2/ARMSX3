@@ -353,6 +353,29 @@ private fun xmbThemeSettings(controller: XmbController): XmbNode {
     val backgroundsDesc = str("xmb.theme.backgrounds.desc")
     val icons = str("xmb.theme.icons")
     val iconsDesc = str("xmb.theme.icons.desc")
+    // Where covers come from (ARMSX2's Cover Source, its issue #1086), the library's choice: typed
+    // on the pad keyboard, as the console types; Triangle goes back to aldostools'.
+    val coverTitle = str("covers.source")
+    val coverDefault = str("covers.source.default")
+    val coverDesc = str("covers.source.desc")
+    val coverInvalid = str("covers.source.invalid")
+    fun coverNode(): XmbNode {
+        val source = com.armsx2.CoverSource
+        return XmbNode.Action(
+            "theme.coverSource", coverTitle, icon,
+            listOf(source.custom.value.ifEmpty { coverDefault }, coverDesc).joinToString("   "),
+            options = listOf(XmbOption(coverDefault) { source.set("") }),
+        ) {
+            XmbKeyboard.ask(coverTitle, source.custom.value) { typed ->
+                val v = typed.trim()
+                when {
+                    v == source.custom.value -> Unit
+                    source.valid(v) -> source.set(v)
+                    else -> XmbDialogs.target()?.tell(coverInvalid, ok, error = true)
+                }
+            }
+        }
+    }
     // What moves behind the XMB with no theme: the console's wave, the simple 2D wave, one of the
     // library's screensavers, or the XMB's colour alone. The same choice the library makes, so both
     // stay in step.
@@ -454,6 +477,7 @@ private fun xmbThemeSettings(controller: XmbController): XmbNode {
         ) + saverNodes() + listOf(
             toggle("theme.backgrounds", backgrounds, icon, on, off, backgroundsDesc, { XmbMode.gameBackgrounds.value }) { XmbMode.setGameBackgrounds(it) },
             toggle("theme.icons", icons, icon, on, off, iconsDesc, { XmbMode.animatedIcons.value }) { XmbMode.setAnimatedIcons(it) },
+            coverNode(),
         )
     }
 }

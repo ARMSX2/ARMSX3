@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1263,6 +1264,9 @@ fun HomeScreen(
             },
         )
     }
+    if (com.armsx2.CoverSource.editing.value) {
+        CoverSourceSheet(onDismiss = { com.armsx2.CoverSource.editing.value = false })
+    }
 
     // Pick the active category. A sheet, not a DropdownMenu, so it stays controller-navigable.
     // Long-press a row to rename or delete it -- there is no separate management screen.
@@ -1782,6 +1786,17 @@ private fun LibraryOverflowMenu(
         ) {
             closeThen(onToggleCustomNames)
         }
+        // Where covers come from (ARMSX2 issue #1086): aldostools', or another repository or address.
+        run {
+            val source = com.armsx2.CoverSource.custom.value
+            LibraryOverflowItem(
+                glyph = "↓",
+                label = str("covers.source"),
+                trailing = source.ifEmpty { str("covers.source.default") }.let { if (it.length > 20) it.take(19) + "…" else it },
+            ) {
+                closeThen { com.armsx2.CoverSource.editing.value = true }
+            }
+        }
         LibraryOverflowItem(
             glyph = "A/あ",
             label = str("games.overflow.englishTitles"),
@@ -1882,6 +1897,57 @@ private fun BackgroundSheet(
                 BackgroundTile(str("games.background.addShort"), selected = false, onClick = onAdd) {
                     Text("+", fontSize = 34.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Where covers are downloaded from (ARMSX2's Cover Source, its issue #1086): a GitHub repository
+ * laid out like aldostools' Resources (owner/repo), or an address with {serial} in it; Default goes
+ * back to aldostools'. A sheet, as the categories and backgrounds are, so it works with a controller.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CoverSourceSheet(onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(com.armsx2.CoverSource.custom.value) }
+    val ok = com.armsx2.CoverSource.valid(text)
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionTitle(str("covers.source"))
+            Text(
+                str("covers.source.desc"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                isError = !ok,
+                placeholder = { Text("aldostools/Resources") },
+                supportingText = if (ok) null else ({ Text(str("covers.source.invalid")) }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = {
+                    com.armsx2.CoverSource.set("")
+                    onDismiss()
+                }) { Text(str("covers.source.default")) }
+                TextButton(
+                    enabled = ok,
+                    onClick = {
+                        com.armsx2.CoverSource.set(text)
+                        onDismiss()
+                    },
+                ) { Text(str("action.save")) }
             }
         }
     }
