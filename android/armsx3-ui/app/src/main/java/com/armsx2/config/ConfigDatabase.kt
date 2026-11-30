@@ -430,13 +430,21 @@ object ConfigDatabase {
      */
     fun ensureLocalOverrides() = applyLocalOverrides()
 
-    private fun applyLocalOverrides() {
+    /** Held while the overrides are written: the app's start and a database refresh can both run it. */
+    private val overridesLock = Any()
+
+    private fun applyLocalOverrides(): Unit = synchronized(overridesLock) {
         val dir = liveDir().apply { mkdirs() }
 
         for ((serial, yaml) in LOCAL_OVERRIDES) {
             runCatching {
                 val file = File(dir, "$serial.yml")
                 val existing = if (file.isFile) file.readText() else ""
+                // Copies of this block from earlier starts come out first (issue #362). A start that
+                // found its values out of effect, after the file was edited by hand, appended it once
+                // more, so such a file gained a copy at every edit. Whole blocks only: a database
+                // section that begins with the same lines is left as it is.
+                val base = withoutBlock(existing, yaml)
                 // Already applied when every setting it makes is the one in effect, i.e. the last
                 // occurrence of its key, which is how the core reads the file. Looking for the
                 // override's own text instead missed a value switched BACK: The Last of Us went
@@ -444,11 +452,45 @@ object ConfigDatabase {
                 // third block was already in the file above the second, so it was never appended
                 // and the test build's value stayed in effect. Per-game choices are not in this
                 // file (see writeUserKeys), so writing a value again overrides nothing of the user's.
-                val effective = parseEntries(existing.lineSequence())
-                if (parseEntries(yaml.lineSequence()).all { (key, value) -> effective[key] == value }) return@runCatching
-                file.writeText(if (existing.isBlank()) yaml else existing.trimEnd() + "\n" + yaml)
+                val effective = parseEntries(base.lineSequence())
+                val applied = parseEntries(yaml.lineSequence()).all { (key, value) -> effective[key] == value }
+                val wanted = when {
+                    applied -> base
+                    base.isBlank() -> yaml
+                    else -> base.trimEnd() + "\n" + yaml
+                }
+                if (wanted != existing) file.writeText(wanted)
             }
         }
+    }
+
+    /**
+     * [text] without every top-level block that is [block] line for line (trailing spaces and line
+     * endings aside). A block is a line at column 0 and the indented or blank lines under it. The
+     * text comes back untouched when there is no such block.
+     */
+    private fun withoutBlock(text: String, block: String): String {
+        val want = block.lines().map { it.trimEnd() }.filter { it.isNotEmpty() }
+        if (want.isEmpty() || text.isEmpty()) return text
+
+        val lines = text.lines()
+        val kept = ArrayList<String>(lines.size)
+        var removed = false
+        var i = 0
+        while (i < lines.size) {
+            var j = i + 1
+            if (lines[i].isNotBlank() && !lines[i][0].isWhitespace()) {
+                while (j < lines.size && (lines[j].isBlank() || lines[j][0].isWhitespace())) j++
+            }
+            val run = lines.subList(i, j)
+            if (run.map { it.trimEnd() }.filter { it.isNotEmpty() } == want) {
+                removed = true
+            } else {
+                kept.addAll(run)
+            }
+            i = j
+        }
+        return if (removed) kept.joinToString("\n") else text
     }
 
     /** Drop denied settings from one title's YAML, keeping everything else intact. */
