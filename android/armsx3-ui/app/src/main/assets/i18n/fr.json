@@ -780,7 +780,7 @@
  "perf.configDb.apply": "Appliquer les paramètres téléchargés",
  "perf.configDb.applyOff": "Les paramètres téléchargés sont conservés mais ne sont pas appliqués. Prend effet au prochain démarrage du jeu.",
  "perf.configDb.applyOn": "Les paramètres téléchargés sont utilisés au démarrage. Désactivez-le pour exécuter un jeu avec les paramètres d'origine sans perdre le téléchargement.",
- "perf.configDb.description": "Paramètres par jeu gérés par le projet RPCS3, pour les titres qui nécessitent quelque chose de spécifique pour fonctionner. Appliqué automatiquement au démarrage, et vos propres paramètres gagnent toujours.",
+ "perf.configDb.description": "Réglages par jeu tenus par le projet RPCS3, pour les titres qui ont besoin de quelque chose de précis pour tourner. Ils sont appliqués au démarrage, par-dessus vos propres réglages. Pour garder votre valeur pour l'un d'eux, désactivez sa ligne dans l'onglet « Avancé » du menu en jeu, ou réglez-le dans « Tous les paramètres du cœur » du jeu.",
  "perf.configDb.done": "Paramètres stockés pour %d titres.",
  "perf.configDb.downloading": "Téléchargement…",
  "perf.configDb.failed": "Impossible de télécharger la base de données de configuration.",

@@ -780,7 +780,7 @@
  "perf.configDb.apply": "應用程式下載的設定",
  "perf.configDb.applyOff": "保留但不套用下載的設定。下次遊戲啟動時生效。",
  "perf.configDb.applyOn": "下載的設定會在啟動時套用。關閉後可使用預設設定執行遊戲，且不會遺失已下載的內容。",
- "perf.configDb.description": "每個遊戲的設定由 RPCS3 項目維護，適用於需要特定運行的遊戲。在啟動時自動套用，並且您自己的設定仍然有效。",
+ "perf.configDb.description": "由 RPCS3 專案維護的各遊戲設定，用於需要特定設定才能執行的遊戲。它們會在啟動時套用，蓋過你自己的設定。若要為其中某項保留你自己的值，請在遊戲內選單的「進階」分頁中關閉該行，或在該遊戲的「所有核心設定」中設定它。",
  "perf.configDb.done": "已儲存 %d 個遊戲的設定。",
  "perf.configDb.downloading": "正在下載...",
  "perf.configDb.failed": "無法下載配置資料庫。",

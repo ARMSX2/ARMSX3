@@ -780,7 +780,7 @@
  "perf.configDb.apply": "Mîhengên Dakêşandî Bikin",
  "perf.configDb.applyOff": "Mîhengên dakêşandî têne parastin lê nayên sepandin. Cara din ku lîstikek boot dike bandor dike.",
  "perf.configDb.applyOn": "Mîhengên dakêşandî di bootê de têne bikar anîn. Veqetînin da ku lîstikek li ser mîhengên stock bêyî wendakirina dakêşanê bimeşînin.",
- "perf.configDb.description": "Mîhengên per-lîstikê ku ji hêla projeya RPCS3 ve têne parastin, ji bo sernavên ku ji bo xebitandinê hewceyê tiştek taybetî ne. Di bootê de bixweber tê sepandin, û mîhengên we hîn jî serdikeve.",
+ "perf.configDb.description": "Mîhengên taybet ên her lîstikê ku projeya RPCS3 diparêze, ji bo sernavên ku ji bo xebitandinê hewceyê tiştekî taybet in. Di destpêkirinê de li ser mîhengên we têne sepandin. Ji bo ku nirxa xwe ji bo yekê ji wan biparêzin, rêza wê di tabloya \"Pêşketî\" ya menuya nav lîstikê de vemirînin, an jî wê di \"Hemû mîhengên navikê\" ya lîstikê de saz bikin.",
  "perf.configDb.done": "Mîhengên ji bo %d lîstikan hatin hilanîn.",
  "perf.configDb.downloading": "Daxistin…",
  "perf.configDb.failed": "Nekarî databasa mîhengê dakêşîne.",

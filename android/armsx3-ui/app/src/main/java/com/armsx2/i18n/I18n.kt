@@ -1619,7 +1619,7 @@ val EN: Map<String, String> = mapOf(
     "renderer.asyncTextureLoading.label" to "Async Texture Loading",
     "perf.caches.title" to "Compiled Code Cache",
     "perf.configDb.label" to "Download Config Database",
-    "perf.configDb.description" to "Per-game settings maintained by the RPCS3 project, for titles that need something specific to run. Applied automatically at boot, and your own settings still win.",
+    "perf.configDb.description" to "Per-game settings maintained by the RPCS3 project, for titles that need something specific to run. They are applied at boot, over your own settings. To keep your own value for one, switch its line off in the in-game menu's Advanced tab, or set it in the game's All Core Settings.",
     "perf.configDb.have" to "%d titles stored. Tap to update.",
     "perf.configDb.downloading" to "Downloading…",
     "perf.configDb.done" to "Stored settings for %d titles.",

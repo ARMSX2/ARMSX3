@@ -780,7 +780,7 @@
  "perf.configDb.apply": "Terapkan Pengaturan yang Diunduh",
  "perf.configDb.applyOff": "Pengaturan yang diunduh disimpan tetapi tidak diterapkan. Berlaku saat game dibooting lagi.",
  "perf.configDb.applyOn": "Pengaturan yang diunduh digunakan saat boot. Matikan untuk menjalankan game pada pengaturan stok tanpa kehilangan unduhan.",
- "perf.configDb.description": "Pengaturan per game dikelola oleh proyek RPCS3, untuk judul yang memerlukan sesuatu yang spesifik untuk dijalankan. Diterapkan secara otomatis saat boot, dan pengaturan Anda sendiri tetap menang.",
+ "perf.configDb.description": "Pengaturan per game yang dikelola proyek RPCS3, untuk judul yang butuh sesuatu yang khusus agar bisa berjalan. Diterapkan saat boot, di atas pengaturan Anda sendiri. Untuk tetap memakai nilai Anda untuk salah satunya, matikan barisnya di tab \"Lanjutan\" pada menu dalam game, atau atur di \"Semua Pengaturan Inti\" game tersebut.",
  "perf.configDb.done": "Setelan tersimpan untuk %d judul.",
  "perf.configDb.downloading": "Mengunduh…",
  "perf.configDb.failed": "Tidak dapat mengunduh database konfigurasi.",

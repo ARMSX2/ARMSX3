@@ -780,7 +780,7 @@
  "perf.configDb.apply": "Áp dụng cài đặt đã tải xuống",
  "perf.configDb.applyOff": "Cài đặt đã tải xuống được giữ lại nhưng không được áp dụng. Có hiệu lực vào lần khởi động trò chơi tiếp theo.",
  "perf.configDb.applyOn": "Cài đặt đã tải xuống được sử dụng khi khởi động. Tắt để chạy trò chơi ở cài đặt gốc mà không làm mất quá trình tải xuống.",
- "perf.configDb.description": "Cài đặt cho mỗi trò chơi được dự án RPCS3 duy trì, dành cho những tựa game cần thứ gì đó cụ thể để chạy. Được áp dụng tự động khi khởi động và cài đặt của riêng bạn vẫn thắng.",
+ "perf.configDb.description": "Cài đặt theo từng trò chơi do dự án RPCS3 duy trì, dành cho các tựa game cần một điều gì đó riêng để chạy. Chúng được áp dụng khi khởi động, đè lên cài đặt của chính bạn. Để giữ giá trị của bạn cho một mục, hãy tắt dòng của nó trong thẻ \"Nâng cao\" của menu trong game, hoặc đặt nó trong \"Tất cả cài đặt lõi\" của trò chơi đó.",
  "perf.configDb.done": "Đã lưu cài đặt cho %d trò chơi.",
  "perf.configDb.downloading": "Đang tải xuống…",
  "perf.configDb.failed": "Không thể tải xuống cơ sở dữ liệu cấu hình.",

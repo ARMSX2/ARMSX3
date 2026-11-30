@@ -780,7 +780,7 @@
  "perf.configDb.apply": "Heruntergeladene Einstellungen anwenden",
  "perf.configDb.applyOff": "Heruntergeladene Einstellungen werden beibehalten, aber nicht angewendet. Wird beim nächsten Spielstart wirksam.",
  "perf.configDb.applyOn": "Heruntergeladene Einstellungen werden beim Booten verwendet. Deaktivieren Sie diese Option, um ein Spiel mit den Standardeinstellungen auszuführen, ohne dass der Download verloren geht.",
- "perf.configDb.description": "Vom RPCS3-Projekt verwaltete spielspezifische Einstellungen für Titel, die zum Ausführen etwas Bestimmtes benötigen. Wird beim Booten automatisch angewendet und Ihre eigenen Einstellungen gewinnen weiterhin.",
+ "perf.configDb.description": "Vom RPCS3-Projekt gepflegte Einstellungen pro Spiel, für Titel, die etwas Bestimmtes zum Laufen brauchen. Sie werden beim Start über deine eigenen Einstellungen gelegt. Um für eine davon deinen eigenen Wert zu behalten, schalte ihre Zeile im Reiter „Erweitert“ des Spielmenüs aus oder lege sie in „Alle Kerneinstellungen“ des Spiels fest.",
  "perf.configDb.done": "Gespeicherte Einstellungen für %d Titel.",
  "perf.configDb.downloading": "Wird heruntergeladen…",
  "perf.configDb.failed": "Die Konfigurationsdatenbank konnte nicht heruntergeladen werden.",

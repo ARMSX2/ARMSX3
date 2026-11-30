@@ -780,7 +780,7 @@
  "perf.configDb.apply": "Zastosuj pobrane ustawienia",
  "perf.configDb.applyOff": "Pobrane ustawienia zostaną zachowane, ale nie zastosowane. Obowiązuje przy następnym uruchomieniu gry.",
  "perf.configDb.applyOn": "Pobrane ustawienia zostaną użyte podczas rozruchu. Wyłącz, aby uruchomić grę na ustawieniach fabrycznych bez utraty pobierania.",
- "perf.configDb.description": "Ustawienia poszczególnych gier obsługiwane przez projekt RPCS3 dla tytułów, które wymagają czegoś konkretnego do uruchomienia. Stosowane automatycznie podczas rozruchu, a Twoje własne ustawienia nadal wygrywają.",
+ "perf.configDb.description": "Ustawienia dla poszczególnych gier prowadzone przez projekt RPCS3, dla tytułów, które potrzebują czegoś konkretnego, by działać. Są stosowane przy uruchomieniu, ponad Twoimi własnymi ustawieniami. Aby zachować własną wartość dla jednego z nich, wyłącz jego wiersz na karcie „Zaawansowane” w menu w grze albo ustaw go w „Wszystkie ustawienia rdzenia” danej gry.",
  "perf.configDb.done": "Zapisane ustawienia dla %d tytułów.",
  "perf.configDb.downloading": "Pobieram…",
  "perf.configDb.failed": "Nie można pobrać bazy danych konfiguracji.",

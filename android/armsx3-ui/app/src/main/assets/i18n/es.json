@@ -780,7 +780,7 @@
  "perf.configDb.apply": "Aplicar la configuración descargada",
  "perf.configDb.applyOff": "Las configuraciones descargadas se conservan pero no se aplican. Entra en vigor la próxima vez que se inicia un juego.",
  "perf.configDb.applyOn": "La configuración descargada se utiliza en el arranque. Desactívelo para ejecutar un juego en la configuración estándar sin perder la descarga.",
- "perf.configDb.description": "Configuraciones por juego mantenidas por el proyecto RPCS3, para títulos que necesitan algo específico para ejecutarse. Se aplica automáticamente al arrancar y su propia configuración aún gana.",
+ "perf.configDb.description": "Ajustes por juego que mantiene el proyecto RPCS3, para títulos que necesitan algo específico para funcionar. Se aplican al arrancar, por encima de tus propios ajustes. Para conservar tu valor en uno de ellos, desactiva su línea en la pestaña «Avanzado» del menú del juego, o ajústalo en «Toda la configuración del núcleo» del juego.",
  "perf.configDb.done": "Configuraciones almacenadas para %d títulos.",
  "perf.configDb.downloading": "Descargando…",
  "perf.configDb.failed": "No se pudo descargar la base de datos de configuración.",

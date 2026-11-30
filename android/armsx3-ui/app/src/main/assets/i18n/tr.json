@@ -780,7 +780,7 @@
  "perf.configDb.apply": "İndirilen Ayarları Uygula",
  "perf.configDb.applyOff": "İndirilen ayarlar korunur ancak uygulanmaz. Bir sonraki oyun açılışında etkili olur.",
  "perf.configDb.applyOn": "İndirilen ayarlar önyükleme sırasında kullanılır. İndirmeyi kaybetmeden bir oyunu stok ayarlarında çalıştırmak için kapatın.",
- "perf.configDb.description": "Çalıştırılması için özel bir şeye ihtiyaç duyan oyunlar için RPCS3 projesi tarafından tutulan oyun başına ayarlar. Önyükleme sırasında otomatik olarak uygulanır ve kendi ayarlarınız yine de kazanır.",
+ "perf.configDb.description": "RPCS3 projesinin, çalışmak için özel bir şeye ihtiyaç duyan oyunlar için tuttuğu oyuna özel ayarlar. Önyüklemede kendi ayarlarınızın üzerine uygulanırlar. Birinde kendi değerinizi korumak için oyun içi menünün \"Gelişmiş\" sekmesinde o satırı kapatın veya oyunun \"Tüm Çekirdek Ayarları\" bölümünde ayarlayın.",
  "perf.configDb.done": "%d başlık için kayıtlı ayarlar.",
  "perf.configDb.downloading": "İndiriliyor…",
  "perf.configDb.failed": "Yapılandırma veritabanı indirilemedi.",
