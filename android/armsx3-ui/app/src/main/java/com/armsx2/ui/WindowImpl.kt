@@ -161,7 +161,12 @@ object WindowImpl {
                 // XMB mode: the XMB, as the console shows it over a game; Quick Menu there opens this
                 // pause menu instead until it next closes.
                 if (com.armsx2.ui.xmb.XmbMode.active.value && !com.armsx2.ui.xmb.XmbInGame.classic.value) {
-                    com.armsx2.ui.xmb.XmbInGameMenu()
+                    // The console's own layout, left to right in any language (as on the XMB home).
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+                    ) {
+                        com.armsx2.ui.xmb.XmbInGameMenu()
+                    }
                 } else {
                     com.armsx2.ui.emulation.EmulationMenuScreen()
                 }
@@ -255,7 +260,11 @@ object WindowImpl {
 
                 // Leaving XMB mode: the XMB powering down and ARMSX3's intro, over every screen,
                 // since the XMB itself goes away behind it.
-                com.armsx2.ui.xmb.XmbShutdownOverlay()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+                ) {
+                    com.armsx2.ui.xmb.XmbShutdownOverlay()
+                }
 
                 // Transient top-left "Welcome Back!" banner (and any future brief note) — hosted
                 // here for the same reason as the keyboard: reachable above every surface. In XMB

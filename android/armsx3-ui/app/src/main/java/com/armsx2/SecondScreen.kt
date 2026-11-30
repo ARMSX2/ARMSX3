@@ -438,6 +438,8 @@ object SecondScreen {
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
             )
 
+            // Laid out the way the app's language reads, not the phone's (Armsx2LayoutDirection).
+            root.layoutDirection = if (com.armsx2.i18n.I18n.isRtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             setContentView(root)
             updateStats()
         }

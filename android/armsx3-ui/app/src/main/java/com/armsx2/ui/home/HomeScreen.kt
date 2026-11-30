@@ -307,14 +307,20 @@ fun HomeScreen(
             // XMB mode: the XMB in place of the library. This screen's menus and dialogs stay, so a
             // game's Triangle menu there is the same one the library opens.
             if (com.armsx2.ui.xmb.XmbMode.active.value) {
-                com.armsx2.ui.xmb.XmbHome(
-                    state = state,
-                    viewModel = viewModel,
-                    onGameMenu = { game ->
-                        menuFromPad = com.armsx2.ui.common.PadInput.active.value
-                        menuGame = game
-                    },
-                )
+                // The console's own layout: left to right in any language, as the XMB draws its
+                // columns and text at the console's places.
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+                ) {
+                    com.armsx2.ui.xmb.XmbHome(
+                        state = state,
+                        viewModel = viewModel,
+                        onGameMenu = { game ->
+                            menuFromPad = com.armsx2.ui.common.PadInput.active.value
+                            menuGame = game
+                        },
+                    )
+                }
                 return@BoxWithConstraints
             }
             val compact = maxWidth < 600.dp

@@ -617,6 +617,24 @@ fun Armsx2Theme(content: @Composable () -> Unit) {
         else
             scheme,
         typography = ArmsTypography,
+    ) {
+        Armsx2LayoutDirection(content)
+    }
+}
+
+/**
+ * [content] laid out the way the app's own language reads ([com.armsx2.i18n.I18n.isRtl]), not the
+ * phone's. Android hands an app the phone language's direction, so with the phone in Arabic and the
+ * app in English the whole UI came out mirrored (and changing the app's language did nothing),
+ * while with the phone in English, Arabic and Persian never mirrored at all. Live: the language is
+ * Compose state, so switching it turns the layout with it.
+ */
+@Composable
+fun Armsx2LayoutDirection(content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides
+            if (com.armsx2.i18n.I18n.isRtl) androidx.compose.ui.unit.LayoutDirection.Rtl
+            else androidx.compose.ui.unit.LayoutDirection.Ltr,
         content = content,
     )
 }
