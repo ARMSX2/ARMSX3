@@ -3531,6 +3531,7 @@ static thread_local struct
 	vm_address_t addr;
 	u32 races;
 	u64 t_ns;
+	u64 rsx_handled;
 	kern_return_t kr;
 	vm_prot_t prot;
 	vm_prot_t max;
@@ -3545,9 +3546,11 @@ static bool host_denies_write(const siginfo_t* info, bool is_writing) noexcept
 	timespec now{};
 	clock_gettime(CLOCK_UPTIME_RAW, &now);
 	const u64 now_ns = static_cast<u64>(now.tv_sec) * 1'000'000'000ull + static_cast<u64>(now.tv_nsec);
-	const bool same_burst = s_host_query.addr == fault_addr && now_ns - s_host_query.t_ns <= k_host_retry_window_ns;
+	// A fault the RSX handler claimed was lifted, so the next one on this address is a new lock, not a retry.
+	const bool same_burst = s_host_query.addr == fault_addr && now_ns - s_host_query.t_ns <= k_host_retry_window_ns
+		&& s_host_query.rsx_handled == g_tls_fault_rsx;
 	const u32 races = same_burst ? s_host_query.races : 0;
-	s_host_query = {fault_addr, 0, now_ns, KERN_FAILURE, VM_PROT_NONE, VM_PROT_NONE};
+	s_host_query = {fault_addr, 0, now_ns, g_tls_fault_rsx, KERN_FAILURE, VM_PROT_NONE, VM_PROT_NONE};
 
 	vm_address_t region_base = fault_addr;
 	vm_size_t region_size = 0;
