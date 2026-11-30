@@ -1411,7 +1411,6 @@ class spu_llvm_recompiler : public spu_recompiler_base, public cpu_translator
 		const auto _repeat_lock_fail = llvm::BasicBlock::Create(m_context, "__putllc16_lock_fail", m_function);
 		const auto _success = llvm::BasicBlock::Create(m_context, "__putllc16_success", m_function);
 		const auto _inc_res = llvm::BasicBlock::Create(m_context, "__putllc16_inc_resv", m_function);
-		const auto _inc_res_unlocked = llvm::BasicBlock::Create(m_context, "__putllc16_inc_resv_unlocked", m_function);
 		const auto _success_and_unlock = llvm::BasicBlock::Create(m_context, "__putllc16_succ_unlock", m_function);
 		const auto _fail = llvm::BasicBlock::Create(m_context, "__putllc16_fail", m_function);
 		const auto _fail_and_unlock = llvm::BasicBlock::Create(m_context, "__putllc16_unlock", m_function);
@@ -1679,6 +1678,10 @@ class spu_llvm_recompiler : public spu_recompiler_base, public cpu_translator
 		}
 		else
 		{
+			// ARMSX3: made here, where it is used. Made with the others above, it stayed in every
+			// function with this pattern as an empty block, as the branch is never taken, and LLVM 23's
+			// post-dominator tree crashes on an empty block (Sonic the Hedgehog's first SPU build).
+			const auto _inc_res_unlocked = llvm::BasicBlock::Create(m_context, "__putllc16_inc_resv_unlocked", m_function);
 			old_val = m_ir->CreateAlignedLoad(get_type<u64>(), rptr2, llvm::MaybeAlign{8});
 			m_ir->CreateCondBr(m_ir->CreateIsNotNull(m_ir->CreateAnd(old_val, 0x7f)), _success, _inc_res_unlocked);
 			m_ir->SetInsertPoint(_inc_res_unlocked);
@@ -4055,6 +4058,33 @@ public:
 				}
 
 				ensure(m_block->block_end);
+			}
+
+			// ARMSX3: the dominator trees below read every block's terminator, and since LLVM 23
+			// getTerminator() no longer answers null for a block without one (LLVM 22 took that block for
+			// an exit). An empty block nothing branches to, made by a pattern that then went another way,
+			// gets the unreachable LLVM 22 in effect gave it, and later passes delete it. Any other block
+			// without a terminator is a recompiler bug: it is named, and this function is left to the
+			// interpreter rather than crashing the app in the dominator tree.
+			for (llvm::BasicBlock& bb : *m_function)
+			{
+				if (llvm_has_terminator(&bb))
+				{
+					continue;
+				}
+
+				if (bb.empty() && llvm::pred_empty(&bb))
+				{
+					llvm::IRBuilderBase::InsertPointGuard guard(*m_ir);
+					m_ir->SetInsertPoint(&bb);
+					m_ir->CreateUnreachable();
+					continue;
+				}
+
+				spu_log.error("[%s] Block '%s' of %s has no terminator (%s, %u instructions, %u predecessors); range 0x%x..0x%x, entry 0x%x; not compiled",
+					m_hash, bb.getName().str(), m_function->getName().str(), bb.empty() ? "empty" : bb.back().getOpcodeName(), static_cast<u32>(bb.size()),
+					static_cast<u32>(std::distance(llvm::pred_begin(&bb), llvm::pred_end(&bb))), start, end, m_entry);
+				return nullptr;
 			}
 
 			// Work on register stores.
