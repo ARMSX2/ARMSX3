@@ -130,7 +130,8 @@ enum
 	RPCS3_IOS_LIVE_VOLUME = 300, // 0-200 per cent
 	RPCS3_IOS_LIVE_RESOLUTION_SCALE = 301, // 25-800 per cent, in steps of 25
 	RPCS3_IOS_LIVE_FRAME_LIMIT = 302, // 0 auto, 1 display rate, 30, 50 or 60
-	RPCS3_IOS_LIVE_PERF_OVERLAY = 303 // 0 off, 1 on
+	RPCS3_IOS_LIVE_PERF_OVERLAY = 303, // 0 off, 1 on
+	RPCS3_IOS_LIVE_ZEROFG = 304 // ZeroFG frame generation: 0 off, 2 x2, 3 x3, 4 x4
 };
 
 // Bit i of a mask is button i, in ARMSX2's order so its controller view maps one to one.

@@ -48,9 +48,15 @@ struct QuickMenuView: View {
     var invites: Int = 0
     var friendsPanel: FriendsPanel? = nil
 
-    static let liveSettings: [Rpcs3LiveSetting] = [.volume, .resolutionScale, .frameLimit, .perfOverlay]
+    static let liveSettings: [Rpcs3LiveSetting] = [.volume, .resolutionScale, .frameLimit, .perfOverlay, .zeroFG]
     // Frame Limit cycles through the ABI's codes in this order: Auto, 30, 50, 60, Display rate.
     static let frameLimits = [0, 30, 50, 60, 1]
+    // Frame Generation cycles Off, x2, x3, x4.
+    static let zeroFGMultipliers = [0, 2, 3, 4]
+
+    static func zeroFGName(_ multiplier: Int) -> String {
+        multiplier == 0 ? String(localized: "Off") : "x\(multiplier)"
+    }
     // The values as the core reports them, by Rpcs3LiveSetting raw value.
     @State private var live: [Int: Int] = [:]
     @State private var confirmingExit = false
@@ -212,6 +218,9 @@ struct QuickMenuView: View {
                         up: { step(.resolutionScale, by: 25, in: 25...800) })
             OverlayActionRow(controllerNavigationID: "quickmenu.framelimit", label: "Frame Limit", systemImage: "speedometer",
                              trailingValue: frameLimitText, keepsTrailingValue: true, action: nextFrameLimit)
+            OverlayActionRow(controllerNavigationID: "quickmenu.zerofg", label: "Frame Generation", systemImage: "square.stack.3d.forward.dottedline",
+                             trailingValue: live[Rpcs3LiveSetting.zeroFG.rawValue].map(Self.zeroFGName) ?? "–", keepsTrailingValue: true,
+                             action: nextZeroFG)
             OverlayToggleRow(controllerNavigationID: "quickmenu.perfoverlay", label: "Performance Overlay",
                              systemImage: "chart.bar.xaxis", isOn: perfOverlay)
             OverlayActionRow(controllerNavigationID: "quickmenu.settings", label: "All Settings…", systemImage: "gearshape",
@@ -333,6 +342,13 @@ struct QuickMenuView: View {
         let index = Self.frameLimits.firstIndex(of: current).map { ($0 + 1) % Self.frameLimits.count } ?? 0
         let next = Self.frameLimits[index]
         Task { await session.setLive(.frameLimit, next) }
+    }
+
+    private func nextZeroFG() {
+        guard let current = live[Rpcs3LiveSetting.zeroFG.rawValue] else { return }
+        let multipliers = Self.zeroFGMultipliers
+        let index = multipliers.firstIndex(of: current).map { ($0 + 1) % multipliers.count } ?? 0
+        Task { await session.setLive(.zeroFG, multipliers[index]) }
     }
 
     private var perfOverlay: Binding<Bool> {
