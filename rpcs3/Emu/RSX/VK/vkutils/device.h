@@ -135,6 +135,10 @@ namespace vk
 			// ZeroFG's handoff (ZeroFG/VKZeroFG.h) also signals sync files; the rest of what it needs
 			// (the two above, synchronization2) the device already asks for.
 			bool external_semaphore_fd = false;
+#ifdef __APPLE__
+			// ZeroFG's handoff on MoltenVK shares Metal textures and shared events instead.
+			bool metal_objects = false;
+#endif
 
 			// What the Lossless Scaling shaders themselves need, independent of how the images
 			// are shared. Eden gates on exactly these two; see the note in device.cpp.

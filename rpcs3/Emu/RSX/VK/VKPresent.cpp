@@ -73,7 +73,7 @@ namespace
 
 void VKGSRender::zerofg_update_authority()
 {
-#if defined(ANDROID)
+#if defined(ANDROID) || (defined(__APPLE__) && TARGET_OS_IPHONE)
 	const bool wanted = zerofg_wanted();
 	VKZeroFG::SetUserSettings(wanted, zerofg_multiplier());
 
@@ -150,7 +150,11 @@ void VKGSRender::zerofg_update_authority()
 		// rebuilds it): connected then, the presenter took the old size, the game's next frames did
 		// not fit it (invalid_geometry), and it gave the window back, one of its three fail-opens.
 		VKZeroFG::OutputSurface output;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+		output.window = m_frame->handle();
+#else
 		output.window = std::get<ANativeWindow*>(m_frame->handle());
+#endif
 		output.surface = wsi->get_surface();
 		output.width = m_swapchain->get_width();
 		output.height = m_swapchain->get_height();

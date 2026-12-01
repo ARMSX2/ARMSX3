@@ -264,6 +264,7 @@ namespace vk
 #endif
 #ifdef __APPLE__
 		optional_features_support.portability              = device_extensions.is_supported(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
+		optional_features_support.metal_objects            = device_extensions.is_supported(VK_EXT_METAL_OBJECTS_EXTENSION_NAME);
 #endif
 
 		optional_features_support.debug_utils              = instance_extensions.is_supported(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
@@ -990,6 +991,19 @@ namespace vk
 			VKZeroFG::NoteSourceHandoff(handoff);
 		}
 #endif
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+		// ZeroFG's handoff on MoltenVK: frames go to ZeroFG's own device as Metal textures, and its
+		// waits are Metal shared events on timelines (enabled below).
+		{
+			const auto& support = pgpu->optional_features_support;
+			const bool handoff = VKZeroFG::WantsSourceHandoff() && support.metal_objects && support.synchronization_2;
+			if (handoff)
+			{
+				requested_extensions.push_back(VK_EXT_METAL_OBJECTS_EXTENSION_NAME);
+			}
+			VKZeroFG::NoteSourceHandoff(handoff);
+		}
+#endif
 
 		if (pgpu->optional_features_support.external_memory_host)
 		{
@@ -1207,6 +1221,13 @@ namespace vk
 		{
 			vulkan12_features.vulkanMemoryModel = VK_TRUE;
 		}
+
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+		if (VKZeroFG::SourceHandoffEnabled())
+		{
+			vulkan12_features.timelineSemaphore = VK_TRUE;
+		}
+#endif
 
 		vulkan12_features.pNext = const_cast<void*>(device.pNext);
 		device.pNext = &vulkan12_features;
