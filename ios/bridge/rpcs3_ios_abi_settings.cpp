@@ -146,6 +146,17 @@ Rpcs3IOS_Status Rpcs3IOS_SetLiveSetting(int32_t which, int32_t value)
 		// The overlay is built from the configuration, so turning it on mid-game goes through the core's own reset.
 		armsx3::bridge::settings::apply_side_effects("Video@@Performance Overlay@@Enabled");
 		break;
+	case RPCS3_IOS_LIVE_ZEROFG:
+		// The renderer reads it on every frame and brings ZeroFG's device up or down itself.
+		switch (value)
+		{
+		case 0: g_cfg.video.zerofg.set(zerofg_mode::off); break;
+		case 2: g_cfg.video.zerofg.set(zerofg_mode::x2); break;
+		case 3: g_cfg.video.zerofg.set(zerofg_mode::x3); break;
+		case 4: g_cfg.video.zerofg.set(zerofg_mode::x4); break;
+		default: return RPCS3_IOS_STATUS_INVALID_ARGUMENT;
+		}
+		break;
 	default:
 		return RPCS3_IOS_STATUS_INVALID_ARGUMENT;
 	}
@@ -185,6 +196,9 @@ Rpcs3IOS_Status Rpcs3IOS_GetLiveSetting(int32_t which, int32_t* out_value)
 		return RPCS3_IOS_STATUS_OK;
 	case RPCS3_IOS_LIVE_PERF_OVERLAY:
 		*out_value = g_cfg.video.perf_overlay.enabled.get() ? 1 : 0;
+		return RPCS3_IOS_STATUS_OK;
+	case RPCS3_IOS_LIVE_ZEROFG:
+		*out_value = zerofg_wanted() ? static_cast<int32_t>(zerofg_multiplier()) : 0;
 		return RPCS3_IOS_STATUS_OK;
 	default:
 		return RPCS3_IOS_STATUS_INVALID_ARGUMENT;

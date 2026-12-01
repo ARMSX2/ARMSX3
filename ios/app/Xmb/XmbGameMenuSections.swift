@@ -136,12 +136,14 @@ extension XmbHost {
         let display = sysconf("tex_display", "tv")
         let scale = liveRange(&section, .resolutionScale, "ingame.scale", String(localized: "Resolution Scale"), icon: display,
                               range: 25 ... 800, step: 25)
-        items.append(pauseTab(&section, scope, .renderer, String(localized: "Renderer"), icon: display, live: scale))
+        items.append(pauseTab(&section, scope, .renderer, String(localized: "Renderer"), icon: display, live: [scale]))
         let power = sysconf("tex_power", "speedometer")
         let frameLimit = frameLimitRow(&section, icon: power)
-        items.append(pauseTab(&section, scope, .performance, String(localized: "Performance"), icon: power, live: frameLimit))
+        let frameGeneration = zeroFGRow(&section, icon: power)
+        items.append(pauseTab(&section, scope, .performance, String(localized: "Performance"), icon: power,
+                              live: [frameLimit, frameGeneration]))
         items.append(pauseTab(&section, scope, .fixes, String(localized: "Advanced"), icon: sysconf("tex_security", "wrench.and.screwdriver"),
-                              live: nil))
+                              live: []))
         var controls = controlsNode(in: &section)
         controls.title = String(localized: "Controls")
         items.append(controls)
@@ -182,12 +184,12 @@ extension XmbHost {
                        icon: icon, kind: .folder([pick]))
     }
 
-    /// One of the pause menu's tabs as a list: its live row first, then the pane's settings for this game.
+    /// One of the pause menu's tabs as a list: its live rows first, then the pane's settings for this game.
     private func pauseTab(_ section: inout XmbSection, _ scope: XmbSettingsScope, _ pane: SettingsPane, _ title: String, icon: XmbIcon,
-                          live: XmbNode?) -> XmbNode {
+                          live: [XmbNode?]) -> XmbNode {
         var node = paneFolder(&section, scope, pane, icon: icon)
         node.title = title
-        node.kind = .folder([live].compactMap { $0 } + (node.children ?? []))
+        node.kind = .folder(live.compactMap { $0 } + (node.children ?? []))
         return node
     }
 
@@ -234,6 +236,17 @@ extension XmbHost {
         return consoleChoice(&section, "ingame.framelimit", String(localized: "Frame Limit"), icon: icon, choices: names,
                              selected: limits.firstIndex(of: current)) { choice in
             XmbInGame.shared.setLive(.frameLimit, limits[choice])
+        }
+    }
+
+    /// Frame Generation, with the quick menu's choices.
+    private func zeroFGRow(_ section: inout XmbSection, icon: XmbIcon) -> XmbNode? {
+        guard let current = XmbInGame.shared.live[Rpcs3LiveSetting.zeroFG.rawValue] else { return nil }
+        let multipliers = QuickMenuView.zeroFGMultipliers
+        return consoleChoice(&section, "ingame.zerofg", String(localized: "Frame Generation"), icon: icon,
+                             choices: multipliers.map(QuickMenuView.zeroFGName),
+                             selected: multipliers.firstIndex(of: current)) { choice in
+            XmbInGame.shared.setLive(.zeroFG, multipliers[choice])
         }
     }
 

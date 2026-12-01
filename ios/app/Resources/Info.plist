@@ -28,6 +28,10 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 
+	<!-- Lets the game layer reach 120 Hz on ProMotion iPhones, which frame generation needs for x4 from 30 fps and x2 from 60. -->
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+
 	<!-- Add-only access to Photos, asked on the player's tap; the app never reads the library. -->
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>ARMSX3 saves the screenshots you choose to your photo library.</string>
