@@ -547,6 +547,9 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 		source.queue = m_device->get_graphics_queue();
 		source.queue_family = m_device->get_graphics_queue_family();
 		source.api_version = gpu_props.apiVersion;
+#ifdef __APPLE__
+		source.transfer_queue_family = m_device->get_transfer_queue_family();
+#endif
 		VKZeroFG::OnDeviceCreated(source);
 	}
 
