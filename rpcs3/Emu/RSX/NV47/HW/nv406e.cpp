@@ -3,6 +3,7 @@
 #include "nv47_sync.hpp"
 
 #include "Emu/RSX/RSXThread.h"
+#include "Emu/RSX/RSXParkedJump.h"
 #include "Emu/RSX/rsx_profiler.h"
 #include "util/sysinfo.hpp"
 
@@ -88,6 +89,12 @@ namespace rsx
 				rsx_log.warning("NV406E semaphore acquire is using an unaligned semaphore; using unmonitored waits. (address=0x%x)", addr);
 			}
 
+			// The command after this acquire, where PUT points until the guest moves it. A JUMP
+			// there is noted while it does (RSXParkedJump.h): the hardware takes it as soon as PUT
+			// moves past, and the guest may write over it before this wait ends.
+			const u32 next_cmd = RSX(ctx)->fifo_ctrl->get_pos() + 4;
+			const bool next_is_cmd = !RSX(ctx)->fifo_ctrl->get_remaining_args_count();
+
 #if defined(ARCH_ARM64)
 			u64 spin_budget = 0;
 			// Whether wait_for_event() below has a bounded wake on this kernel.
@@ -103,6 +110,15 @@ namespace rsx
 				if (observed == arg)
 				{
 					break;
+				}
+
+				// Never after PUT moves: by then the guest may have written over it
+				if (next_is_cmd && (RSX(ctx)->ctrl->put & ~3u) == next_cmd)
+				{
+					if (const u32 at = RSX(ctx)->fifo_ctrl->translate_address(next_cmd); at != umax)
+					{
+						rsx::parked_jump::note(next_cmd, vm::read32(at), rsx::parked_jump::source::semaphore);
+					}
 				}
 
 				if (RSX(ctx)->test_stopped())

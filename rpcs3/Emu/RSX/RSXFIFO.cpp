@@ -3,6 +3,7 @@
 #include "Emu/System.h"
 #include "RSXFIFO.h"
 #include "RSXThread.h"
+#include "RSXParkedJump.h"
 #include "Capture/rsx_capture.h"
 #include "Core/RSXReservationLock.hpp"
 #include "Emu/Memory/vm_reservation.h"
@@ -22,6 +23,44 @@ using spu_rdata_t = std::byte[128];
 
 extern void mov_rdata(spu_rdata_t& _dst, const spu_rdata_t& _src);
 extern bool cmp_rdata(const spu_rdata_t& _lhs, const spu_rdata_t& _rhs);
+
+namespace rsx::parked_jump
+{
+	// See RSXParkedJump.h. The RSX thread is the only reader and writer.
+	static u32 s_pos = umax;
+	static u32 s_word = 0;
+	static source s_from = source::empty_fifo;
+
+	void note(u32 pos, u32 word, source from)
+	{
+		if ((word & RSX_METHOD_OLD_JUMP_CMD_MASK) != RSX_METHOD_OLD_JUMP_CMD &&
+			(word & RSX_METHOD_NEW_JUMP_CMD_MASK) != RSX_METHOD_NEW_JUMP_CMD)
+		{
+			s_pos = umax;
+			return;
+		}
+
+		s_pos = pos;
+		s_word = word;
+		s_from = from;
+	}
+
+	void clear()
+	{
+		s_pos = umax;
+	}
+
+	std::pair<u32, source> take(u32 pos)
+	{
+		if (pos != s_pos)
+		{
+			return {0, source::empty_fifo};
+		}
+
+		s_pos = umax;
+		return {s_word, s_from};
+	}
+}
 
 namespace rsx
 {
@@ -925,6 +964,18 @@ namespace rsx
 				// why it is game- and timing-dependent rather than reliable.
 				fifo_ctrl->sync_get_force();
 
+				// Waiting at PUT: note the command there if it is a JUMP, in case the guest writes
+				// over it once PUT has moved past (RSXParkedJump.h). Noted on every pass while PUT
+				// still points at it, and never after PUT moves, so the note is what stood there
+				// when PUT moved.
+				if (const u32 pos = fifo_ctrl->get_pos(); !fifo_ctrl->get_remaining_args_count() && (ctrl->put & ~3u) == pos)
+				{
+					if (const u32 at = fifo_ctrl->translate_address(pos); at != umax)
+					{
+						rsx::parked_jump::note(pos, vm::read32(at), rsx::parked_jump::source::empty_fifo);
+					}
+				}
+
 				// Spin budget for the idle wait below. Reset whenever a fresh idle period starts, so
 				// each drain gets its own short hot window before parking.
 				static thread_local u32 s_fifo_idle_spins = 0;
@@ -1031,11 +1082,36 @@ namespace rsx
 			}
 			case FIFO::FIFO_ERROR:
 			{
+				// Not a command where a JUMP stood while the RSX waited there for PUT to move: the
+				// guest wrote over a JUMP the hardware had already taken. Take it (RSXParkedJump.h).
+				if (const auto [jump, from] = rsx::parked_jump::take(fifo_ctrl->get_pos()); jump)
+				{
+					const bool old_jump = (jump & RSX_METHOD_OLD_JUMP_CMD_MASK) == RSX_METHOD_OLD_JUMP_CMD;
+					const u32 offs = jump & (old_jump ? RSX_METHOD_OLD_JUMP_OFFSET_MASK : RSX_METHOD_NEW_JUMP_OFFSET_MASK);
+
+					// Powers of two: Ridge Racer 7 can do this at every change of scene
+					static atomic_t<u32> s_taken = 0;
+
+					if (const u32 n = ++s_taken; (n & (n - 1)) == 0)
+					{
+						rsx_log.warning("FIFO: the guest wrote over the JUMP at 0x%x after moving PUT past it (0x%08x is there now). Running the JUMP that stood there (0x%08x, to 0x%x), as the hardware had. Noted while %s. (%u times)",
+							fifo_ctrl->get_pos(), get_fifo_cmd(), jump, offs,
+							from == rsx::parked_jump::source::semaphore ? "a semaphore acquire before it waited" : "the FIFO was empty at it", n);
+					}
+
+					last_known_code_start = offs;
+					fifo_ctrl->set_get(offs, jump);
+					return;
+				}
+
 				rsx_log.error("FIFO error: possible desync event (last cmd = 0x%x)", get_fifo_cmd());
 				recover_fifo();
 				return;
 			}
 			}
+
+			// Flow control: whatever JUMP the RSX waited at has been taken or left behind
+			rsx::parked_jump::clear();
 
 			// Check for flow control
 			if (bit_set<2> jump_type; jump_type
