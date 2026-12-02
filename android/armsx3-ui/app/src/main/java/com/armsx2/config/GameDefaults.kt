@@ -86,35 +86,6 @@ object GameDefaults {
             "Core@@RSX FIFO Fetch Accuracy" to "\"Ordered & Atomic\"",
             "Video@@Driver Wake-Up Delay" to "20",
         ),
-
-        // Ridge Racer 7: the second Yakuza failure above, so the two settings that cleared it.
-        // A 1.7.4 log from a Dimensity 9500 (12-01) ends a race, starts the next load and
-        // within 42 ms logs 20 "FIFO error: possible desync event", then "Dead FIFO commands
-        // queue state". The GET it gave up at is one word into a command, on the argument of a
-        // SET_TEXTURE_FILTER, reached through a jump and a semaphore acquire that are no longer
-        // in memory there: the RSX ran command buffer contents the game had already rewritten.
-        // The same tester's other runs freeze on a loading screen with the audio going on,
-        // which is how the renderer dying looks. No semaphore timeouts in that log, so the
-        // FIFO reordering switch Yakuza needed for its first failure is left alone.
-        //
-        // Not yet confirmed on RR7. The discs (EU, US, JP) and the PSN 3D release, the four
-        // serials RPCS3's config database gives the same entry.
-        "BCES00009" to mapOf(
-            "Core@@RSX FIFO Fetch Accuracy" to "\"Ordered & Atomic\"",
-            "Video@@Driver Wake-Up Delay" to "20",
-        ),
-        "BLUS30001" to mapOf(
-            "Core@@RSX FIFO Fetch Accuracy" to "\"Ordered & Atomic\"",
-            "Video@@Driver Wake-Up Delay" to "20",
-        ),
-        "BLJS10001" to mapOf(
-            "Core@@RSX FIFO Fetch Accuracy" to "\"Ordered & Atomic\"",
-            "Video@@Driver Wake-Up Delay" to "20",
-        ),
-        "NPUB30457" to mapOf(
-            "Core@@RSX FIFO Fetch Accuracy" to "\"Ordered & Atomic\"",
-            "Video@@Driver Wake-Up Delay" to "20",
-        ),
     )
 
     /**
