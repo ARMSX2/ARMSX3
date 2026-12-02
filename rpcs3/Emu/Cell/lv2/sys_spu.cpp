@@ -21,6 +21,7 @@
 #include "sys_mmapper.h"
 #include "sys_event.h"
 #include "sys_fs.h"
+#include "log_budget.h"
 
 #include "util/asm.hpp"
 
@@ -2329,7 +2330,15 @@ error_code sys_spu_thread_group_connect_event_all_threads(ppu_thread& ppu, u32 i
 {
 	ppu.state += cpu_flag::wait;
 
-	sys_spu.warning("sys_spu_thread_group_connect_event_all_threads(id=0x%x, eq=0x%x, req=0x%llx, spup=*0x%x)", id, eq, req, spup);
+	// Ridge Racer 7 runs this 24 times a frame: see log_budget.h. Both lines this function logs
+	// follow the one budget, so a connect logged at warning keeps its port.
+	static lv2_log::warning_budget s_log;
+	const bool loud = s_log.take(sys_spu, "sys_spu_thread_group_connect_event_all_threads");
+
+	if (loud)
+		sys_spu.warning("sys_spu_thread_group_connect_event_all_threads(id=0x%x, eq=0x%x, req=0x%llx, spup=*0x%x)", id, eq, req, spup);
+	else
+		sys_spu.trace("sys_spu_thread_group_connect_event_all_threads(id=0x%x, eq=0x%x, req=0x%llx, spup=*0x%x)", id, eq, req, spup);
 
 	if (!req)
 	{
@@ -2411,7 +2420,10 @@ error_code sys_spu_thread_group_connect_event_all_threads(ppu_thread& ppu, u32 i
 	// is load-bearing when a thread waits forever on a queue: the whole question becomes whether
 	// anything ever signalled THAT port. Borderlands 2 waits on a queue this returned, and working
 	// out its port by counting connects is exactly the kind of guess worth removing.
-	sys_spu.warning("sys_spu_thread_group_connect_event_all_threads(id=0x%x, eq=0x%x): assigned spup=%u", id, eq, port);
+	if (loud)
+		sys_spu.warning("sys_spu_thread_group_connect_event_all_threads(id=0x%x, eq=0x%x): assigned spup=%u", id, eq, port);
+	else
+		sys_spu.trace("sys_spu_thread_group_connect_event_all_threads(id=0x%x, eq=0x%x): assigned spup=%u", id, eq, port);
 
 	return CELL_OK;
 }
@@ -2420,7 +2432,13 @@ error_code sys_spu_thread_group_disconnect_event_all_threads(ppu_thread& ppu, u3
 {
 	ppu.state += cpu_flag::wait;
 
-	sys_spu.warning("sys_spu_thread_group_disconnect_event_all_threads(id=0x%x, spup=%d)", id, spup);
+	// Ridge Racer 7 runs this 24 times a frame: see log_budget.h
+	static lv2_log::warning_budget s_log;
+
+	if (s_log.take(sys_spu, "sys_spu_thread_group_disconnect_event_all_threads"))
+		sys_spu.warning("sys_spu_thread_group_disconnect_event_all_threads(id=0x%x, spup=%d)", id, spup);
+	else
+		sys_spu.trace("sys_spu_thread_group_disconnect_event_all_threads(id=0x%x, spup=%d)", id, spup);
 
 	if (spup > 63)
 	{

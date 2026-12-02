@@ -11,6 +11,7 @@
 #include "Emu/Cell/SPUThread.h"
 #include "Emu/Cell/timers.hpp"
 #include "sys_process.h"
+#include "log_budget.h"
 
 #include "util/asm.hpp"
 
@@ -232,7 +233,13 @@ error_code sys_event_queue_create(cpu_thread& cpu, vm::ptr<u32> equeue_id, vm::p
 {
 	cpu.state += cpu_flag::wait;
 
-	sys_event.warning("sys_event_queue_create(equeue_id=*0x%x, attr=*0x%x, ipc_key=0x%llx, size=%d)", equeue_id, attr, ipc_key, size);
+	// Ridge Racer 7 runs this 24 times a frame: see log_budget.h
+	static lv2_log::warning_budget s_log;
+
+	if (s_log.take(sys_event, "sys_event_queue_create"))
+		sys_event.warning("sys_event_queue_create(equeue_id=*0x%x, attr=*0x%x, ipc_key=0x%llx, size=%d)", equeue_id, attr, ipc_key, size);
+	else
+		sys_event.trace("sys_event_queue_create(equeue_id=*0x%x, attr=*0x%x, ipc_key=0x%llx, size=%d)", equeue_id, attr, ipc_key, size);
 
 	if (size <= 0 || size > 127)
 	{
@@ -276,7 +283,13 @@ error_code sys_event_queue_destroy(ppu_thread& ppu, u32 equeue_id, s32 mode)
 {
 	ppu.state += cpu_flag::wait;
 
-	sys_event.warning("sys_event_queue_destroy(equeue_id=0x%x, mode=%d)", equeue_id, mode);
+	// Ridge Racer 7 runs this 24 times a frame: see log_budget.h
+	static lv2_log::warning_budget s_log;
+
+	if (s_log.take(sys_event, "sys_event_queue_destroy"))
+		sys_event.warning("sys_event_queue_destroy(equeue_id=0x%x, mode=%d)", equeue_id, mode);
+	else
+		sys_event.trace("sys_event_queue_destroy(equeue_id=0x%x, mode=%d)", equeue_id, mode);
 
 	if (mode && mode != SYS_EVENT_QUEUE_DESTROY_FORCE)
 	{
