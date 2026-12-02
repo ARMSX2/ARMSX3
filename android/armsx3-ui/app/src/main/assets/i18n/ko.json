@@ -895,6 +895,7 @@
  "game.error.title": "게임이 멈췄습니다",
  "game.error.rpcn": "PSN 상태가 Simulated로 되어 있는데, 이 게임은 온라인에 접속하므로 RPCN이 필요합니다. 설정의 RPCN 탭에서 PSN 상태를 RPCN으로 바꾸고 로그인하거나, Off로 바꾼 다음 게임을 다시 시작하세요.",
  "game.error.other": "게임 내 메뉴에서 닫고 다시 시작하세요. 계속 반복되면 원인이 cache 폴더의 ARMSX3.log에 기록되어 있습니다.",
+ "game.error.gpuLimit": "사용 중인 GPU 드라이버는 게임이 한 번에 그릴 수 있는 양을 제한하는데, 이 게임은 그보다 더 필요합니다. 이 드라이버로는 ARMSX3에서 이 게임을 실행할 수 없습니다. 더 새로운 GPU 드라이버라면 제한이 풀릴 수 있습니다.",
  "portal.menu.label": "토이 포털",
  "portal.figures": "피규어",
  "portal.add": "피규어 파일 추가",

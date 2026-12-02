@@ -895,6 +895,7 @@
  "game.error.title": "Oyun durdu",
  "game.error.rpcn": "PSN Durumu Simulated olarak ayarlı ve bu oyun çevrim içi bağlanıyor, bu da RPCN gerektiriyor. Ayarlar'da RPCN sekmesinde PSN Durumu'nu RPCN yapıp giriş yapın ya da Off yapın, ardından oyunu yeniden başlatın.",
  "game.error.other": "Oyun içi menüden kapatıp yeniden başlatın. Tekrar olursa nedeni cache klasöründeki ARMSX3.log dosyasında yazar.",
+ "game.error.gpuLimit": "GPU sürücünüz bir oyunun tek seferde çizebileceği miktarı sınırlıyor ve bu oyun daha fazlasına ihtiyaç duyuyor. ARMSX3 bu oyunu bu sürücüyle çalıştıramaz. Daha yeni bir GPU sürücüsü bu sınırı kaldırabilir.",
  "portal.menu.label": "Oyuncak portalları",
  "portal.figures": "Figürler",
  "portal.add": "Figür dosyası ekle",

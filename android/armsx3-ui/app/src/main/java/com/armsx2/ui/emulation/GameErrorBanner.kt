@@ -57,6 +57,16 @@ object GameErrorNotice {
     fun clear() {
         reason.value = null
     }
+
+    /** The I18n key of our line for [reason]: what to do about it, where there is something to say. */
+    fun explanationKey(reason: String?): String = when {
+        reason == null -> "game.error.other"
+        "RPCN" in reason -> "game.error.rpcn"
+        // A GPU driver that caps how much vertex data one draw can read (VKVertexBuffers.cpp,
+        // throw_vertex_view_limit). Old Mali drivers: a Mali-G76 on r26p0 stopped at the first screen.
+        "GPU driver limit" in reason -> "game.error.gpuLimit"
+        else -> "game.error.other"
+    }
 }
 
 @Composable
@@ -73,7 +83,7 @@ fun GameErrorBanner() {
     ) {
         // Held separately so the exit animation still has something to draw after the state clears
         val shown = remember(reason) { reason }.orEmpty()
-        val what = if ("RPCN" in shown) str("game.error.rpcn") else str("game.error.other")
+        val what = str(GameErrorNotice.explanationKey(shown))
 
         Surface(
             modifier = Modifier

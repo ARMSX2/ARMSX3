@@ -265,7 +265,7 @@ private fun RemotePlayNote(u: Float, m: Metrics, font: FontFamily) {
 fun xmbGameError(reason: String?): Boolean {
     var missed by remember(reason) { mutableStateOf(false) }
     val title = str("game.error.title")
-    val what = if (reason != null && "RPCN" in reason) str("game.error.rpcn") else str("game.error.other")
+    val what = str(GameErrorNotice.explanationKey(reason))
     val ok = fw("explore_plugin_full", "msg_ok", "xmb.ok")
     LaunchedEffect(reason) {
         if (reason == null) return@LaunchedEffect

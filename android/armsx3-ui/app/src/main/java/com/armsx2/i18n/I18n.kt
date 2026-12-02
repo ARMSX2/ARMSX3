@@ -1499,6 +1499,7 @@ val EN: Map<String, String> = mapOf(
     "game.error.title" to "The game stopped",
     "game.error.rpcn" to "PSN status is Simulated, and this game goes online, which needs RPCN. In Settings, RPCN tab, set PSN status to RPCN and sign in, or set it to Off, then start the game again.",
     "game.error.other" to "Close it from the in-game menu and start it again. If it keeps happening, the reason is in ARMSX3.log in the cache folder.",
+    "game.error.gpuLimit" to "Your GPU driver caps how much a game can draw at once, and this game needs more. ARMSX3 can't run it with this driver. A newer GPU driver may lift the cap.",
     "rpcn.friends.accept" to "Accept",
     "rpcn.friends.decline" to "Decline",
     "rpcn.friends.cancel" to "Cancel",

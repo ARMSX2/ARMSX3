@@ -895,6 +895,7 @@
  "game.error.title": "ゲームが停止しました",
  "game.error.rpcn": "PSN の状態が Simulated になっていますが、このゲームはオンラインに接続するため RPCN が必要です。設定の RPCN タブで PSN の状態を RPCN にしてサインインするか、Off にしてから、ゲームを起動し直してください。",
  "game.error.other": "ゲーム内メニューから終了して、起動し直してください。繰り返し起きる場合、原因は cache フォルダーの ARMSX3.log に記録されています。",
+ "game.error.gpuLimit": "お使いのGPUドライバーには、ゲームが一度に描画できる量に上限があり、このゲームはそれを超えます。このドライバーでは ARMSX3 でこのゲームを動かせません。新しいGPUドライバーなら上限がなくなる場合があります。",
  "portal.menu.label": "トイポータル",
  "portal.figures": "フィギュア",
  "portal.add": "フィギュアファイルを追加",

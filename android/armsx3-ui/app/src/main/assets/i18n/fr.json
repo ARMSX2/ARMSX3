@@ -895,6 +895,7 @@
  "game.error.title": "Le jeu s'est arrêté",
  "game.error.rpcn": "Le Statut PSN est sur Simulated, et ce jeu se connecte en ligne, ce qui demande RPCN. Dans les paramètres, onglet RPCN, mettez le Statut PSN sur RPCN et connectez-vous, ou sur Off, puis relancez le jeu.",
  "game.error.other": "Fermez-le depuis le menu en jeu et relancez-le. Si cela se reproduit, la raison se trouve dans ARMSX3.log, dans le dossier cache.",
+ "game.error.gpuLimit": "Votre pilote GPU limite ce qu'un jeu peut dessiner en une fois, et ce jeu a besoin de plus. ARMSX3 ne peut pas le lancer avec ce pilote. Un pilote GPU plus récent peut lever cette limite.",
  "portal.menu.label": "Portails de jouets",
  "portal.figures": "Figurines",
  "portal.add": "Ajouter des fichiers de figurines",

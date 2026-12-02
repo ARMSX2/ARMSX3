@@ -685,8 +685,9 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 
 	if (m_texbuffer_view_size < 0x800000)
 	{
-		// Warn, only possibly expected on macOS
-		rsx_log.warning("Current driver may crash due to memory limitations (%uk)", m_texbuffer_view_size / 1024);
+		// Old Mali drivers report 64K elements here. A draw past the limit stops the game with "GPU driver
+		// limit" (throw_vertex_view_limit in VKVertexBuffers.cpp), so say up front that it can.
+		rsx_log.warning("This GPU driver allows only %u KB of vertex data per draw. A game that draws more at once stops with \"GPU driver limit\".", m_texbuffer_view_size / 1024);
 	}
 
 	m_max_async_frames = m_swapchain->get_swap_image_count();
