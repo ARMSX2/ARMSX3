@@ -27,6 +27,13 @@ namespace vk
 	// NOTE: These are not thread safe by design.
 	void begin_renderpass(VkDevice dev, const vk::command_buffer& cmd, u64 renderpass_key, VkFramebuffer target, const coordu& framebuffer_region);
 	void begin_renderpass(const vk::command_buffer& cmd, VkRenderPass pass, VkFramebuffer target, const coordu& framebuffer_region);
+
+	// Begins renderpass_key's pass with the given attachments cleared on load instead of loaded,
+	// recorded as `pass` so the draws that follow carry on inside it. Returns false, and does
+	// nothing, when that pass is already open on target: then the clear has to be done in place.
+	// clear_values is indexed by attachment, colour attachments first and depth/stencil last.
+	bool begin_renderpass_cleared(VkDevice dev, const vk::command_buffer& cmd, u64 renderpass_key, VkRenderPass pass, VkFramebuffer target,
+		const coordu& framebuffer_region, u32 color_clear_mask, VkImageAspectFlags ds_clear_aspects, u32 clear_value_count, const VkClearValue* clear_values);
 	void end_renderpass(const vk::command_buffer& cmd);
 	bool is_renderpass_open(const vk::command_buffer& cmd);
 

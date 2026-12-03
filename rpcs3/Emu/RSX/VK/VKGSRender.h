@@ -373,6 +373,19 @@ private:
 	u64 m_current_renderpass_key = 0;
 	VkRenderPass m_cached_renderpass = VK_NULL_HANDLE;
 	std::vector<vk::image*> m_fbo_images;
+
+	// How clears were done, for a log line every 30 s. RSX thread only.
+	struct
+	{
+		u64 on_load = 0;       // Began their pass with LOAD_OP_CLEAR
+		u64 depth_on_load = 0; // ...and cleared depth that way
+		u64 in_place = 0;      // vkCmdClearAttachments, mostly inside a pass that was already open
+		u64 partial = 0;       // Covered part of the framebuffer, so in place too
+		u64 calls = 0;
+		u64 window_start = 0;
+	} m_clear_stats;
+
+	bool clear_on_load(const std::vector<VkClearAttachment>& clears, bool full_frame);
 #ifdef __APPLE__
 	// Stand-ins for write-masked MRT slots that alias an earlier slot's surface
 	std::unordered_map<u64, std::unique_ptr<vk::viewable_image>> m_mrt_alias_dummies;

@@ -2189,11 +2189,101 @@ void VKGSRender::clear()
 		res()->surface_cache.on_write({ update_color, update_color, update_color, update_color }, update_z);
 	}
 
-	if (!clear_descriptors.empty())
+	if (!clear_descriptors.empty() && !clear_on_load(clear_descriptors, full_frame))
 	{
 		begin_render_pass();
 		vkCmdClearAttachments(*m_current_command_buffer, ::size32(clear_descriptors), clear_descriptors.data(), 1, &region);
 	}
+}
+
+// Starts the pass with LOAD_OP_CLEAR instead of loading what was there and clearing over it.
+//
+// On a tiled GPU the load is the expensive half: the whole attachment is read into tile memory at
+// the start of the pass, only to be overwritten. On Turnip it also costs LRZ, Adreno's early depth
+// rejection. A depth clear by vkCmdClearAttachments turns LRZ off for that depth buffer until the
+// buffer is next cleared on load (tu_lrz.cc: "LRZ is DISABLED until depth attachment is cleared
+// when: ... Clearing depth with vkCmdClearAttachments"), and this backend had no other way to
+// clear depth, so LRZ never got to run.
+//
+// Only for whole attachments, at the start of a pass. The clear has to cover the framebuffer,
+// which is the render area every pass here begins with, and the pass must not be open yet: once
+// it is, its loads are behind it and the clear is done in place as before. That also covers a
+// colour clear under a write mask, which draws through attachment_clear_pass and so opens the
+// pass first. A partial stencil clear ends in its own pass, so the depth clear after it still
+// starts this one. ARMSX3_CLEAR_ON_LOAD=0 turns it off.
+bool VKGSRender::clear_on_load(const std::vector<VkClearAttachment>& clears, bool full_frame)
+{
+	static const bool enabled = []
+	{
+		const char* value = std::getenv("ARMSX3_CLEAR_ON_LOAD");
+		return !(value && value[0] == '0');
+	}();
+
+	bool done = false;
+	bool depth = false;
+
+	if (enabled && full_frame && !vk::renderpass_has_no_attachments(m_current_renderpass_key))
+	{
+		// Colour attachment i is m_draw_buffers[i] and the depth/stencil surface comes last
+		// (prepare_rtts), which is also how the clear descriptors number them.
+		const u32 color_count = ::size32(m_draw_buffers);
+		const bool has_ds = m_fbo_images.size() > color_count;
+		const u32 attachment_count = color_count + (has_ds ? 1u : 0u);
+
+		std::array<VkClearValue, rsx::limits::color_buffers_count + 1> values{};
+		u32 color_mask = 0;
+		VkImageAspectFlags ds_aspects = 0;
+		bool usable = color_count <= rsx::limits::color_buffers_count && m_fbo_images.size() == attachment_count;
+
+		for (auto clear = clears.begin(); usable && clear != clears.end(); ++clear)
+		{
+			if (clear->aspectMask & VK_IMAGE_ASPECT_COLOR_BIT)
+			{
+				if ((usable = clear->colorAttachment < color_count))
+				{
+					color_mask |= 1u << clear->colorAttachment;
+					values[clear->colorAttachment] = clear->clearValue;
+				}
+			}
+			else if ((usable = has_ds))
+			{
+				ds_aspects |= clear->aspectMask;
+				values[color_count] = clear->clearValue;
+			}
+		}
+
+		if (usable)
+		{
+			done = vk::begin_renderpass_cleared(*m_device, *m_current_command_buffer, m_current_renderpass_key, get_render_pass(),
+				m_draw_fbo->value, { positionu{0u, 0u}, sizeu{m_draw_fbo->width(), m_draw_fbo->height()} },
+				color_mask, ds_aspects, attachment_count, values.data());
+			depth = done && (ds_aspects & VK_IMAGE_ASPECT_DEPTH_BIT);
+		}
+	}
+
+	auto& stats = m_clear_stats;
+	(done ? stats.on_load : full_frame ? stats.in_place : stats.partial)++;
+	stats.depth_on_load += depth ? 1 : 0;
+
+	if ((++stats.calls & 63) == 0)
+	{
+		const u64 now = get_system_time();
+
+		if (!stats.window_start)
+		{
+			stats.window_start = now;
+		}
+		else if (now - stats.window_start >= 30'000'000)
+		{
+			rsx_log.notice("Clears in the last %.0f s: %u cleared on load (%u of them depth), %u in place, %u on part of the frame. Clear on load %s.",
+				(now - stats.window_start) / 1e6, stats.on_load, stats.depth_on_load, stats.in_place, stats.partial, enabled ? "on" : "off");
+
+			stats = {};
+			stats.window_start = now;
+		}
+	}
+
+	return done;
 }
 
 void VKGSRender::retire_completed_work()
