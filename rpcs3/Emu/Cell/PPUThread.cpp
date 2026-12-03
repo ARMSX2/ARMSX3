@@ -2990,43 +2990,6 @@ void ppu_thread::cpu_task()
 		}
 		case ppu_cmd::entry_call:
 		{
-#ifdef __APPLE__
-			if (const u32 caller_id = start_gate_caller.exchange(0))
-			{
-				// The caller of sys_ppu_thread_start has higher or equal priority and waits for the exchange above:
-				// let it leave the syscall and run its first instructions before this thread starts
-				// Bounded, as it may enter another syscall right away (e.g. joining this thread), and ended on suspension, which cannot be acknowledged here
-				if (const auto caller = idm::get_unlocked<named_thread<ppu_thread>>(caller_id))
-				{
-					for (const u64 wait_start = get_system_time(); !is_stopped() && cpu_flag::suspend - state && get_system_time() - wait_start < 1000;)
-					{
-						const auto caller_state = +caller->state;
-
-						// Cannot run anyway: nothing to wait for
-						if (caller_state.all_of(cpu_flag::suspend) || ::is_stopped(caller_state))
-						{
-							break;
-						}
-
-						// Left the syscall: heuristic margin, as the first instructions it runs are not observable
-						if (caller_state.none_of(cpu_flag::wait))
-						{
-							constexpr u64 caller_head_start_us = 10;
-
-							for (const u64 start = get_system_time(); !is_stopped() && cpu_flag::suspend - state && get_system_time() - start < caller_head_start_us;)
-							{
-								std::this_thread::yield();
-							}
-
-							break;
-						}
-
-						std::this_thread::yield();
-					}
-				}
-			}
-
-#endif
 			cmd_pop(), fast_call(entry_func.addr, entry_func.rtoc, true);
 			break;
 		}
@@ -3147,9 +3110,6 @@ void ppu_thread::cpu_sleep()
 		ptr->compare_and_swap(this, nullptr);
 	}
 
-#ifdef __APPLE__
-	hw_sleep_time = 0;
-#endif
 	lv2_obj::awake(this);
 }
 
@@ -3216,9 +3176,6 @@ void ppu_thread::cpu_wait(bs_t<cpu_flag> old)
 		return;
 	}
 
-#ifdef __APPLE__
-	hw_sleep_time = 0;
-#endif
 	state.wait(old);
 }
 
@@ -5227,7 +5184,12 @@ extern void ppu_precompile(std::vector<std::string>& dir_queue, std::vector<ppu_
 			}
 
 			// Check ELF filename
+#ifdef __APPLE__
+			// Other executables compile when the game starts them, so a boot does not wait for ones it may never run.
+			if ((upper.ends_with(".ELF") || upper.ends_with(".SELF")) && Emu.GetBoot() != dir_queue[i] + entry.name && Emu.GetBootMode() == boot_mode::cache_builder)
+#else
 			if ((upper.ends_with(".ELF") || upper.ends_with(".SELF")) && Emu.GetBoot() != dir_queue[i] + entry.name)
+#endif
 			{
 				// Get full path
 				file_queue.emplace_back(dir_queue[i] + entry.name, 0, entry.size);
@@ -6400,7 +6362,9 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 	// Each jit_compiler's code lives in one pool-3 unit of MemoryManager1::c_max_size (JITLLVM.cpp).
 	// At 100 modules a large title overflowed the unit and allocate() aborted; at 50 the largest
 	// unit seen is about 38 MiB. Change this and c_max_size together.
-	constexpr u32 c_modules_per_jit = 50;
+	// A 4 GB device takes 16: each group's symbol resolver declares every function in the group, and compiling it is
+	// the highest memory point of a first boot.
+	const u32 c_modules_per_jit = utils::low_memory_device() ? 16 : 50;
 #else
 	constexpr u32 c_modules_per_jit = 100;
 #endif

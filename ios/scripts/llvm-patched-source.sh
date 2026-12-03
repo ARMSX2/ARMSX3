@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Sourced, never executed, by build-llvm-ios.sh so the cross-build compiles a patched copy of the pinned LLVM.
-# It exports the pinned 3rdparty/llvm/llvm commit (llvm/ minus llvm/test, plus cmake/ and third-party/) and applies
+# It exports the pinned 3rdparty/llvm/llvm commit (llvm/ minus llvm/test, plus cmake/, third-party/ and libc/ minus libc/test) and applies
 # 3rdparty/llvm/armsx3-aarch64-ghc-emergency-spill.patch, which gives a ghccc function an emergency spill slot on AArch64.
 # An export, not a worktree: git archive reads the local object store, writes no git state and leaves the submodule clean.
 # The caller sets REPO_DIR and runs under set -euo pipefail. Defines LLVM_GHC_PATCH, LLVM_GHC_PATCH_SHA256 and
@@ -18,7 +18,7 @@ llvm_patched_source()
 	local dest="$1"
 	local submodule="${REPO_DIR}/3rdparty/llvm/llvm"
 	local pin expected parent
-	local pathspec="llvm cmake third-party :(exclude)llvm/test"
+	local pathspec="llvm cmake third-party libc :(exclude)llvm/test :(exclude)libc/test"
 
 	pin="$(git -C "${REPO_DIR}" rev-parse HEAD:3rdparty/llvm/llvm)"
 	git -C "${submodule}" cat-file -e "${pin}^{tree}" 2>/dev/null || {
@@ -35,7 +35,8 @@ llvm_patched_source()
 	echo "==> llvm: exporting ${pin} and applying $(basename "${LLVM_GHC_PATCH}") into ${dest}"
 	rm -rf "${dest}"
 	mkdir -p "${dest}"
-	git -C "${submodule}" archive "${pin}" -- llvm cmake third-party ':(exclude)llvm/test' | tar -x -C "${dest}"
+	# LLVM 23's configure requires libc/, and LLVMSupport includes its shared headers.
+	git -C "${submodule}" archive "${pin}" -- llvm cmake third-party libc ':(exclude)llvm/test' ':(exclude)libc/test' | tar -x -C "${dest}"
 
 	# Measured trap: without the ceiling, git apply inside the superproject's tree exits 0 having applied nothing.
 	parent="$(cd "${dest}/.." && pwd)"

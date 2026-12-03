@@ -30,6 +30,8 @@ enum MicState { case allowed, notAsked, off }
     // The PS3 button whose row is capturing a press, or nil.
     private(set) var capturing: String?
     private(set) var controllerConnected: Bool
+    // So the rumble help mentions the G8+ only while one is connected.
+    private(set) var gameSirConnected = GameSirG8MFiRumble.anyControllerConnected
     private(set) var held = Array(repeating: false, count: PlayerSlots.count)
     // The pad's own name per slot (GCController's vendor name, else its category), "" when free.
     private(set) var heldNames = Array(repeating: "", count: PlayerSlots.count)
@@ -101,6 +103,7 @@ enum MicState { case allowed, notAsked, off }
 
     func refreshController() {
         controllerConnected = readsController() || GCKeyboard.coalesced != nil
+        gameSirConnected = GameSirG8MFiRumble.anyControllerConnected
         mic = micState()
         camera = cameraState()
         held = GamepadPoller.shared.slots.holders.map { $0 != nil }
@@ -548,7 +551,7 @@ private struct ControllersPlayerPage: View {
                 }
             }
             OverlaySectionCard(title: String(localized: "Rumble")) {
-                ControllersRumbleRows(slot: model.player)
+                ControllersRumbleRows(slot: model.player, gameSirConnected: model.gameSirConnected)
                     .id(model.player)
             }
             OverlaySectionCard {
@@ -641,13 +644,22 @@ private struct ControllersPlayerPage: View {
 }
 
 struct ControllersRumbleRows: View {
+    // The G8+ line only while one is connected, as players without one never meet it.
+    static func help(gameSirConnected: Bool) -> String {
+        let phone = String(localized: "Player 1 vibrates the phone when it plays on the touch pad or its controller has no rumble.")
+        guard gameSirConnected else { return phone }
+        return phone + " " + String(localized: "A GameSir G8+ rumbles on its own motors instead, and stays silent while two are connected.")
+    }
+
     static let ids = ["settings.controllers.rumble", "settings.controllers.rumblestrength", "settings.controllers.rumbletest"]
     let slot: Int
+    let gameSirConnected: Bool
     @AppStorage private var enabled: Bool
     @AppStorage private var strength: Int
 
-    init(slot: Int) {
+    init(slot: Int, gameSirConnected: Bool) {
         self.slot = slot
+        self.gameSirConnected = gameSirConnected
         _enabled = AppStorage(wrappedValue: true, RumbleFeed.enabledKey(slot))
         _strength = AppStorage(wrappedValue: 100, RumbleFeed.strengthKey(slot))
     }
@@ -671,7 +683,7 @@ struct ControllersRumbleRows: View {
         OverlayActionRow(controllerNavigationID: Self.ids[2], label: "Test Rumble", systemImage: "waveform") {
             RumbleFeed.shared.test(slot: slot)
         }
-        Text("Player 1 vibrates the phone when it plays on the touch pad or its controller has no rumble.")
+        Text(Self.help(gameSirConnected: gameSirConnected))
             .font(.subheadline)
             .foregroundStyle(OverlayTheme.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)

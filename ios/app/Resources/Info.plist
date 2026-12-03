@@ -18,9 +18,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.0.4</string>
+	<string>0.0.5</string>
 	<key>CFBundleVersion</key>
-	<string>7</string>
+	<string>13</string>
 
 	<!-- Makes the app's documents visible under Files and over a Finder connection, since a sideloaded container is otherwise unreachable. -->
 	<key>UIFileSharingEnabled</key>
@@ -154,13 +154,23 @@
 				<string>armsx3</string>
 			</array>
 		</dict>
+		<!-- Discord sign-in returns here; the scheme is the SDK's default for ARMSX3's application id. -->
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.armsx3.discord</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>discord-1534624714989764829</string>
+			</array>
+		</dict>
 	</array>
 
-	<!-- Two query schemes so canOpenURL can tell whether StikDebug and SideStore are installed; neither is registered here. -->
+	<!-- Query schemes so canOpenURL can tell whether StikDebug, SideStore and Discord are installed; Discord's opens its sign-in in the app. -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>stikdebug</string>
 		<string>sidestore</string>
+		<string>discord</string>
 	</array>
 
 	<key>UILaunchScreen</key>

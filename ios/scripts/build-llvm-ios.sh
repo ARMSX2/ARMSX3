@@ -220,7 +220,9 @@ HOST_CONFIGURE_ARGS=(
 )
 
 say "llvm: stage 1 — configuring the host tablegen bootstrap (${LLVM_VERSION})"
-# Stage 1 stays on the pristine submodule: the tablegens never compile lib/Target, and moving -S would make CMake refuse the existing host-build cache.
+# Stage 1 stays on the pristine submodule: the tablegens never compile lib/Target.
+# A fresh tree each time, because a cache from an older Xcode keeps that SDK's include paths and they then shadow libc++.
+rm -rf "${HOST_BUILD_DIR}"
 "${CMAKE}" -S "${LLVM_SRC}" -B "${HOST_BUILD_DIR}" "${HOST_CONFIGURE_ARGS[@]}"
 
 # llvm-min-tblgen is an LLVM 18+ split, so build it when the source declares it.

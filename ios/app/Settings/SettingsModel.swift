@@ -79,7 +79,7 @@ enum SettingsScope {
 
 // A pane is a rule over node paths, so a leaf the core adds lands in its pane by prefix.
 enum SettingsPaneKind: Hashable {
-    case renderer, cpu, audio, sounds, performance, fixes, network, rpcn, all, controllers, hotkeys, presets, shaders, skins, background, backup, jitDevice, diagnostics, about, choices([String])
+    case renderer, cpu, audio, sounds, performance, fixes, network, rpcn, discord, all, controllers, hotkeys, presets, shaders, skins, background, backup, jitDevice, diagnostics, about, choices([String])
 
     // `Renderer` is also a leaf's name; here it is only a title.
     var title: String {
@@ -92,6 +92,7 @@ enum SettingsPaneKind: Hashable {
         case .fixes: return String(localized: "Fixes")
         case .network: return String(localized: "Network")
         case .rpcn: return String(localized: "RPCN")
+        case .discord: return String(localized: "Discord")
         case .all: return String(localized: "All Settings")
         case .controllers: return String(localized: "Controllers")
         case .hotkeys: return String(localized: "Hotkeys")
@@ -117,6 +118,7 @@ enum SettingsPaneKind: Hashable {
         case .fixes: return "wrench.and.screwdriver"
         case .network: return "network"
         case .rpcn: return "person.2.wave.2"
+        case .discord: return "bubble.left.and.text.bubble.right"
         case .all: return "list.bullet"
         case .controllers: return "dpad"
         case .hotkeys: return "gamecontroller"
@@ -186,7 +188,7 @@ extension SettingsModel {
         case .network: return leaf.path.first == netNode
         case .fixes: return leaf.fix
         case .all: return true
-        case .sounds, .rpcn, .controllers, .hotkeys, .presets, .shaders, .skins, .background, .backup, .jitDevice, .diagnostics,
+        case .sounds, .rpcn, .discord, .controllers, .hotkeys, .presets, .shaders, .skins, .background, .backup, .jitDevice, .diagnostics,
              .about, .choices: return false
         }
     }

@@ -6,6 +6,9 @@ name: ARMSX3
 include:
   - path: jit-enabler/embed.yml
     enable: ${ARMSX3_JIT_ENABLER_EMBED}
+  # Discord's SDK is staged by hand under build-deps/discord; scripts/generate.sh sets this when it is there.
+  - path: discord/embed.yml
+    enable: ${ARMSX3_DISCORD_SDK}
 
 options:
   bundleIdPrefix: com.armsx3

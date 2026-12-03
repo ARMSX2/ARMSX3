@@ -107,7 +107,7 @@ extension XmbHost {
                     subtitle: String(localized: "Bind physical buttons (back paddles work too) to in-game actions. Tap an action, then press the button."),
                     icon: icon, kind: .folder(hotkeyRows(&section, prefix: "settings.controls.hotkey", icon: icon))),
         ]
-        rows += rumbleRows(&section, player)
+        rows += rumbleRows(&section, player, model)
         if model.held.contains(true) {
             rows.append(XmbNode(id: "settings.controls.pads", title: String(localized: "Controllers"),
                                 subtitle: String(localized: "Assign each controller to a player. An assignment is remembered per controller and kept when it reconnects."),
@@ -219,7 +219,7 @@ extension XmbHost {
     }
 
     /// Rumble per player on iOS, under the keys the Controllers screen keeps.
-    private func rumbleRows(_ section: inout XmbSection, _ player: Int) -> [XmbNode] {
+    private func rumbleRows(_ section: inout XmbSection, _ player: Int, _ model: ControllersModel) -> [XmbNode] {
         let icon = Self.padIcon
         let store = XmbConsoleSettingsStore.shared
         let enabledKey = RumbleFeed.enabledKey(player)
@@ -228,7 +228,7 @@ extension XmbHost {
         let strength = store.int(strengthKey, 100)
         return [
             consoleToggle(&section, "settings.controls.rumble", String(localized: "Rumble"), icon: icon, isOn: on,
-                          help: String(localized: "Player 1 vibrates the phone when it plays on the touch pad or its controller has no rumble."),
+                          help: ControllersRumbleRows.help(gameSirConnected: model.gameSirConnected),
                           changed: !on) { store.write($0, enabledKey) },
             consoleRange(&section, "settings.controls.rumble.strength", String(localized: "Rumble Strength"), icon: icon, value: strength,
                          range: 0 ... 100, step: 5, unit: "%", changed: strength != 100) { store.write($0, strengthKey) },

@@ -416,13 +416,23 @@ namespace utils
 			return;
 		}
 
-		// Hack: on macOS, Apple explicitly fails mmap if you combine MAP_FIXED and MAP_JIT.
-		// So we unmap the space and just hope it maps to the same address we got before instead.
-		// The Xcode manpage says the pointer is a hint and the OS will try to map at the hint location
-		// so this isn't completely undefined behavior.
-		ensure(::munmap(pointer, size) != -1);
 		// The same flags the reservation was created with.
-		ensure(::mmap(pointer, size, PROT_NONE, MAP_ANON | MAP_PRIVATE | utils::jit_backend_reservation_flags(false, can_be_jit), -1, 0) == pointer);
+		const int flags = MAP_ANON | MAP_PRIVATE | utils::jit_backend_reservation_flags(false, can_be_jit);
+
+		if (flags & MAP_JIT)
+		{
+			// Hack: on macOS, Apple explicitly fails mmap if you combine MAP_FIXED and MAP_JIT.
+			// So we unmap the space and just hope it maps to the same address we got before instead.
+			// The Xcode manpage says the pointer is a hint and the OS will try to map at the hint location
+			// so this isn't completely undefined behavior.
+			ensure(::munmap(pointer, size) != -1);
+			ensure(::mmap(pointer, size, PROT_NONE, flags, -1, 0) == pointer);
+		}
+		else
+		{
+			// Replaced in place, so no other thread can map into the range between an unmap and a remap.
+			ensure(::mmap(pointer, size, PROT_NONE, flags | MAP_FIXED, -1, 0) == pointer);
+		}
 #else
 		ensure(::mmap(pointer, size, PROT_NONE, MAP_FIXED | MAP_ANON | MAP_PRIVATE | c_map_noreserve, -1, 0) != reinterpret_cast<void*>(uptr{umax}));
 #endif
@@ -459,9 +469,19 @@ namespace utils
 			return;
 		}
 
-		ensure(::munmap(pointer, size) != -1);
 		// The same flags the reservation was created with; the protection stays the caller's.
-		ensure(::mmap(pointer, size, +prot, MAP_ANON | MAP_PRIVATE | utils::jit_backend_reservation_flags(false, can_be_jit), -1, 0) == pointer);
+		const int flags = MAP_ANON | MAP_PRIVATE | utils::jit_backend_reservation_flags(false, can_be_jit);
+
+		if (flags & MAP_JIT)
+		{
+			// MAP_FIXED with MAP_JIT fails on Apple, so this keeps the unmap and the hinted remap.
+			ensure(::munmap(pointer, size) != -1);
+			ensure(::mmap(pointer, size, +prot, flags, -1, 0) == pointer);
+		}
+		else
+		{
+			ensure(::mmap(pointer, size, +prot, flags | MAP_FIXED, -1, 0) == pointer);
+		}
 #else
 		ensure(::mmap(pointer, size, +prot, MAP_FIXED | MAP_ANON | MAP_PRIVATE, -1, 0) != reinterpret_cast<void*>(uptr{umax}));
 #endif
