@@ -24,6 +24,11 @@ so an update that leaves it alone keeps every player's cache:
 Settings, CPU features, the timer frequency and the debug levers are runtime inputs, folded into
 the key (or turning the cache off) in spu_runtime.
 
+The compile command leaves out the flags in SPEED_ONLY: profile-guided optimisation and LTO decide
+how fast the SPU compiler's own code runs, not what it emits. Left in, the first release built with
+a profile, and every one after it with a re-recorded profile, would throw away every player's SPU
+cache for nothing, and a recording build would recompile every game it plays.
+
 How the lists were drawn up, and how to recheck them after a merge: take every symbol the UNITS'
 objects use that another object defines (llvm-nm -u), with the function using it (llvm-objdump
 -r; the build has -ffunction-sections). A use from code that runs while compiling, rather than
@@ -69,6 +74,13 @@ RAW = [
 ]
 
 LLVM = "3rdparty/llvm/llvm"
+
+SPEED_ONLY = re.compile(
+    r"-fprofile-(instr-)?generate(=.*)?"
+    r"|-fprofile-(instr-)?use=.*"
+    r"|-flto(=.*)?"
+    r"|-W(no-)?(error=)?profile-instr-(out-of-date|unprofiled)"
+)
 
 # __DATE__, __TIME__ and __TIMESTAMP__ as they expand: build stamps, which would otherwise change
 # the identity on every compile.
@@ -143,6 +155,7 @@ def main():
         if len(entries) != 1:
             fail(f"{unit} is in {db_path} {len(entries)} times, expected once")
         args = entries[0].get("arguments") or shlex.split(entries[0]["command"])
+        args = [a for a in args if not SPEED_ONLY.fullmatch(a)]
         fold(f"{unit}#command", json.dumps(args).encode())
         fold(unit, preprocess(args, entries[0]["directory"], unit))
 
