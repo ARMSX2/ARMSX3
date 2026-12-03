@@ -612,6 +612,14 @@ namespace armsx3::bridge::title_config
 		{"BLUS30203", "Core:\n  SPU MMIO Delay Enabled: true\n  SPU MMIO Delay: 300\n  Pause Game During SPU Compilation: true\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 		{"BLES00397", "Core:\n  SPU MMIO Delay Enabled: true\n  SPU MMIO Delay: 300\n  Pause Game During SPU Compilation: true\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 
+		// LEGO Batman 2: a video memory error at Android's 2048 MB phone cap, none at 3072 MB. On iOS the discs' row below wins; for the PSN releases and demos this lowers the VRAM cap from the iOS default.
+		{"BLUS30837", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLES01613", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPUB30807", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPEB01032", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPUB90789", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPEB90434", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+
 		// Without it the RSDX job system stops an SPU with STOP 0 after a while.
 		{"BLUS30612", "Core:\n  MFC Commands Shuffling Limit: 1\n"},
 		{"BLES01236", "Core:\n  MFC Commands Shuffling Limit: 1\n"},
@@ -690,7 +698,7 @@ namespace armsx3::bridge::title_config
 		{"BCJS37001", "Core:\n  SPU XFloat Accuracy: Approximate\n"},
 		{"NPUA70080", "Core:\n  SPU XFloat Accuracy: Approximate\n"},
 
-		// The shader interpreter draws this game's intro wrong until pipelines compile.
+		// The shader interpreter draws this game's intro wrong until pipelines compile. This wins over the ported VRAM row, so the discs keep the iOS default cap.
 		{"BLUS30837", "Video:\n  Shader Mode: Async Recompiler (multi-threaded)\n"},
 		{"BLES01613", "Video:\n  Shader Mode: Async Recompiler (multi-threaded)\n"},
 
