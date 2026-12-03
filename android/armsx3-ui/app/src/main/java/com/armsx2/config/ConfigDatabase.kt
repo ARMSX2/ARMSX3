@@ -277,6 +277,18 @@ object ConfigDatabase {
         // alone halves the frame rate (Odin 3, 10-14). The EU disc is the same game and was not tested.
         "BLUS30203" to "Core:\n  SPU MMIO Delay Enabled: true\n  SPU MMIO Delay: 300\n  Pause Game During SPU Compilation: true\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
         "BLES00397" to "Core:\n  SPU MMIO Delay Enabled: true\n  SPU MMIO Delay: 300\n  Pause Game During SPU Compilation: true\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        // LEGO Batman 2: DC Super Heroes: a 3072 MB VRAM allocation limit. A player on a Galaxy A56
+        // (Exynos 1580, Xclipse 540) got a video memory error at the 2048 MB cap phones get, raised
+        // the limit to 3072 MB and played on (12-03). The same engine's LEGO Harry Potter grows its
+        // upload rings in bursts that reach the cap (Odin 3, 10-10). This title only, as with Blitz:
+        // the cap exists because video memory is the phone's RAM. Retail US/EU, the US/EU PSN
+        // releases and the two demos.
+        "BLUS30837" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        "BLES01613" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        "NPUB30807" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        "NPEB01032" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        "NPUB90789" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        "NPEB90434" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
         // Sonic Generations: MFC command shuffling at 1, upstream's "Delay Each Odd MFC Command"
         // (elad335, RPCS3 #19873 + #19891: "stable and graphics are good with the MFC option").
         // Without it the RSDX job system stops an SPU with STOP 0 after a while (RPCS3 issue #13072).
