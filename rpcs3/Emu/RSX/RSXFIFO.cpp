@@ -77,6 +77,65 @@ namespace rsx::parked_jump
 		return umax;
 	}
 
+	// How far from the start of a frame PUT can be for the JUMP to that frame to be what PUT moved past.
+	// Ridge Racer 7's frames run to 800KB, and its two buffers are 4MB apart.
+	static constexpr u32 frame_span = 0x100000;
+
+	// PUT has moved past pos, where the RSX waited with PUT pointing at the JUMP noted there, and the
+	// RSX reads now there. The hardware's command fetcher took what stood there when PUT moved: the
+	// noted JUMP, returned, or now, for which 0 is returned.
+	static u32 stood(u32 pos, u32 put, u32 now)
+	{
+		if (pos != s_pos)
+		{
+			return 0;
+		}
+
+		const u32 noted = s_word;
+
+		if (now == noted)
+		{
+			return noted;
+		}
+
+		// Not a command: the guest wrote data over the JUMP
+		if ((now & RSX_METHOD_NON_METHOD_CMD_MASK) && jump_target(now) == umax &&
+			(now & RSX_METHOD_CALL_CMD_MASK) != RSX_METHOD_CALL_CMD &&
+			(now & RSX_METHOD_RETURN_MASK) != RSX_METHOD_RETURN_CMD)
+		{
+			return noted;
+		}
+
+		// A JUMP to the frame PUT is in: the guest wrote it there before it moved PUT
+		if (const u32 to = jump_target(now); to != umax && put - to < frame_span)
+		{
+			return 0;
+		}
+
+		// PUT in the frame the noted JUMP leads to, and not just past pos, where the commands there now
+		// would have led: the guest moved PUT past the JUMP, then wrote over it. Ridge Racer 7 writes
+		// the frame after next over the buffer the RSX is leaving as soon as PUT is in the other one.
+		if (put - jump_target(noted) < frame_span && put - pos >= frame_span)
+		{
+			return noted;
+		}
+
+		// The guest's own rewrite, before it moved PUT
+		return 0;
+	}
+
+	// Expected at changes of scene in Ridge Racer 7, so powers of two
+	static void report_rewrite(u32 pos, u32 now, u32 put, u32 jump, bool waiting)
+	{
+		static u32 s_rewrites = 0;
+
+		if (const u32 n = ++s_rewrites; (n & (n - 1)) == 0)
+		{
+			rsx_log.warning("FIFO: the guest wrote over the JUMP at 0x%x after moving PUT past it (to 0x%x), before the RSX saw PUT move. 0x%08x is there now. Took the JUMP that stood there (0x%08x, to 0x%x), as the hardware had, %s. (%u times)",
+				pos, put, now, jump, jump_target(jump), waiting ? "while the semaphore acquire before it waited" : "after the wait", n);
+		}
+	}
+
 	early take_early(rsx::thread* rsx, u32 next_cmd, u32& jump)
 	{
 		auto& fifo = *rsx->fifo_ctrl;
@@ -88,11 +147,15 @@ namespace rsx::parked_jump
 			return early::later;
 		}
 
+		u32 word = 0;
+
+		// What memory holds there, when the noted JUMP stands in for it
+		u32 rewritten = 0;
+		bool was_rewritten = false;
+
 		// The copy fetched with the acquire, when the window around it already reached past (PUT
 		// was beyond the JUMP at that refill): that is what the RSX would run after the wait. Read
 		// that way it is a plain cache read, with no refill and no GET published.
-		u32 word = 0;
-
 		if (fifo.reported_get() >= next_cmd + 4)
 		{
 			word = fifo.fetch_u32(next_cmd).second;
@@ -100,6 +163,13 @@ namespace rsx::parked_jump
 		else if (const u32 at = fifo.translate_address(next_cmd); at != umax)
 		{
 			word = vm::read32(at);
+
+			// This wait may see PUT move only after the guest has written over the JUMP it noted there
+			if (const u32 noted = stood(next_cmd, put, word); noted && noted != word)
+			{
+				rewritten = std::exchange(word, noted);
+				was_rewritten = true;
+			}
 		}
 		else
 		{
@@ -121,6 +191,11 @@ namespace rsx::parked_jump
 		if (put == offs)
 		{
 			return early::later;
+		}
+
+		if (was_rewritten)
+		{
+			report_rewrite(next_cmd, rewritten, put, word, true);
 		}
 
 		// Expected every frame in Ridge Racer 7, so powers of two
@@ -190,6 +265,61 @@ namespace rsx::parked_jump
 		fifo.set_get(arg_pos);
 		return true;
 	}
+
+	// From the run loop, before it reads a command. The RSX waited at a JUMP with PUT pointing at it,
+	// and did not take it early. PUT has moved since, seen only now: up to an event-stream tick later
+	// where the wait on PUT's line does not park (Dimensity 9500). Takes what stood there when PUT
+	// moved, as the hardware's command fetcher did, and returns true when that moved the FIFO.
+	static bool take_late(rsx::thread* rsx)
+	{
+		auto& fifo = *rsx->fifo_ctrl;
+		const u32 pos = fifo.get_pos();
+
+		if (pos != s_pos) [[likely]]
+		{
+			return false;
+		}
+
+		// An argument there: the note is from another wait
+		if (fifo.get_remaining_args_count())
+		{
+			clear();
+			return false;
+		}
+
+		const u32 put = rsx->ctrl->put & ~3u;
+
+		// Still waiting
+		if (put == pos)
+		{
+			return false;
+		}
+
+		const u32 at = fifo.translate_address(pos);
+		const u32 now = at != umax ? static_cast<u32>(vm::read32(at)) : 0;
+		const u32 jump = at != umax ? stood(pos, put, now) : 0;
+		const u32 offs = jump_target(jump);
+
+		// Decided once per wait
+		clear();
+
+		// Memory's word runs. So does a jump to itself, the guest's to write over to let the RSX on,
+		// and a jump to an address with no memory behind it, which is the run loop's to report.
+		if (!jump || offs == pos || fifo.translate_address(offs) == umax)
+		{
+			return false;
+		}
+
+		if (now != jump)
+		{
+			report_rewrite(pos, now, put, jump, false);
+		}
+
+		// As the run loop runs a JUMP
+		rsx->last_known_code_start = offs;
+		fifo.set_get(offs, jump);
+		return true;
+	}
 }
 
 namespace rsx
@@ -201,6 +331,9 @@ namespace rsx
 			m_thread = pctrl;
 			m_ctrl = pctrl->ctrl;
 			m_iotable = &pctrl->iomap_table;
+
+			// A JUMP noted in the last game's command stream means nothing in this one
+			::rsx::parked_jump::clear();
 		}
 
 		u32 FIFO_control::translate_address(u32 address) const
@@ -1056,6 +1189,14 @@ namespace rsx
 		// read uninitialised -- in practice whatever the previous iteration left in the same
 		// stack slot, so a stale command could be re-executed instead of the ring reading empty.
 		FIFO::register_pair command{FIFO::FIFO_EMPTY, 0};
+
+		// The RSX waited at a JUMP for PUT to move, and PUT has moved: the guest may have written over
+		// the JUMP since (RSXParkedJump.h)
+		if (rsx::parked_jump::take_late(this)) [[unlikely]]
+		{
+			return;
+		}
+
 		fifo_ctrl->read(command);
 		const auto cmd = command.reg;
 

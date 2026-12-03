@@ -29,12 +29,21 @@
 // the command after it, a JUMP there is taken at once (take_early). The FIFO moves to its target
 // and GET with it, where the hardware's is, and the run loop carries on there when the wait ends.
 // Until PUT moves, the acquire and the empty FIFO wait on PUT's cache line, so the move is seen in
-// microseconds instead of at the next event-stream tick.
+// microseconds instead of at the next event-stream tick, on CPUs where that wait parks.
 //
-// What is left is a guest overwrite that lands before even that: while the RSX waits with PUT
-// pointing at a JUMP, the JUMP is noted here, and if reading that same position after PUT has moved
-// gives something that is not a command, the RSX runs the noted JUMP instead, as the pusher had.
-// Any flow control the RSX runs clears the note, so it never outlives the wait it was taken in.
+// What is left is a guest overwrite that lands before the RSX sees PUT move. The Dimensity 9500
+// leaves time for one: the wait on PUT's line does not park there, so the RSX sees the move at the
+// next event-stream tick, up to 100us later. Ridge Racer 7 writes the frame after next over the
+// buffer the RSX is leaving as soon as PUT is in the other one, and at a change of layout a texture
+// command of the new frame stood where the JUMP had been: the RSX ran the half-written frame from
+// its middle, and the loading screen froze while the sound went on.
+//
+// So while the RSX waits with PUT pointing at a JUMP, the JUMP is noted here. When the RSX reads that
+// position again with PUT moved, early or after the wait, it takes the noted JUMP, as the pusher had,
+// if what stands there now is not a command, or if PUT is in the frame the JUMP leads to and not just
+// past the JUMP, where the commands there now would lead. A JUMP the guest wrote there that leads to
+// PUT's frame runs from memory, as does anything else. The note is decided once, and cleared by any
+// flow control the RSX runs, a FIFO recovery and a boot, so it never outlives the wait it was taken in.
 //
 // RSX thread only. Kept out of RSXFIFO.h and RSXThread.h, which the SPU recompiler includes.
 namespace rsx

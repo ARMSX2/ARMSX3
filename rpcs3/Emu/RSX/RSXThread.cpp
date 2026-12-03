@@ -14,6 +14,7 @@
 #include "Program/GLSLCommon.h"
 #include "rsx_methods.h"
 #include "rsx_profiler.h"
+#include "RSXParkedJump.h"
 
 #include "gcm_printing.h"
 #include "RSXDisAsm.h"
@@ -1917,7 +1918,8 @@ namespace rsx
 				"\nTry increasing \"Driver Wake-Up Delay\" setting or setting \"RSX FIFO Accuracy\" to \"%s\", both in Advanced settings. Called from %s", std::min<rsx_fifo_mode>(rsx_fifo_mode{static_cast<u32>(g_cfg.core.rsx_fifo_accuracy.get()) + 1}, rsx_fifo_mode::atomic_ordered), src_loc);
 		}
 
-		// Error. Should reset the queue
+		// Error. Should reset the queue. A JUMP noted at the restore point stood there before.
+		rsx::parked_jump::clear();
 		fifo_ctrl->set_get(restore_point);
 		fifo_ret_addr = saved_fifo_ret;
 		std::this_thread::sleep_for(2ms);
