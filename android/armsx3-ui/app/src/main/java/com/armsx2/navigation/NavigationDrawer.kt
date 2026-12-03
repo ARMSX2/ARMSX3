@@ -131,9 +131,18 @@ fun NavigationDrawer(
     BackHandler(enabled = visible, onBack = onDismiss)
     val scrimState = remember { MutableTransitionState(false) }
     val panelState = remember { MutableTransitionState(false) }
+    val appContext = LocalContext.current.applicationContext
     LaunchedEffect(visible) {
         scrimState.targetState = visible
         panelState.targetState = visible
+        // XMB Mode's row plays the console's chime the moment it is picked, so the XMB's sounds
+        // are read from the firmware (and the theme) while the drawer opens, once per run
+        if (visible && !com.armsx2.ui.xmb.XmbSounds.loaded()) {
+            val theme = com.armsx2.ui.xmb.XmbTheme.entry()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (com.armsx2.ui.xmb.XmbFirmware.devFlash() != null) com.armsx2.ui.xmb.XmbTheme.apply(appContext, theme)
+            }
+        }
     }
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(

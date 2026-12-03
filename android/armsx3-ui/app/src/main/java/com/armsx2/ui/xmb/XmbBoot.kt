@@ -327,6 +327,52 @@ object XmbBootMusic {
         job = scope.launch { fadeInMusic() }
     }
 
+    /** The pause menu's music waiting out a jingle ([holdFor]); the library's is [job]. */
+    private var pauseJob: kotlinx.coroutines.Job? = null
+
+    /** When (uptime) the jingle [holdFor] holds the music for ends. */
+    @Volatile private var jingleUntil = 0L
+
+    /**
+     * A jingle of [ms] is starting, music of its own (the Store's on waking, [XmbSounds.Sfx.WAKE]):
+     * the app's music waits it out, the library's or the pause menu's, then comes in as after the
+     * boot sound. A boot sound still playing stops for it. On the main thread.
+     */
+    fun holdFor(ms: Long) {
+        player?.let { p -> runCatching { p.stop() }; runCatching { p.release() } }
+        player = null
+        jingleUntil = android.os.SystemClock.uptimeMillis() + ms
+        job?.cancel()
+        com.armsx2.LibraryMusic.setShare(0f)
+        job = scope.launch {
+            kotlinx.coroutines.delay(ms)
+            fadeInMusic()
+        }
+        // The pause menu's track too, up over a game paused as the device slept: otherwise it comes
+        // straight back at full volume
+        pauseJob?.cancel()
+        com.armsx2.PauseMusic.setShare(0f)
+        pauseJob = scope.launch {
+            try {
+                kotlinx.coroutines.delay(ms + 600)
+                fade(2000) { v -> com.armsx2.PauseMusic.setShare(maxOf(v, 0.01f)) }
+            } finally {
+                com.armsx2.PauseMusic.setShare(1f)
+            }
+        }
+    }
+
+    /**
+     * Wait out the jingle [holdFor] is holding the music for, if one is playing: true when there
+     * was one. The focused game's SND0 waits so too, coming back as the app does.
+     */
+    suspend fun awaitJingle(): Boolean {
+        val left = jingleUntil - android.os.SystemClock.uptimeMillis()
+        if (left <= 0L) return false
+        kotlinx.coroutines.delay(left)
+        return true
+    }
+
     /** After 0.6 s of quiet, the app's music in over 2 s, from wherever it was held. */
     private suspend fun fadeInMusic() {
         try {

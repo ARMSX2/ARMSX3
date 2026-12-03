@@ -95,6 +95,9 @@ object XmbMode {
         LibraryBackgroundColorPreferences.xmbModeGl = true
         holdForBoot()
         MainActivityRuntime.prefs.edit { putBoolean(PREF_KEY, true) }
+        // The console's chime for coming in, as PS2 mode plays the BIOS's in ARMSX2; the boot
+        // sound follows with the animation. The drawer has the sounds ready by now.
+        XmbSounds.play(XmbSounds.Sfx.ENTER)
         com.armsx2.navigation.UiNavigator.home()
     }
 

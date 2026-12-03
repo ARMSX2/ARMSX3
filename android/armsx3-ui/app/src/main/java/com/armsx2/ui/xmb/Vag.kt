@@ -55,14 +55,22 @@ object Vag {
         return Pcm(out.copyOf(n), rate)
     }
 
-    /** One or two channels (left first) as a 16-bit WAV file, for SoundPool. */
-    fun writeWav(channels: List<Pcm>, file: File): Boolean {
+    /**
+     * One or two channels (left first) as a 16-bit WAV file, for SoundPool, [boostDb] louder than
+     * the clip itself (held at full scale). SoundPool can only turn a sound down, so a clip mastered
+     * too quiet to hear has to be made louder here.
+     */
+    fun writeWav(channels: List<Pcm>, file: File, boostDb: Int = 0): Boolean {
         if (channels.isEmpty()) return false
         val rate = channels[0].rate
         val frames = channels.minOf { it.samples.size }
         val count = channels.size
+        val scale = Math.pow(10.0, boostDb / 20.0)
         val data = ByteBuffer.allocate(frames * count * 2).order(ByteOrder.LITTLE_ENDIAN)
-        for (i in 0 until frames) for (c in 0 until count) data.putShort(channels[c].samples[i])
+        for (i in 0 until frames) for (c in 0 until count) {
+            val s = channels[c].samples[i]
+            data.putShort(if (boostDb == 0) s else (s * scale).toInt().coerceIn(-32768, 32767).toShort())
+        }
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray()); putInt(36 + data.capacity()); put("WAVE".toByteArray())
             put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(count.toShort())

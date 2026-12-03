@@ -290,7 +290,23 @@ object MenuSfx {
         sp.play(id, gain, gain, 1, 0, 1f)
     }
 
+    /** [event]'s sound: in XMB mode the console's in its place ([com.armsx2.ui.xmb.XmbSounds.playFor]). */
     fun play(event: Event) {
+        if (!enabled.value) return
+        if (com.armsx2.ui.xmb.XmbMode.active.value) {
+            com.armsx2.ui.xmb.XmbSounds.playFor(event)
+            return
+        }
+        playOwn(event)
+    }
+
+    /** A sound played outside this pool (the XMB's) counts for [lastPlayedAt] as one of these would. */
+    fun notePlayed() {
+        lastPlayedMs = SystemClock.uptimeMillis()
+    }
+
+    /** [event]'s own sound, the app's, in whichever mode: what the XMB's stand in for without firmware. */
+    fun playOwn(event: Event) {
         if (!enabled.value) return
         val p = pool ?: return
         val now = SystemClock.uptimeMillis()

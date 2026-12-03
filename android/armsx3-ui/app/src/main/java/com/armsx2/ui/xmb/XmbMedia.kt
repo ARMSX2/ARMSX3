@@ -244,6 +244,8 @@ fun XmbSnd0Preview(controller: XmbController) {
         // front, the game's music starts over.
         while (true) {
             lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) }
+            // Waking, the Store's jingle plays out first; the app may have left again by its end
+            if (XmbBootMusic.awaitJingle()) continue
             val player = runCatching {
                 android.media.MediaPlayer().apply {
                     setAudioAttributes(

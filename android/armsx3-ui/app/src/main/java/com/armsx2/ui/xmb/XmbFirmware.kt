@@ -178,6 +178,24 @@ object XmbFirmware {
         return channels.map { Vag.decode(it) ?: return null }
     }
 
+    /**
+     * The PlayStation Store's opening jingle as channels of PCM, or null. The Store keeps it in
+     * vsh/resource/newstore/sound as a VAG per channel (StoreBoot-L.vag, StoreBoot-R.vag);
+     * eula_net_plugin.rco carries the same clip as "Boot" (sample for sample), read when the Store's
+     * folder is missing. The container is not kept: it is 0.8 MB for this one sound.
+     */
+    fun storeBoot(): List<Vag.Pcm>? {
+        fun vag(side: String): Vag.Pcm? = file("vsh/resource/newstore/sound/StoreBoot-$side.vag")
+            ?.takeIf { it.length() in 48L..(4L shl 20) }
+            ?.let { runCatching { Vag.decode(it.readBytes()) }.getOrNull() }
+        val left = vag("L")
+        val right = vag("R")
+        if (left != null && right != null) return listOf(left, right)
+        val dir = devFlash() ?: return null
+        val channels = Rco.open(File(dir, "vsh/resource/eula_net_plugin.rco"))?.sound("Boot") ?: return null
+        return channels.map { Vag.decode(it) ?: return null }
+    }
+
     private val texts = HashMap<String, Map<String, String>>()
 
     /**
@@ -312,9 +330,18 @@ object XmbText {
 @androidx.compose.runtime.Composable
 fun fw(rco: String, id: String, key: String): String = XmbText.get(rco, id, com.armsx2.i18n.str(key))
 
-/** The XMB's system sounds, from the firmware when it has them, else the app's own menu sounds. */
+/**
+ * The XMB's system sounds, from the firmware when it has them, else the app's own menu sounds.
+ * While XMB mode is up the app's own sounds come here too ([playFor]), as ARMSX2's PS2 mode plays
+ * the BIOS's, so nothing in it sounds like the regular app.
+ */
 object XmbSounds {
-    enum class Sfx(val firmwareName: String, val fallback: MenuSfx.Event) {
+    /**
+     * [firmwareName] is the clip's name in system_plugin.rco (and in a theme, which can replace it),
+     * [fallback] the app's own sound that stands in without firmware, and [boostDb] how much louder
+     * than the firmware has it the clip plays (a theme's own plays as the theme has it).
+     */
+    enum class Sfx(val firmwareName: String, val fallback: MenuSfx.Event, val boostDb: Int = 0) {
         CURSOR("snd_cursor", MenuSfx.Event.NAV),
         DECIDE("snd_decide", MenuSfx.Event.SELECT),
         CANCEL("snd_cancel", MenuSfx.Event.BACK),
@@ -322,11 +349,31 @@ object XmbSounds {
         OPTION("snd_option", MenuSfx.Event.POPUP_OPEN),
         ERROR("snd_error", MenuSfx.Event.BACK),
         SYSTEM_OK("snd_system_ok", MenuSfx.Event.SELECT),
+
+        // The three below are the app's chimes in XMB mode, made about as loud as its own are at
+        // the same menu volume (the firmware has them 11 to 20 dB quieter).
+
+        // Coming into XMB mode from the app ([XmbMode.enter]): SYSTEM_OK's ping, louder again than
+        // the app's chimes, being over in 0.3 s.
+        ENTER("snd_system_ok", MenuSfx.Event.SELECT, boostDb = 26),
+        // The device going to sleep.
+        SLEEP("snd_system_ng", MenuSfx.Event.SLEEP, boostDb = 15),
+        // Waking back up: the PlayStation Store's opening jingle ([XmbFirmware.storeBoot]).
+        WAKE("StoreBoot", MenuSfx.Event.WAKE, boostDb = 11),
+        ;
+
+        /** The decoded clip's file in the cache, a louder copy kept apart from the clip as it is. */
+        val cacheName: String get() = if (boostDb == 0) "$firmwareName.wav" else "$firmwareName+${boostDb}dB.wav"
     }
 
     private var pool: SoundPool? = null
     private val ids = HashMap<Sfx, Int>()
     private val ready = HashSet<Int>()
+    /** How long each clip from the firmware runs: [Sfx.WAKE]'s holds the app's music that long. */
+    private val millis = java.util.concurrent.ConcurrentHashMap<Sfx, Long>()
+    /** When each sound last played, so one asked for twice at once (by the XMB and by a widget of
+     *  the app's it shows) plays once. */
+    private val lastAt = HashMap<Sfx, Long>()
     @Volatile private var loading = false
 
     /**
@@ -349,20 +396,34 @@ object XmbSounds {
             .build()
         sp.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(ready) { ready.add(id) } }
         for (sfx in Sfx.entries) {
-            XmbTheme.sound(sfx.firmwareName)?.let {
-                ids[sfx] = sp.load(it.absolutePath, 1)
-                continue
-            }
-            val wav = File(dir, "${sfx.firmwareName}.wav")
-            if (!wav.isFile) {
-                val pcm = XmbFirmware.sound(sfx.firmwareName) ?: continue
-                if (!Vag.writeWav(pcm, wav)) continue
-            }
-            ids[sfx] = sp.load(wav.absolutePath, 1)
+            val file = XmbTheme.sound(sfx.firmwareName) ?: runCatching { decoded(dir, sfx) }.getOrNull() ?: continue
+            ids[sfx] = sp.load(file.absolutePath, 1)
         }
         pool = sp
         loading = false
     }
+
+    /** [sfx] from the firmware as a WAV in [dir], decoded the first time; null when it has none. */
+    private fun decoded(dir: File, sfx: Sfx): File? {
+        val wav = File(dir, sfx.cacheName)
+        if (!wav.isFile) {
+            val pcm = (if (sfx == Sfx.WAKE) XmbFirmware.storeBoot() else XmbFirmware.sound(sfx.firmwareName)) ?: return null
+            if (!Vag.writeWav(pcm, wav, sfx.boostDb)) return null
+        }
+        wavMillis(wav)?.let { millis[sfx] = it }
+        return wav
+    }
+
+    /** How long a WAV [Vag.writeWav] wrote runs, from its header. */
+    private fun wavMillis(wav: File): Long? = runCatching {
+        val h = ByteArray(44)
+        val n = java.io.FileInputStream(wav).use { it.read(h) }
+        val b = java.nio.ByteBuffer.wrap(h).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val frameBytes = b.getShort(22) * 2L
+        val rate = b.getInt(24)
+        if (n < 44 || frameBytes <= 0L || rate <= 0) null
+        else (b.getInt(40).toLong() and 0xFFFFFFFFL) * 1000L / (frameBytes * rate)
+    }.getOrNull()
 
     /** True once [load] has made a sound pool. */
     fun loaded(): Boolean = pool != null
@@ -373,6 +434,7 @@ object XmbSounds {
         val old = pool
         pool = null
         ids.clear()
+        millis.clear()
         synchronized(ready) { ready.clear() }
         old?.release()
         loading = false
@@ -380,16 +442,50 @@ object XmbSounds {
     }
 
     fun play(sfx: Sfx) {
-        if (!MenuSfx.enabled.value) return
+        played(sfx, 18L)
+    }
+
+    /**
+     * The XMB's sound for one of the app's own, which [MenuSfx.play] hands over in XMB mode: the
+     * app's widgets, dialogs and banners shown in it, and the device sleeping and waking.
+     */
+    fun playFor(event: MenuSfx.Event) {
+        when (event) {
+            // 45 ms apart at the least, as MenuSfx paces these: a fast walk or drag ticks, not buzzes
+            MenuSfx.Event.NAV, MenuSfx.Event.SLIDER -> played(Sfx.CURSOR, 45L)
+            MenuSfx.Event.SELECT, MenuSfx.Event.SUBMENU, MenuSfx.Event.RESET,
+            MenuSfx.Event.TOGGLE_ON, MenuSfx.Event.TOGGLE_OFF -> played(Sfx.DECIDE, 18L)
+            MenuSfx.Event.BACK, MenuSfx.Event.POPUP_CLOSE -> played(Sfx.CANCEL, 18L)
+            MenuSfx.Event.MENU_OPEN, MenuSfx.Event.POPUP_OPEN -> played(Sfx.OPTION, 18L)
+            MenuSfx.Event.SLEEP -> played(Sfx.SLEEP, 18L)
+            // The jingle is music: the app's waits for it to end, then comes in as after the boot
+            MenuSfx.Event.WAKE -> if (played(Sfx.WAKE, 18L)) millis[Sfx.WAKE]?.let(XmbBootMusic::holdFor)
+        }
+    }
+
+    /**
+     * Play [sfx], unless it played less than [minGapMs] ago. True when it was the firmware's or the
+     * theme's; false when the app's own stood in for it, or nothing played.
+     */
+    private fun played(sfx: Sfx, minGapMs: Long): Boolean {
+        if (!MenuSfx.enabled.value) return false
+        val now = android.os.SystemClock.uptimeMillis()
+        synchronized(lastAt) {
+            if (now - (lastAt[sfx] ?: 0L) < minGapMs) return false
+            lastAt[sfx] = now
+        }
         val p = pool
         val id = ids[sfx]
         if (p == null || id == null || synchronized(ready) { id !in ready }) {
-            MenuSfx.play(sfx.fallback)
-            return
+            MenuSfx.playOwn(sfx.fallback)
+            return false
         }
         // The firmware's clips are mastered quiet (around -20 dB), so they sit a little above the
         // app's own menu volume rather than at it.
         val gain = (MenuSfx.volumePercent.value.coerceIn(0, 100) / 100f * 2.2f).coerceAtMost(1f)
-        runCatching { p.play(id, gain, gain, 1, 0, 1f) }
+        if (runCatching { p.play(id, gain, gain, 1, 0, 1f) }.getOrDefault(0) == 0) return false
+        // A pad's Confirm adds a click of its own after an action that played nothing (MenuSfx)
+        MenuSfx.notePlayed()
+        return true
     }
 }
