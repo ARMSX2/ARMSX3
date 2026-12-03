@@ -101,6 +101,14 @@ bash "$HERE/stamp-git-version.sh"
 
 echo "==> Staging the legacy core"
 mkdir -p "$JNI"
+# Never a recording build's core: its profile counters slow every user down. Captured, then
+# matched without a pipe: under pipefail a `| grep -q` check can pass on a hit.
+CORE_SECTIONS="$("${NDK_DIR}toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-readelf" -S "$CORE_SRC")"
+if [[ "$CORE_SECTIONS" == *__llvm_prf_cnts* ]]; then
+	echo "FAIL: the legacy core is a PGO recording build (ARMSX3_PGO=generate). Rebuild it without." >&2
+	exit 1
+fi
+
 "$STRIP" --strip-unneeded -o "$JNI/libarmsx3-core.so" "$CORE_SRC"
 
 echo "==> Building Play bundle (minSdk $MIN_SDK, minify off)"

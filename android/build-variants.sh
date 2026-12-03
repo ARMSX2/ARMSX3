@@ -55,6 +55,15 @@
 #   android/build-variants.sh a13 a15         # some
 #   VARIANTS="generic" android/build-variants.sh
 #
+# Profile-guided optimisation (ARMSX3_PGO in android/CMakeLists.txt):
+#   ARMSX3_PGO=generate android/build-variants.sh a15       instrumented core for recording a
+#                                                           profile; the APK name says PGO-RECORD
+#   ARMSX3_PGO=use ARMSX3_PGO_PROFILE=<abs .profdata> ...   optimised against that profile
+# Unset means off. The mode counts as part of the configuration checked below, so the first plain
+# build after a recording build reconfigures back to off instead of packaging instrumented code,
+# and a core that does not match its mode is refused before it is packaged. Give a changed profile
+# a new path: ninja tracks the command line naming the .profdata, not the file.
+#
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -86,6 +95,23 @@ VARIANT_a15="29.0.14206865:35:armv8.2-a+dotprod+fp16:a15-armv8.2-sdk35"
 
 VARIANTS="${VARIANTS:-${*:-legacy a11 a13 a15}}"
 
+ARMSX3_PGO="${ARMSX3_PGO:-off}"
+ARMSX3_PGO_PROFILE="${ARMSX3_PGO_PROFILE:-}"
+
+case "$ARMSX3_PGO" in
+	off|generate) ;;
+	use)
+		if [[ "$ARMSX3_PGO_PROFILE" != /* || ! -f "$ARMSX3_PGO_PROFILE" ]]; then
+			echo "ARMSX3_PGO=use needs ARMSX3_PGO_PROFILE set to an existing absolute .profdata path" >&2
+			exit 1
+		fi
+		;;
+	*)
+		echo "ARMSX3_PGO must be off, generate or use (got '$ARMSX3_PGO')" >&2
+		exit 1
+		;;
+esac
+
 version_name() {
 	sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' "$UI/app/build.gradle.kts" | head -1
 }
@@ -114,7 +140,17 @@ build_variant() {
 	configured_ok() {
 		[ -f "$build_dir/build.ninja" ] &&
 			grep -q "aarch64-none-linux-android$api" "$build_dir/build.ninja" &&
-			grep -q -- "-march=$march" "$build_dir/build.ninja"
+			grep -q -- "-march=$march" "$build_dir/build.ninja" &&
+			pgo_configured_ok
+	}
+
+	# A directory configured before the PGO option existed has no entry, which is off.
+	pgo_configured_ok() {
+		local cache="$build_dir/CMakeCache.txt" mode profile
+		mode=$(sed -n 's/^ARMSX3_PGO:STRING=//p' "$cache" 2>/dev/null || true)
+		profile=$(sed -n 's/^ARMSX3_PGO_PROFILE:FILEPATH=//p' "$cache" 2>/dev/null || true)
+		[[ "${mode:-off}" == "$ARMSX3_PGO" ]] &&
+			{ [[ "$ARMSX3_PGO" != "use" ]] || [[ "$profile" == "$ARMSX3_PGO_PROFILE" ]]; }
 	}
 
 	# Skip configure when the build directory already matches.
@@ -133,10 +169,11 @@ build_variant() {
 	else
 		# configure.sh forwards "$@" straight to cmake, so the march override rides along there.
 		NDK_VERSION="$ndk" ANDROID_API="$api" BUILD_DIR="$build_dir" \
-			bash "$ROOT/android/configure.sh" "-DARMSX3_ARM_MARCH=$march"
+			bash "$ROOT/android/configure.sh" "-DARMSX3_ARM_MARCH=$march" \
+			"-DARMSX3_PGO=$ARMSX3_PGO" "-DARMSX3_PGO_PROFILE=$ARMSX3_PGO_PROFILE"
 
 		if ! configured_ok; then
-			echo "$name: configure did not produce API $api / -march=$march -- stale build dir?" \
+			echo "$name: configure did not produce API $api / -march=$march / PGO $ARMSX3_PGO -- stale build dir?" \
 				"remove $build_dir" >&2
 			return 1
 		fi
@@ -154,6 +191,19 @@ build_variant() {
 	PATH="$CMAKE_BIN:$PATH" ninja ${NINJA_JOBS:+-j "$NINJA_JOBS"} -C "$build_dir" android/libarmsx3-core.so armsx3_lsfg
 
 	local strip="$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-strip"
+
+	# Instrumented exactly when it should be. A recording build without counters records nothing,
+	# and counters in any other build slow every user down and write files nobody collects.
+	# Captured, then matched without a pipe: under pipefail a `| grep -q` check can pass on a hit.
+	local sections instrumented=no
+	sections=$("$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-readelf" -S \
+		"$build_dir/android/libarmsx3-core.so")
+	[[ "$sections" == *__llvm_prf_cnts* ]] && instrumented=yes
+
+	if [[ "$ARMSX3_PGO" == "generate" && "$instrumented" == "no" ]] || [[ "$ARMSX3_PGO" != "generate" && "$instrumented" == "yes" ]]; then
+		echo "$name: core instrumented=$instrumented but PGO is $ARMSX3_PGO, refusing to package it" >&2
+		return 1
+	fi
 
 	"$strip" --strip-unneeded -o "$JNI_LIBS/libarmsx3-core.so" \
 		"$build_dir/android/libarmsx3-core.so"
@@ -186,6 +236,7 @@ build_variant() {
 	( cd "$UI" && ./gradlew --quiet :app:assembleGithubRelease "-Parmsx3.minSdk=$api" )
 
 	local out="$OUT_DIR/ARMSX3-$(version_name)-$suffix.apk"
+	[[ "$ARMSX3_PGO" == "generate" ]] && out="$OUT_DIR/ARMSX3-$(version_name)-$suffix-PGO-RECORD.apk"
 	cp "$UI/app/build/outputs/apk/github/release/app-github-release.apk" "$out"
 	echo "==> $name: $out"
 }

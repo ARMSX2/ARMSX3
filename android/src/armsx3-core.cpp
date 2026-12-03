@@ -226,40 +226,85 @@ cfg_input_configurations g_cfg_input_configs;
 LOG_CHANNEL(armsx3_android, "ANDROID");
 
 #ifdef ARMSX3_PGO_GENERATE
+#include <unistd.h>
+#include <cstdio>
+
 // PGO instrumentation support. Present only in a -DARMSX3_PGO=generate build.
 //
 // The profile runtime defaults to writing "default.profraw" relative to the
 // process working directory, which on Android is / and is not writable, so an
 // instrumented build otherwise plays a whole session and produces nothing.
-// %p expands to the pid so several runs do not overwrite each other.
+// One file per process, named by pid, so several runs do not overwrite each other.
 extern "C" void __llvm_profile_set_filename(const char*);
 extern "C" int __llvm_profile_write_file(void);
 
+static std::mutex g_pgo_mutex;
+static std::string g_pgo_dir;
+
 static void pgo_set_output_path()
 {
-    const std::string dir = g_android_cache_dir + "/pgo";
-    fs::create_path(dir);
-
-    const std::string pattern = dir + "/armsx3-%p.profraw";
-    __llvm_profile_set_filename(pattern.c_str());
-    armsx3_android.success("PGO: writing profiles to %s", pattern);
+    std::lock_guard lock(g_pgo_mutex);
+    g_pgo_dir = g_android_cache_dir + "pgo";
+    fs::create_path(g_pgo_dir);
+    armsx3_android.success("PGO: writing profiles to %s/armsx3-%d.profraw", g_pgo_dir, ::getpid());
 }
 
 // Counters live in memory until the runtime writes them, and that normally
 // happens at exit. This process is routinely killed rather than exited (the OOM
 // killer took it repeatedly during this work), so waiting for exit loses the
 // session. Flushed when the app is backgrounded instead, which is a point the
-// user reaches deliberately and which happens before any kill.
-static void pgo_flush()
+// user reaches deliberately and which happens before any kill, and every minute
+// from a thread of its own, so a crash or a kill costs a minute at most.
+//
+// Every write goes to a fresh temporary file that then replaces the profile.
+// Writing to the profile itself would add to it: the runtime opens it for
+// appending ("ab" in compiler-rt's getFileObject) and truncates it only once,
+// when the name is first set, so each write would append another snapshot of
+// all the counters so far, and merging sums everything a file holds. Everything
+// before the last write would count once per write. The mutex keeps the
+// backgrounding flush and the timer off the file at the same time.
+static void pgo_flush(bool quiet = false)
 {
-    if (__llvm_profile_write_file() == 0)
+    std::lock_guard lock(g_pgo_mutex);
+
+    if (g_pgo_dir.empty())
     {
-        armsx3_android.success("PGO: profile written");
+        return;
+    }
+
+    const std::string path = fmt::format("%s/armsx3-%d.profraw", g_pgo_dir, ::getpid());
+    const std::string temp = path + ".tmp";
+
+    ::unlink(temp.c_str());
+    __llvm_profile_set_filename(temp.c_str());
+
+    if (__llvm_profile_write_file() == 0 && ::rename(temp.c_str(), path.c_str()) == 0)
+    {
+        if (!quiet)
+        {
+            armsx3_android.success("PGO: profile written to %s", path);
+        }
     }
     else
     {
-        armsx3_android.error("PGO: failed to write profile");
+        armsx3_android.error("PGO: failed to write profile %s", path);
     }
+}
+
+static void pgo_start_periodic_flush()
+{
+    static std::once_flag s_started;
+    std::call_once(s_started, []
+    {
+        std::thread([]
+        {
+            while (true)
+            {
+                std::this_thread::sleep_for(std::chrono::minutes(1));
+                pgo_flush(true);
+            }
+        }).detach();
+    });
 }
 #endif
 
@@ -4739,6 +4784,7 @@ extern "C" bool _armsx3_initialize(std::string_view rootDir,
 #ifdef ARMSX3_PGO_GENERATE
   // Now, not earlier: the path is built from g_android_cache_dir.
   pgo_set_output_path();
+  pgo_start_periodic_flush();
 #endif
 
     std::filesystem::create_directories(g_android_config_dir);
