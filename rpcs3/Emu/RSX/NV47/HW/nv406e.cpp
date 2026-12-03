@@ -89,11 +89,15 @@ namespace rsx
 				rsx_log.warning("NV406E semaphore acquire is using an unaligned semaphore; using unmonitored waits. (address=0x%x)", addr);
 			}
 
-			// The command after this acquire, where PUT points until the guest moves it. A JUMP
-			// there is noted while it does (RSXParkedJump.h): the hardware takes it as soon as PUT
-			// moves past, and the guest may write over it before this wait ends.
+			// The command after this acquire, where PUT points until the guest moves it. The
+			// hardware's command fetcher runs ahead of the puller waiting here: it takes a JUMP there
+			// as soon as PUT moves past, and the guest may write over the JUMP from then on. So this
+			// wait notes a JUMP there while PUT points at it, and takes it once PUT moves past
+			// (RSXParkedJump.h). Only when the acquire ends its packet, so that a command is next.
 			const u32 next_cmd = RSX(ctx)->fifo_ctrl->get_pos() + 4;
-			const bool next_is_cmd = !RSX(ctx)->fifo_ctrl->get_remaining_args_count();
+			bool fetcher_pending = !RSX(ctx)->fifo_ctrl->get_remaining_args_count();
+			be_t<u32> put_seen{};
+			u32 early_jump = 0;
 
 #if defined(ARCH_ARM64)
 			u64 spin_budget = 0;
@@ -112,17 +116,15 @@ namespace rsx
 					break;
 				}
 
-				// Never after PUT moves: by then the guest may have written over it
-				if (next_is_cmd && (RSX(ctx)->ctrl->put & ~3u) == next_cmd)
-				{
-					if (const u32 at = RSX(ctx)->fifo_ctrl->translate_address(next_cmd); at != umax)
-					{
-						rsx::parked_jump::note(next_cmd, vm::read32(at), rsx::parked_jump::source::semaphore);
-					}
-				}
-
 				if (RSX(ctx)->test_stopped())
 				{
+					// The acquire runs again when a savestate is loaded. If it took its JUMP, the FIFO
+					// goes back on it, unless the guest has written over it since: then it ends here.
+					if (early_jump && !rsx::parked_jump::undo_early(RSX(ctx), next_cmd - 4, arg, early_jump))
+					{
+						break;
+					}
+
 					RSX(ctx)->state += cpu_flag::again;
 					return;
 				}
@@ -131,6 +133,25 @@ namespace rsx
 				{
 					// lv2 waits for the context to be freed, which only happens once this method returns
 					break;
+				}
+
+				if (fetcher_pending)
+				{
+					put_seen = RSX(ctx)->ctrl->put.load();
+
+					if ((static_cast<u32>(put_seen) & ~3u) == next_cmd)
+					{
+						// Noted on every pass while PUT points at it, never after PUT moves: by then the
+						// guest may have written over it
+						if (const u32 at = RSX(ctx)->fifo_ctrl->translate_address(next_cmd); at != umax)
+						{
+							rsx::parked_jump::note(next_cmd, vm::read32(at), rsx::parked_jump::source::semaphore);
+						}
+					}
+					else if (rsx::parked_jump::take_early(RSX(ctx), next_cmd, early_jump) != rsx::parked_jump::early::later)
+					{
+						fetcher_pending = false;
+					}
 				}
 
 				if (const auto tdr = static_cast<u64>(g_cfg.video.driver_recovery_timeout))
@@ -262,7 +283,24 @@ namespace rsx
 				// parks, and returns immediately on cores where it does not
 				// (measured on Oryon), where the paced wait above sets the loop's
 				// cadence instead.
-				utils::spin_on_cacheline_once(atomic_sema, observed, 100);
+				if (fetcher_pending)
+				{
+					// Until PUT moves past the command after this acquire, PUT's line: the move is
+					// seen at once, and the JUMP taken before the guest can reuse its buffer. A
+					// write to the semaphore meanwhile waits for the next wake, which costs nothing,
+					// as nothing after the acquire can run before PUT moves on.
+					utils::spin_on_cacheline_once(RSX(ctx)->ctrl->put, put_seen, 100);
+				}
+				else
+				{
+					utils::spin_on_cacheline_once(atomic_sema, observed, 100);
+				}
+			}
+
+			if (early_jump)
+			{
+				// The run loop carries on at the JUMP's target
+				rsx::parked_jump::finish_early(RSX(ctx), early_jump);
 			}
 
 			RSX(ctx)->fifo_wake_delay();
