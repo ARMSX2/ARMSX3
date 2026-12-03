@@ -263,9 +263,23 @@ static void pgo_set_output_path()
 // all the counters so far, and merging sums everything a file holds. Everything
 // before the last write would count once per write. The mutex keeps the
 // backgrounding flush and the timer off the file at the same time.
-static void pgo_flush(bool quiet = false)
+//
+// The backgrounding flush runs on the UI thread, so it passes wait = false and
+// skips its write when the timer's write is still going: a write that never
+// finishes would otherwise freeze the screen as well.
+static void pgo_flush(bool quiet = false, bool wait = true)
 {
-    std::lock_guard lock(g_pgo_mutex);
+    std::unique_lock lock(g_pgo_mutex, std::defer_lock);
+
+    if (wait)
+    {
+        lock.lock();
+    }
+    else if (!lock.try_lock())
+    {
+        armsx3_android.warning("PGO: a profile write is already running, skipped this one");
+        return;
+    }
 
     if (g_pgo_dir.empty())
     {
@@ -6989,8 +7003,9 @@ extern "C" bool _armsx3_surfaceEvent(JNIEnv *env, jobject surface, jint event) {
     }).detach();
 
 #ifdef ARMSX3_PGO_GENERATE
-    // Backgrounding is the reliable flush point; see pgo_flush.
-    pgo_flush();
+    // Backgrounding is the reliable flush point; see pgo_flush. Never waits:
+    // this is the UI thread.
+    pgo_flush(false, false);
 #endif
   } else {
     // fromSurface hands back a reference that is already acquired, and that is the one

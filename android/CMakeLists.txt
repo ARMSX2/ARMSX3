@@ -263,8 +263,14 @@ set(ARMSX3_PGO_PROFILE "" CACHE FILEPATH "Merged .profdata, required when ARMSX3
 if(ARMSX3_PGO STREQUAL "generate")
     # -fprofile-generate on BOTH compile and link: the link is what pulls in the
     # profile runtime that writes the file.
+    #
+    # -disable-vp turns off value profiling (indirect-call targets and memop
+    # sizes). Its per-site lists ended up looping during a recording session in
+    # The Last of Us, which hung the profile write and, through it, the game's
+    # loading screen. Block counts are what PGO mostly uses. Use mode passes it
+    # too, so the profile and the build agree on having no value sites.
     foreach(pgo_target rpcs3_emu armsx3-core)
-        target_compile_options(${pgo_target} PRIVATE -fprofile-generate)
+        target_compile_options(${pgo_target} PRIVATE -fprofile-generate "SHELL:-mllvm -disable-vp")
         target_link_options(${pgo_target} PRIVATE -fprofile-generate)
     endforeach()
 
@@ -292,6 +298,7 @@ elseif(ARMSX3_PGO STREQUAL "use")
         # sibling project before, so treat age as a real risk, not a formality.
         target_compile_options(${pgo_target} PRIVATE
             -fprofile-use=${ARMSX3_PGO_PROFILE}
+            "SHELL:-mllvm -disable-vp"
             -Wno-error=profile-instr-out-of-date
             -Wno-error=profile-instr-unprofiled
             -Wno-profile-instr-out-of-date
