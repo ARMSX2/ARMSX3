@@ -64,6 +64,12 @@
 # and a core that does not match its mode is refused before it is packaged. Give a changed profile
 # a new path: ninja tracks the command line naming the .profdata, not the file.
 #
+# ThinLTO for rpcs3_emu (USE_LTO, upstream's default, which configure.sh turns off):
+#   ARMSX3_LTO=on android/build-variants.sh ...
+# For release builds, together with ARMSX3_PGO=use. It makes every link take minutes rather than
+# seconds, which is why test builds leave it off. Like the PGO mode it is part of the checked
+# configuration, so switching it reconfigures and rebuilds the core.
+#
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -97,6 +103,16 @@ VARIANTS="${VARIANTS:-${*:-legacy a11 a13 a15}}"
 
 ARMSX3_PGO="${ARMSX3_PGO:-off}"
 ARMSX3_PGO_PROFILE="${ARMSX3_PGO_PROFILE:-}"
+ARMSX3_LTO="${ARMSX3_LTO:-off}"
+
+case "$ARMSX3_LTO" in
+	on) USE_LTO_VALUE=ON ;;
+	off) USE_LTO_VALUE=OFF ;;
+	*)
+		echo "ARMSX3_LTO must be on or off (got '$ARMSX3_LTO')" >&2
+		exit 1
+		;;
+esac
 
 case "$ARMSX3_PGO" in
 	off|generate) ;;
@@ -150,7 +166,8 @@ build_variant() {
 		mode=$(sed -n 's/^ARMSX3_PGO:STRING=//p' "$cache" 2>/dev/null || true)
 		profile=$(sed -n 's/^ARMSX3_PGO_PROFILE:FILEPATH=//p' "$cache" 2>/dev/null || true)
 		[[ "${mode:-off}" == "$ARMSX3_PGO" ]] &&
-			{ [[ "$ARMSX3_PGO" != "use" ]] || [[ "$profile" == "$ARMSX3_PGO_PROFILE" ]]; }
+			{ [[ "$ARMSX3_PGO" != "use" ]] || [[ "$profile" == "$ARMSX3_PGO_PROFILE" ]]; } &&
+			grep -qx "USE_LTO:BOOL=$USE_LTO_VALUE" "$cache"
 	}
 
 	# Skip configure when the build directory already matches.
@@ -170,10 +187,10 @@ build_variant() {
 		# configure.sh forwards "$@" straight to cmake, so the march override rides along there.
 		NDK_VERSION="$ndk" ANDROID_API="$api" BUILD_DIR="$build_dir" \
 			bash "$ROOT/android/configure.sh" "-DARMSX3_ARM_MARCH=$march" \
-			"-DARMSX3_PGO=$ARMSX3_PGO" "-DARMSX3_PGO_PROFILE=$ARMSX3_PGO_PROFILE"
+			"-DARMSX3_PGO=$ARMSX3_PGO" "-DARMSX3_PGO_PROFILE=$ARMSX3_PGO_PROFILE" "-DUSE_LTO=$USE_LTO_VALUE"
 
 		if ! configured_ok; then
-			echo "$name: configure did not produce API $api / -march=$march / PGO $ARMSX3_PGO -- stale build dir?" \
+			echo "$name: configure did not produce API $api / -march=$march / PGO $ARMSX3_PGO / LTO $ARMSX3_LTO -- stale build dir?" \
 				"remove $build_dir" >&2
 			return 1
 		fi
