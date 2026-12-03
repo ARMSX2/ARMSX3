@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "مخصص",
  "renderer.screenAspect.customValue": "نسبة العرض إلى الارتفاع المخصصة",
  "renderer.screenAspect.customValue.description": "العرض نسبة إلى الارتفاع. 1.78:1 هي 16:9، 2.22:1 هي 20:9.",
+ "renderer.stretchY.label": "التمديد العمودي",
+ "renderer.stretchY.description": "يجعل الصورة أطول أو أقصر. فوق 100%، يُقصّ ما يتجاوز أعلى الشاشة أو أسفلها. لا يُستخدم مع Cardboard VR أو العرض ثلاثي الأبعاد.",
  "renderer.screenAspect.description": "الشكل الذي تم تركيب صورة اللعبة عليه على شاشتك. السيارات تتبع اللعبة. اختر نسبة اللوحة الخاصة بك لملء الشاشة دون التشويه الذي يسببه التمدد. وهذا منفصل عن نسبة العرض إلى الارتفاع لوحدة التحكم أعلاه، وهو ما تعتقد اللعبة أنها ترسمه.",
  "renderer.screenAspect.label": "نسبة أبعاد الشاشة",
  "renderer.section.displayResolution": "العرض والدقة",

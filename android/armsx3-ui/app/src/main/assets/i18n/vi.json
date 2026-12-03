@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "tùy chỉnh",
  "renderer.screenAspect.customValue": "Tỷ lệ khung hình tùy chỉnh",
  "renderer.screenAspect.customValue.description": "Chiều rộng so với chiều cao. 1,78:1 là 16:9, 2,22:1 là 20:9.",
+ "renderer.stretchY.label": "Kéo giãn dọc",
+ "renderer.stretchY.description": "Làm hình cao hơn hoặc thấp hơn. Trên 100%, phần vượt quá mép trên hoặc mép dưới màn hình sẽ bị cắt. Không dùng với Cardboard VR hoặc 3D.",
  "renderer.screenAspect.description": "Hình dạng mà hình ảnh trò chơi được khớp vào trên màn hình của bạn. Tự động sẽ theo trò chơi. Hãy chọn tỷ lệ màn hình của bạn để lấp đầy màn hình mà không bị biến dạng như khi dùng Kéo dài. Mục này tách biệt với Tỷ lệ khung hình của máy console ở trên, là tỷ lệ mà trò chơi cho rằng nó đang vẽ.",
  "renderer.screenAspect.label": "Tỷ lệ khung hình màn hình",
  "renderer.section.displayResolution": "Hiển thị & Độ phân giải",

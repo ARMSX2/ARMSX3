@@ -1119,6 +1119,8 @@ val EN: Map<String, String> = mapOf(
     "renderer.screenAspect.custom" to "Custom",
     "renderer.screenAspect.customValue" to "Custom Aspect Ratio",
     "renderer.screenAspect.customValue.description" to "Width relative to height. 1.78:1 is 16:9, 2.22:1 is 20:9.",
+    "renderer.stretchY.label" to "Vertical Stretch",
+    "renderer.stretchY.description" to "Makes the picture taller or shorter. Above 100%, whatever goes past the top or bottom of the screen is cut off. Not used with Cardboard VR or 3D.",
     "renderer.consoleAspect.description" to "The aspect the emulated PS3 reports to the game. The console only ever signalled 4:3 or 16:9, so those are the only real options; Auto leaves it to the game. This is what the game renders for; how it is fitted to YOUR screen is the setting below.",
     "renderer.fit.auto" to "Fit",
     "renderer.fit.stretch" to "Stretch",

@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "Personnalisé",
  "renderer.screenAspect.customValue": "Format d'image personnalisé",
  "renderer.screenAspect.customValue.description": "Largeur par rapport à la hauteur. 1,78:1 équivaut à 16:9, 2,22:1 équivaut à 20:9.",
+ "renderer.stretchY.label": "Étirement vertical",
+ "renderer.stretchY.description": "Rend l'image plus haute ou plus basse. Au-delà de 100 %, ce qui dépasse en haut ou en bas de l'écran est coupé. Non utilisé avec Cardboard VR ni en 3D.",
  "renderer.screenAspect.description": "La forme dans laquelle l'image du jeu est adaptée sur votre écran. Auto suit le jeu. Choisissez le rapport de votre panneau pour remplir l'écran sans la distorsion provoquée par l'étirement. Ceci est distinct du rapport d’aspect de la console ci-dessus, qui est ce que le jeu pense dessiner.",
  "renderer.screenAspect.label": "Rapport hauteur/largeur de l'écran",
  "renderer.section.displayResolution": "Affichage et résolution",

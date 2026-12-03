@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "سفارشی",
  "renderer.screenAspect.customValue": "نسبت ابعاد سفارشی",
  "renderer.screenAspect.customValue.description": "عرض نسبت به ارتفاع. 1.78:1 16:9، 2.22:1 20:9 است.",
+ "renderer.stretchY.label": "کشش عمودی",
+ "renderer.stretchY.description": "تصویر را بلندتر یا کوتاه‌تر می‌کند. بالاتر از 100%، هر بخشی که از بالا یا پایین صفحه بیرون بزند بریده می‌شود. با Cardboard VR یا سه‌بعدی استفاده نمی‌شود.",
  "renderer.screenAspect.description": "شکلی که تصویر بازی روی صفحه نمایش شما قرار می گیرد. خودکار بازی را دنبال می کند. نسبت پانل خود را انتخاب کنید تا صفحه بدون ایجاد اعوجاج باعث پر شدن صفحه شود. این جدا از نسبت ابعاد کنسول در بالا است، چیزی که بازی فکر می‌کند دارد ترسیم می‌کند.",
  "renderer.screenAspect.label": "نسبت ابعاد صفحه نمایش",
  "renderer.section.displayResolution": "نمایش و وضوح",

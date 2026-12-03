@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "客製化",
  "renderer.screenAspect.customValue": "自訂縱橫比",
  "renderer.screenAspect.customValue.description": "寬度相對於高度。 1.78:1 為 16:9，2.22:1 為 20:9。",
+ "renderer.stretchY.label": "垂直拉伸",
+ "renderer.stretchY.description": "讓畫面變高或變矮。超過 100% 時，超出螢幕上下邊緣的部分會被裁掉。Cardboard VR 和 3D 模式下不使用。",
  "renderer.screenAspect.description": "遊戲圖像在螢幕上的形狀。自動跟隨遊戲。選擇面板的比例以填滿螢幕，而不會造成拉伸造成的扭曲。這與上面的控制台縱橫比不同，後者是遊戲認為它正在繪製的。",
  "renderer.screenAspect.label": "螢幕縱橫比",
  "renderer.section.displayResolution": "顯示及解析度",

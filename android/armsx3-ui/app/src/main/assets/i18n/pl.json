@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "Niestandardowe",
  "renderer.screenAspect.customValue": "Niestandardowy współczynnik proporcji",
  "renderer.screenAspect.customValue.description": "Szerokość w stosunku do wysokości. 1,78:1 to 16:9, 2,22:1 to 20:9.",
+ "renderer.stretchY.label": "Rozciągnięcie pionowe",
+ "renderer.stretchY.description": "Wydłuża lub skraca obraz w pionie. Powyżej 100% to, co wychodzi poza górną lub dolną krawędź ekranu, zostaje obcięte. Nieużywane w Cardboard VR ani w 3D.",
  "renderer.screenAspect.description": "Kształt, w jaki obraz gry jest dopasowany na ekranie. Auto podąża za grą. Wybierz proporcje panelu, aby wypełnić ekran bez zniekształceń powodowanych przez rozciąganie. Różni się to od powyższego współczynnika proporcji konsoli, który gra myśli, że rysuje.",
  "renderer.screenAspect.label": "Proporcje ekranu",
  "renderer.section.displayResolution": "Wyświetlacz i rozdzielczość",

@@ -687,6 +687,10 @@ data class Settings(
     val cardboardVrSize: Int = 80,
     val cardboardVrSpacing: Int = 0,
     val cardboardVrVertical: Int = 0,
+    /** Vertical Stretch (ARMSX2's setting): the picture's height in percent of what fitting it to the
+     *  screen gives it, 10-300, 100 = none. Past the screen's edges the picture is cut. Applied live via
+     *  NativeApp.setVerticalStretch; drawn by the core's presenters (VKPresent.cpp, GLPresent.cpp). */
+    val stretchY: Int = 100,
     /** Auto Progressive Scan: hold Triangle+Cross on port 1 through the boot sequence, which is
      *  the real-console combo a number of PS2 titles probe to offer 480p progressive output
      *  (Tekken 4, several Criterion games). Purely a synthetic pad hold — no core setting — so it
@@ -1327,6 +1331,7 @@ data class Settings(
         if (emitSink == null) NativeApp.setPortraitRenderTop(portraitRenderTop)
         if (emitSink == null) NativeApp.setCardboardVr(cardboardVr, cardboardVrSize.coerceIn(20, 100),
             cardboardVrSpacing.coerceIn(-100, 100), cardboardVrVertical.coerceIn(-100, 100))
+        if (emitSink == null) NativeApp.setVerticalStretch(stretchY.coerceIn(10, 300))
         // Audio (SPU2). Volume/mute are live native setters; the rest are written
         // to the base layer and applied on commit (SPU2 stream reconfigure).
         if (emitSink == null) NativeApp.setAudioVolume(audioVolume.coerceIn(0, 200))
@@ -2335,6 +2340,7 @@ data class Settings(
         put("cardboardVrSize", cardboardVrSize)
         put("cardboardVrSpacing", cardboardVrSpacing)
         put("cardboardVrVertical", cardboardVrVertical)
+        put("stretchY", stretchY)
         put("autoProgressiveScan", autoProgressiveScan)
         put("affinityMode", affinityMode)
         put("framerateNtsc", framerateNtsc.toDouble())
@@ -2714,6 +2720,7 @@ data class Settings(
                 cardboardVrSize = json.optInt("cardboardVrSize", def.cardboardVrSize).coerceIn(20, 100),
                 cardboardVrSpacing = json.optInt("cardboardVrSpacing", def.cardboardVrSpacing).coerceIn(-100, 100),
                 cardboardVrVertical = json.optInt("cardboardVrVertical", def.cardboardVrVertical).coerceIn(-100, 100),
+                stretchY = json.optInt("stretchY", def.stretchY).coerceIn(10, 300),
                 autoProgressiveScan = json.optBoolean("autoProgressiveScan", def.autoProgressiveScan),
                 affinityMode = json.optInt("affinityMode", def.affinityMode),
                 framerateNtsc = json.optDouble("framerateNtsc", def.framerateNtsc.toDouble()).toFloat(),
@@ -3061,6 +3068,7 @@ data class Settings(
             if (current.cardboardVrSize != base.cardboardVrSize) j.put("cardboardVrSize", current.cardboardVrSize)
             if (current.cardboardVrSpacing != base.cardboardVrSpacing) j.put("cardboardVrSpacing", current.cardboardVrSpacing)
             if (current.cardboardVrVertical != base.cardboardVrVertical) j.put("cardboardVrVertical", current.cardboardVrVertical)
+            if (current.stretchY != base.stretchY) j.put("stretchY", current.stretchY)
             if (current.autoProgressiveScan != base.autoProgressiveScan) j.put("autoProgressiveScan", current.autoProgressiveScan)
             if (current.affinityMode != base.affinityMode) j.put("affinityMode", current.affinityMode)
             if (current.framerateNtsc != base.framerateNtsc) j.put("framerateNtsc", current.framerateNtsc.toDouble())
@@ -3395,6 +3403,7 @@ data class Settings(
             cardboardVrSize = if (overrides.has("cardboardVrSize")) overrides.getInt("cardboardVrSize").coerceIn(20, 100) else base.cardboardVrSize,
             cardboardVrSpacing = if (overrides.has("cardboardVrSpacing")) overrides.getInt("cardboardVrSpacing").coerceIn(-100, 100) else base.cardboardVrSpacing,
             cardboardVrVertical = if (overrides.has("cardboardVrVertical")) overrides.getInt("cardboardVrVertical").coerceIn(-100, 100) else base.cardboardVrVertical,
+            stretchY = if (overrides.has("stretchY")) overrides.getInt("stretchY").coerceIn(10, 300) else base.stretchY,
             autoProgressiveScan = if (overrides.has("autoProgressiveScan")) overrides.getBoolean("autoProgressiveScan") else base.autoProgressiveScan,
             affinityMode = if (overrides.has("affinityMode")) overrides.getInt("affinityMode") else base.affinityMode,
             framerateNtsc = if (overrides.has("framerateNtsc")) overrides.getDouble("framerateNtsc").toFloat() else base.framerateNtsc,

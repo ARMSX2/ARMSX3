@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "Taybet",
  "renderer.screenAspect.customValue": "Rêjeya aspektê ya taybet",
  "renderer.screenAspect.customValue.description": "Firehiya li gorî bilindahiyê. 1.78:1 16:9 e, 2.22:1 20:9 e.",
+ "renderer.stretchY.label": "Dirêjkirina Vertîkal",
+ "renderer.stretchY.description": "Wêneyê bilindtir an kurttir dike. Li ser 100%, çi ku ji jor an jêrê ekranê derbas bibe tê birîn. Bi Cardboard VR an 3D re nayê bikaranîn.",
  "renderer.screenAspect.description": "Şêweya ku wêneya lîstikê li ser ekrana we tê de tê bicîhkirin. Auto lîstikê dişopîne. Rêjeya panela xwe hilbijêrin da ku ekranê bêyî xwarbûna ku Kişandin çêdike tije bikin. Ev ji Rêjeya aspektê ya konsolê ya li jor cuda ye, ku ew e ya ku lîstik difikire xêz dike.",
  "renderer.screenAspect.label": "Rêjeya aspektê ya ekranê",
  "renderer.section.displayResolution": "Ekran & Çareserî",

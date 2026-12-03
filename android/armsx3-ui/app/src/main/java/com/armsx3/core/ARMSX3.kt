@@ -140,6 +140,8 @@ class ARMSX3 {
     /** Cardboard VR: the picture twice, side by side; size 20-100 (% of an eye's half), spacing and
      *  vertical -100..100 (apart / higher when positive). */
     external fun setCardboardVr(on: Boolean, size: Int, spacing: Int, vertical: Int)
+    /** Vertical Stretch: the picture's height in percent of the fitted picture's, 10-300. */
+    external fun setVerticalStretch(percent: Int)
     external fun setPadDeviceClasses(classes: IntArray)
 
     /** Write a line into the emulator's own log, the file testers actually send.

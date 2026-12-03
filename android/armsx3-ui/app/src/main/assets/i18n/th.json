@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "กำหนดเอง",
  "renderer.screenAspect.customValue": "อัตราส่วนภาพที่กำหนดเอง",
  "renderer.screenAspect.customValue.description": "ความกว้างสัมพันธ์กับความสูง 1.78:1 คือ 16:9, 2.22:1 คือ 20:9",
+ "renderer.stretchY.label": "ยืดแนวตั้ง",
+ "renderer.stretchY.description": "ทำให้ภาพสูงขึ้นหรือเตี้ยลง เมื่อเกิน 100% ส่วนที่เลยขอบบนหรือขอบล่างของหน้าจอจะถูกตัดออก ไม่ใช้กับ Cardboard VR หรือ 3D",
  "renderer.screenAspect.description": "รูปร่างของภาพเกมจะพอดีกับหน้าจอของคุณ ออโต้ติดตามเกม เลือกอัตราส่วนของแผงของคุณเพื่อเติมเต็มหน้าจอโดยไม่ทำให้เกิดการยืดตัวที่บิดเบี้ยว สิ่งนี้แยกจาก Console Aspect Ratio ด้านบน ซึ่งเป็นสิ่งที่เกมคิดว่ากำลังวาดอยู่",
  "renderer.screenAspect.label": "อัตราส่วนภาพของหน้าจอ",
  "renderer.section.displayResolution": "การแสดงผลและความละเอียด",

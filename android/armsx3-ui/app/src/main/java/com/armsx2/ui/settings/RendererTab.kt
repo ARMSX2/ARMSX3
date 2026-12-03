@@ -266,6 +266,21 @@ fun RendererTab(state: MutableState<Settings>) {
                 )
             }
             SettingsDivider()
+            // Vertical Stretch (ARMSX2's setting): the picture taller or shorter than the screen aspect
+            // above fits it, cut at the screen's edges past them. Drawn by the core's presenters
+            // (VKPresent.cpp, GLPresent.cpp); live via NativeApp.setVerticalStretch through applyTo.
+            IntSliderRow(
+                label = str("renderer.stretchY.label"),
+                value = s.stretchY.coerceIn(10, 300),
+                min = 10,
+                max = 300,
+                description = str("renderer.stretchY.description"),
+                valueFormatter = { "$it%" },
+                onReset = if (s.stretchY != 100) ({ apply(s.copy(stretchY = 100)) }) else null,
+                onChange = { apply(s.copy(stretchY = it)) },
+                notDefault = s.notDefault { it.stretchY },
+            )
+            SettingsDivider()
             // PS3 output resolution -- what the console reports to the game.
             // Separate from Resolution Scale above, which is internal upscaling.
             SegmentedGridRow(

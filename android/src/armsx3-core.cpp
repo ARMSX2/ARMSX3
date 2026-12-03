@@ -38,6 +38,7 @@
 #include "Emu/RSX/Overlays/overlay_utils.h"
 #include "Emu/RSX/RSXThread.h"
 #include "Emu/RSX/rsx_frame_dump.h"
+#include "Emu/RSX/vertical_stretch.h"
 #include "Emu/RSX/GL/GLGSRender.h"
 #include "Emu/RSX/VK/VKGSRender.h"
 #include "Emu/RSX/VK/ZeroFG/VKZeroFG.h"
@@ -7063,6 +7064,19 @@ extern "C" void _armsx3_setCardboardVr(bool on, int size, int spacing, int verti
   const u32 packed = (on ? 0x8000'0000u : 0u) | (v << 16) | (sp << 8) | s;
 
   if (g_cardboard_vr.exchange(packed) != packed) {
+    request_paused_redraw();
+  }
+}
+
+// Vertical Stretch (ARMSX2's setting): the picture's height in percent of the fitted picture's,
+// 10-300, 100 = as fitted. Both presenters read it once a frame (Emu/RSX/vertical_stretch.h). The
+// app owns it and re-sends it on every change, like Cardboard VR above.
+atomic_t<u32> g_vertical_stretch{100};
+
+extern "C" void _armsx3_setVerticalStretch(int percent) {
+  const u32 value = static_cast<u32>(std::clamp(percent, 10, 300));
+
+  if (g_vertical_stretch.exchange(value) != value) {
     request_paused_redraw();
   }
 }

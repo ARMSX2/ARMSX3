@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "Benutzerdefiniert",
  "renderer.screenAspect.customValue": "Benutzerdefiniertes Seitenverhältnis",
  "renderer.screenAspect.customValue.description": "Breite im Verhältnis zur Höhe. 1,78:1 ist 16:9, 2,22:1 ist 20:9.",
+ "renderer.stretchY.label": "Vertikale Streckung",
+ "renderer.stretchY.description": "Macht das Bild höher oder niedriger. Über 100 % wird abgeschnitten, was über den oberen oder unteren Bildschirmrand hinausragt. Wird bei Cardboard VR und 3D nicht verwendet.",
  "renderer.screenAspect.description": "Die Form, in die das Spielbild auf Ihrem Bildschirm eingepasst wird. Auto folgt dem Spiel. Wählen Sie das Seitenverhältnis Ihres Panels so aus, dass es den Bildschirm ohne die durch Dehnung verursachte Verzerrung ausfüllt. Dies unterscheidet sich vom oben genannten Konsolen-Seitenverhältnis, das das Spiel zu zeichnen glaubt.",
  "renderer.screenAspect.label": "Bildschirmseitenverhältnis",
  "renderer.section.displayResolution": "Anzeige und Auflösung",

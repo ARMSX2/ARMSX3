@@ -1258,6 +1258,18 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
             },
         )
         Spacer(Modifier.height(6.dp))
+        // Vertical Stretch, the Renderer tab's slider, beside the screen aspect it stretches: you see
+        // the picture change as you drag it.
+        com.armsx2.ui.settings.IntSliderRow(
+            label = str("renderer.stretchY.label"),
+            value = settings.stretchY.coerceIn(10, 300),
+            min = 10,
+            max = 300,
+            valueFormatter = { "$it%" },
+            onReset = if (settings.stretchY != 100) ({ viewModel.updateSettings { it.copy(stretchY = 100) } }) else null,
+            onChange = { v -> viewModel.updateSettings { it.copy(stretchY = v) } },
+        )
+        Spacer(Modifier.height(6.dp))
         // Orientation, the Renderer tab's four choices. In-game because the moment you need it is
         // mid-game: on "Device" the system auto-rotate decides, so tilting a handheld far enough,
         // steering a SIXAXIS section for one, turns the game over to portrait.

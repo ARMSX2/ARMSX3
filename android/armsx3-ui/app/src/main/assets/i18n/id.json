@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "Khusus",
  "renderer.screenAspect.customValue": "Rasio Aspek Khusus",
  "renderer.screenAspect.customValue.description": "Lebar relatif terhadap tinggi. 1,78:1 adalah 16:9, 2,22:1 adalah 20:9.",
+ "renderer.stretchY.label": "Regangan Vertikal",
+ "renderer.stretchY.description": "Membuat gambar lebih tinggi atau lebih pendek. Di atas 100%, bagian yang melewati tepi atas atau bawah layar akan terpotong. Tidak digunakan dengan Cardboard VR atau 3D.",
  "renderer.screenAspect.description": "Bentuk gambar game yang dipasang di layar Anda. Otomatis mengikuti permainan. Pilih rasio panel Anda untuk memenuhi layar tanpa menyebabkan distorsi. Ini terpisah dari Rasio Aspek Konsol di atas, yang menurut game ini adalah gambarnya.",
  "renderer.screenAspect.label": "Rasio Aspek Layar",
  "renderer.section.displayResolution": "Tampilan & Resolusi",

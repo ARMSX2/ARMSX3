@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "Özel",
  "renderer.screenAspect.customValue": "Özel En Boy Oranı",
  "renderer.screenAspect.customValue.description": "Yüksekliğe göre genişlik. 1,78:1, 16:9'dur, 2,22:1, 20:9'dur.",
+ "renderer.stretchY.label": "Dikey Germe",
+ "renderer.stretchY.description": "Görüntüyü daha uzun veya daha kısa yapar. %100'ün üzerinde, ekranın üstünden veya altından taşan kısım kesilir. Cardboard VR ve 3D ile kullanılmaz.",
  "renderer.screenAspect.description": "Oyun görüntüsünün ekranınıza yerleştirildiği şekil. Otomatik oyunu takip eder. Panelinizin oranını, Esnetmenin neden olduğu bozulma olmadan ekranı dolduracak şekilde seçin. Bu, oyunun çizdiğini düşündüğü yukarıdaki Konsol En Boy Oranından ayrıdır.",
  "renderer.screenAspect.label": "Ekran En Boy Oranı",
  "renderer.section.displayResolution": "Ekran ve Çözünürlük",

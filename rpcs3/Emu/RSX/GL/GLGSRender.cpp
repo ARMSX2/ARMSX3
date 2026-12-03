@@ -583,6 +583,7 @@ void GLGSRender::on_shutdown()
 	m_framebuffer_cache.clear();
 
 	m_upscaler.reset();
+	m_vertical_stretch_rows.reset();
 
 	for (auto& flip_tex_image : m_flip_tex_color)
 	{

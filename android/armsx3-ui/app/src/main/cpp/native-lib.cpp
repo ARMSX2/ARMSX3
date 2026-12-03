@@ -79,6 +79,7 @@ struct CoreApi {
   void (*setThermals)(float cpu, float gpu, float battery, bool show);
   void (*setRenderPosition)(bool portraitTop, int topInset);
   void (*setCardboardVr)(bool on, int size, int spacing, int vertical);
+  void (*setVerticalStretch)(int percent);
   void (*setPadDeviceClasses)(const int *classes, int count);
   bool (*usbDeviceEvent)(int fd, int vendorId, int productId, int event);
   bool (*installFw)(JNIEnv *env, int fd, long progressId);
@@ -278,6 +279,7 @@ struct CoreLibrary : CoreApi {
     // Optional: a core built before this simply centres the image, as it always did.
     result.setRenderPosition = reinterpret_cast<decltype(setRenderPosition)>(dlsym(handle, "_armsx3_setRenderPosition"));
     result.setCardboardVr = reinterpret_cast<decltype(setCardboardVr)>(dlsym(handle, "_armsx3_setCardboardVr"));
+    result.setVerticalStretch = reinterpret_cast<decltype(setVerticalStretch)>(dlsym(handle, "_armsx3_setVerticalStretch"));
     // Optional: a core without it reports every port as a standard pad, as it always did.
     result.setPadDeviceClasses = reinterpret_cast<decltype(setPadDeviceClasses)>(dlsym(handle, "_armsx3_setPadDeviceClasses"));
     result.usbDeviceEvent = reinterpret_cast<decltype(usbDeviceEvent)>(dlsym(handle, "_armsx3_usbDeviceEvent"));
@@ -986,6 +988,17 @@ extern "C" JNIEXPORT void JNICALL Java_com_armsx3_core_ARMSX3_setCardboardVr(
   }
 
   coreLib.setCardboardVr(on == JNI_TRUE, size, spacing, vertical);
+}
+
+// Vertical Stretch: the picture's height in percent of the fitted one's (android/src/armsx3-core.cpp,
+// _armsx3_setVerticalStretch).
+extern "C" JNIEXPORT void JNICALL Java_com_armsx3_core_ARMSX3_setVerticalStretch(
+    JNIEnv *, jobject, jint percent) {
+  if (coreLib.setVerticalStretch == nullptr) {
+    return;
+  }
+
+  coreLib.setVerticalStretch(percent);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_armsx3_core_ARMSX3_setPadDeviceClasses(

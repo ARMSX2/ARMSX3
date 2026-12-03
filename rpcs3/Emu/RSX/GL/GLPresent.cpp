@@ -8,6 +8,7 @@
 #include "Emu/Cell/Modules/cellVideoOut.h"
 #include "Emu/RSX/Overlays/overlay_manager.h"
 #include "Emu/RSX/Overlays/overlay_debug_overlay.h"
+#include "Emu/RSX/vertical_stretch.h"
 
 #include "util/video_provider.h"
 
@@ -297,12 +298,15 @@ bool GLGSRender::present_frame(const rsx::display_flip_info_t& info)
 
 	// Calculate blit coordinates
 	areai aspect_ratio;
+	// Vertical Stretch (below) keeps the picture's y1 edge where the render position moved it.
+	bool stretch_from_top = false;
 	if (!g_cfg.video.stretch_to_display_area)
 	{
 		const sizeu csize(width, height);
-		const auto converted = rsx::apply_render_position(
-			avconfig.aspect_convert_region(size2u{ buffer_width, buffer_height }, csize), csize);
+		const auto fitted = avconfig.aspect_convert_region(size2u{ buffer_width, buffer_height }, csize);
+		const auto converted = rsx::apply_render_position(fitted, csize);
 		aspect_ratio = static_cast<areai>(converted);
+		stretch_from_top = converted.y1 != fitted.y1;
 	}
 	else
 	{
@@ -341,7 +345,22 @@ bool GLGSRender::present_frame(const rsx::display_flip_info_t& info)
 		cardboard_eye[1] = { half + room_x + shift_x, y, half + room_x + shift_x + w, y + h };
 	}
 
-	if (!image_to_flip || cardboard_on || aspect_ratio.x1 || aspect_ratio.y1)
+	// Vertical Stretch (Emu/RSX/vertical_stretch.h), as VKPresent.cpp draws it: the picture into the
+	// stretched rect, RPCS3's overlays in the fitted one; not in Cardboard VR or stereo 3D. Rows that
+	// go past the window are cut below, after the screenshot, which takes the picture whole.
+	const areai overlay_area = aspect_ratio;
+	const u32 vertical_stretch = std::clamp<u32>(g_vertical_stretch.load(), 10, 300);
+	rsx::vertical_stretch_area stretch{ aspect_ratio };
+
+	if (vertical_stretch != 100 && image_to_flip && !cardboard_on && !avconfig.stereo_enabled)
+	{
+		stretch = rsx::stretch_vertically(aspect_ratio, vertical_stretch, stretch_from_top, height, buffer_height);
+		aspect_ratio = stretch.visible;
+	}
+
+	// Coverage, not just the inset: a picture can start at row 0 and still stop short of the window's
+	// far edge (a shrunk picture kept at the top, or a fit one pixel short).
+	if (!image_to_flip || cardboard_on || aspect_ratio.x1 || aspect_ratio.y1 || aspect_ratio.x2 < width || aspect_ratio.y2 < height)
 	{
 		// Clear the window background to opaque black
 		gl_state.clear_color(0, 0, 0, 255);
@@ -460,6 +479,28 @@ bool GLGSRender::present_frame(const rsx::display_flip_info_t& info)
 			}
 		}
 
+		// The stretched picture runs past the window's top or bottom: the rows still on it go into a
+		// texture of their own, which the output paths below take whole, as they take the game's image.
+		// GL's window rows count up from the bottom and the blits below turn the picture over onto them
+		// (flipped_vertical), so its top row lands at y2 and the rows cut past y2 are its top ones.
+		if (stretch.cut_y1 || stretch.cut_y2)
+		{
+			const u32 rows = buffer_height - stretch.cut_y1 - stretch.cut_y2;
+
+			if (!m_vertical_stretch_rows || m_vertical_stretch_rows->size2D() != sizeu{ buffer_width, rows } ||
+				m_vertical_stretch_rows->get_internal_format() != image_to_flip->get_internal_format())
+			{
+				m_vertical_stretch_rows = std::make_unique<gl::texture>(GL_TEXTURE_2D, buffer_width, rows, 1, 1, 1,
+					GLenum(image_to_flip->get_internal_format()), image_to_flip->format_class());
+			}
+
+			gl::g_hw_blitter->copy_image(cmd, image_to_flip, m_vertical_stretch_rows.get(),
+				position3u{ 0, stretch.cut_y2, 0 }, position3u{}, size3u{ buffer_width, rows, 1 });
+
+			image_to_flip = m_vertical_stretch_rows.get();
+			buffer_height = rows;
+		}
+
 		const areai screen_area = coordi({}, { static_cast<int>(buffer_width), static_cast<int>(buffer_height) });
 		const bool use_full_rgb_range_output = g_cfg.video.full_rgb_range_output.get();
 		const bool backbuffer_has_alpha = m_frame->has_alpha();
@@ -562,7 +603,7 @@ bool GLGSRender::present_frame(const rsx::display_flip_info_t& info)
 	}
 	else
 	{
-		render_overlays(nullptr, areau(aspect_ratio));
+		render_overlays(nullptr, areau(overlay_area));
 	}
 
 	if (g_cfg.video.debug_overlay && res())

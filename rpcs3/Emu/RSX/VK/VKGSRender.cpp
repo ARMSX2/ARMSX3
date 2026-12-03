@@ -1152,6 +1152,11 @@ VKGSRender::~VKGSRender()
 		vk::remove_framebuffers_with_image(m_prerotation_frame->value);
 		m_prerotation_frame.reset();
 	}
+	if (m_vertical_stretch_rows)
+	{
+		vk::remove_framebuffers_with_image(m_vertical_stretch_rows->value);
+		m_vertical_stretch_rows.reset();
+	}
 	remote_capture_release(true);
 	m_stencil_mirror_sampler.reset();
 

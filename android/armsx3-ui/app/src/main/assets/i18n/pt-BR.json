@@ -1154,6 +1154,8 @@
  "renderer.screenAspect.custom": "Personalizado",
  "renderer.screenAspect.customValue": "Proporção personalizada",
  "renderer.screenAspect.customValue.description": "Largura em relação à altura. 1,78:1 é 16:9, 2,22:1 é 20:9.",
+ "renderer.stretchY.label": "Esticar na Vertical",
+ "renderer.stretchY.description": "Deixa a imagem mais alta ou mais baixa. Acima de 100%, o que passar do topo ou da base da tela é cortado. Não é usado com Cardboard VR nem em 3D.",
  "renderer.screenAspect.description": "A forma em que a imagem do jogo se ajusta à tela. Auto segue o jogo. Escolha a proporção do seu painel para preencher a tela sem a distorção que o Stretch causa. Isso é separado da proporção do console acima, que é o que o jogo pensa que está desenhando.",
  "renderer.screenAspect.label": "Proporção da tela",
  "renderer.section.displayResolution": "Exibição e resolução",

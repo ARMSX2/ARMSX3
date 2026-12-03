@@ -454,6 +454,16 @@ public final class NativeApp {
         }
     }
 
+    /** Vertical Stretch (see Settings.stretchY): the picture's height in percent of the fitted
+     *  picture's, 10-300. Sent on every change, from applyTo, like Cardboard VR above. */
+    public static void setVerticalStretch(int percent) {
+        try {
+            com.armsx3.core.ARMSX3.Companion.getInstance().setVerticalStretch(percent);
+        } catch (Throwable ignored) {
+            // A core without the symbol shows the picture as fitted, as before.
+        }
+    }
+
     // ===== Audio =====
 
     /**

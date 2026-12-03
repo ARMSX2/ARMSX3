@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "カスタム",
  "renderer.screenAspect.customValue": "カスタムアスペクト比",
  "renderer.screenAspect.customValue.description": "高さに対する幅。 1.78:1 は 16:9、2.22:1 は 20:9 です。",
+ "renderer.stretchY.label": "縦方向の引き伸ばし",
+ "renderer.stretchY.description": "画面の高さを伸ばしたり縮めたりします。100% を超えると、画面の上下からはみ出した部分は切り取られます。Cardboard VR と 3D では使われません。",
  "renderer.screenAspect.description": "ゲーム画像が画面上に収まる形状。自動でゲームをフォローします。ストレッチによる歪みが生じずに画面を満たすパネルの比率を選択してください。これは、ゲームが描画していると考える上記のコンソール アスペクト比とは別のものです。",
  "renderer.screenAspect.label": "画面のアスペクト比",
  "renderer.section.displayResolution": "ディスプレイと解像度",

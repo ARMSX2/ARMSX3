@@ -314,6 +314,9 @@ private:
 	// resolution (vk::frame_gen::capture_game_frame): they are scaled into the same area with the
 	// same filter, then get the overlays drawn on them just as the real frame did.
 	areai m_framegen_present_area {};
+	// Where the real frame's overlays went: the present area, unless Vertical Stretch moved the
+	// picture out of the fitted rect the overlays keep.
+	areai m_framegen_overlay_area {};
 	VkFilter m_framegen_filter = VK_FILTER_LINEAR;
 
 	// Whether frame generation was on when the swapchain was built. The present mode depends on it
@@ -410,6 +413,10 @@ private:
 	// this upright image, exactly as it would in an unturned swapchain image, and turns it into the
 	// swapchain image as its last pass. Window-sized; null while the swapchain is not turned.
 	std::unique_ptr<vk::viewable_image> m_prerotation_frame;
+
+	// Vertical Stretch (flip()): the rows of the game's image still on screen once the stretched
+	// picture runs past the window's top or bottom. Null until a stretch needs it.
+	std::unique_ptr<vk::viewable_image> m_vertical_stretch_rows;
 
 	// ARMSX3 remote play (android/src/remote_play.cpp, Emu/RSX/remote_capture.h). Each captured frame is
 	// drawn on the GPU into a slot and marked done by a GPU-written sequence number; the app's video

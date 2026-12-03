@@ -83,6 +83,7 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("renderer.displayMode.label", true, SettingsCategory.Graphics),
     SettingsSearchEntry("renderer.screenAspect.label", true, SettingsCategory.Graphics),
     SettingsSearchEntry("renderer.screenAspect.customValue", true, SettingsCategory.Graphics),
+    SettingsSearchEntry("renderer.stretchY.label", true, SettingsCategory.Graphics),
     SettingsSearchEntry("renderer.ps3Resolution.label", true, SettingsCategory.Graphics),
     SettingsSearchEntry("renderer.orientation.label", true, SettingsCategory.Graphics),
     SettingsSearchEntry("renderer.portraitPosition.label", true, SettingsCategory.Graphics),

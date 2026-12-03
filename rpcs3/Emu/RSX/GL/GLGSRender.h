@@ -147,6 +147,9 @@ class GLGSRender : public rsx::render_backend, public ::rsx::reports::occlusion_
 	// Present
 	gl::fbo m_sshot_fbo;
 	std::unique_ptr<gl::texture> m_sshot_tex;
+	// Vertical Stretch (flip()): the rows of the game's image still on screen once the stretched
+	// picture runs past the window's top or bottom.
+	std::unique_ptr<gl::texture> m_vertical_stretch_rows;
 	std::unique_ptr<gl::upscaler> m_upscaler;
 	output_scaling_mode m_output_scaling = output_scaling_mode::bilinear;
 

@@ -12,6 +12,7 @@
 #include "Emu/RSX/Overlays/overlay_debug_overlay.h"
 #include "Emu/Cell/Modules/cellVideoOut.h"
 #include "Emu/RSX/rsx_profiler.h"
+#include "Emu/RSX/vertical_stretch.h"
 #include "vkutils/gpu_timer.h"
 
 #include "upscalers/bilinear_pass.hpp"
@@ -641,7 +642,7 @@ vk::command_buffer_chunk* VKGSRender::present_generated_frame(VkImage src, bool 
 				// the generated rate instead of the game's.
 				for (const auto& view : overlay_manager->get_views())
 				{
-					const areau render_area = view->use_window_space ? display_area : areau(area);
+					const areau render_area = view->use_window_space ? display_area : areau(m_framegen_overlay_area);
 					ui_renderer->run(*cmd, render_area, fbo, single_target_pass, m_texture_upload_buffer_ring_info, *view.get(), false);
 				}
 			}
@@ -2132,11 +2133,14 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 
 	// Calculate output dimensions. Done after swapchain acquisition in case it was recreated.
 	areai aspect_ratio;
+	// Vertical Stretch (below) keeps the picture's top edge where the render position moved it.
+	bool stretch_from_top = false;
 	if (!g_cfg.video.stretch_to_display_area)
 	{
-		const auto converted = rsx::apply_render_position(
-			avconfig.aspect_convert_region({ buffer_width, buffer_height }, m_swapchain_dims), m_swapchain_dims);
+		const auto fitted = avconfig.aspect_convert_region({ buffer_width, buffer_height }, m_swapchain_dims);
+		const auto converted = rsx::apply_render_position(fitted, m_swapchain_dims);
 		aspect_ratio = static_cast<areai>(converted);
+		stretch_from_top = converted.y1 != fitted.y1;
 	}
 	else
 	{
@@ -2463,6 +2467,64 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 #ifdef __APPLE__
 		}
 #endif
+	}
+
+	// Vertical Stretch (Emu/RSX/vertical_stretch.h): the picture taller or shorter than the fit makes
+	// it. Everything below draws it into the stretched rect; RPCS3's overlays (performance overlay,
+	// dialogs, trophies) keep the fitted one, so their text keeps its shape. Not in Cardboard VR, which
+	// lays out its own two pictures, nor in stereo 3D, whose pair the calibration pass composes from
+	// whole images. The screenshot, recording and remote play above take the picture as the game drew it.
+	const areai overlay_area = aspect_ratio;
+	const u32 vertical_stretch = std::clamp<u32>(g_vertical_stretch.load(), 10, 300);
+
+	if (vertical_stretch != 100 && image_to_flip && !cardboard_on && !avconfig.stereo_enabled)
+	{
+		const auto stretch = rsx::stretch_vertically(aspect_ratio, vertical_stretch, stretch_from_top,
+			s32(m_swapchain_dims.height), buffer_height);
+
+		if (stretch.cut_y1 || stretch.cut_y2)
+		{
+			// Past the window's top or bottom: the rows still on it go into an image of their own, which
+			// every output path below takes whole, as it takes the game's image. A blit has to land inside
+			// the window, the calibration and FSR passes read their source from its corner, and frame
+			// generation takes (0, 0, width, height) of it. y1 is the window's top here, and the picture's.
+			const u32 rows = buffer_height - stretch.cut_y1 - stretch.cut_y2;
+			const VkFormat format = image_to_flip->format();
+
+			if (m_vertical_stretch_rows &&
+				(m_vertical_stretch_rows->width() != buffer_width || m_vertical_stretch_rows->height() != rows || m_vertical_stretch_rows->format() != format))
+			{
+				vk::remove_framebuffers_with_image(m_vertical_stretch_rows->value);
+				vk::get_resource_manager()->dispose(m_vertical_stretch_rows);
+			}
+
+			if (!m_vertical_stretch_rows)
+			{
+				m_vertical_stretch_rows = std::make_unique<vk::viewable_image>(*m_device, m_device->get_memory_mapping().device_local, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+					VK_IMAGE_TYPE_2D, format, buffer_width, rows, 1, 1, 1, VK_SAMPLE_COUNT_1_BIT,
+					VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_TILING_OPTIMAL,
+					VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+					0, VMM_ALLOCATION_POOL_SYSTEM);
+			}
+
+			// The last flip read this image (a blit, a shader, a compute upscaler or frame generation's
+			// copy) and the copy below overwrites it, so order the copy after those reads.
+			vk::insert_global_memory_barrier(*m_current_command_buffer,
+				VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+				VK_PIPELINE_STAGE_TRANSFER_BIT,
+				VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_SHADER_READ_BIT,
+				VK_ACCESS_TRANSFER_WRITE_BIT);
+
+			m_vertical_stretch_rows->change_layout(*m_current_command_buffer, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+			vk::copy_image(*m_current_command_buffer, image_to_flip, m_vertical_stretch_rows.get(),
+				areai{ 0, s32(stretch.cut_y1), s32(buffer_width), s32(stretch.cut_y1 + rows) },
+				areai{ 0, 0, s32(buffer_width), s32(rows) });
+
+			image_to_flip = m_vertical_stretch_rows.get();
+			buffer_height = rows;
+		}
+
+		aspect_ratio = stretch.visible;
 	}
 
 	// ZeroFG takes the game's own image, at the game's size, on the plain output path: no calibration
@@ -2800,7 +2862,7 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 			}
 			else
 			{
-				render_overlays(direct_fbo, areau(aspect_ratio));
+				render_overlays(direct_fbo, areau(overlay_area));
 			}
 
 			direct_fbo->release();
@@ -2950,7 +3012,7 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 					auto ui_renderer = vk::get_overlay_pass<vk::ui_overlay_renderer>();
 					std::lock_guard lock(*overlay_manager);
 
-					const areau game_area = areau(aspect_ratio);
+					const areau game_area = areau(overlay_area);
 					for (const auto& view : overlay_manager->get_views())
 					{
 						for (u32 plane = 0; plane < 2; ++plane)
@@ -3032,6 +3094,7 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 			buffer_width, buffer_height, m_swapchain_dims.width, m_swapchain_dims.height))
 		{
 			m_framegen_present_area = aspect_ratio;
+			m_framegen_overlay_area = overlay_area;
 			m_framegen_filter = (m_output_scaling == output_scaling_mode::nearest) ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
 		}
 	}

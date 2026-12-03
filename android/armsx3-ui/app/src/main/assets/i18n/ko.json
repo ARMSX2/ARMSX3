@@ -1151,6 +1151,8 @@
  "renderer.screenAspect.custom": "맞춤",
  "renderer.screenAspect.customValue": "맞춤 종횡비",
  "renderer.screenAspect.customValue.description": "높이 대비 너비입니다. 1.78:1은 16:9, 2.22:1은 20:9입니다.",
+ "renderer.stretchY.label": "세로 늘이기",
+ "renderer.stretchY.description": "화면을 세로로 늘이거나 줄입니다. 100%를 넘기면 화면 위아래 밖으로 나간 부분은 잘립니다. Cardboard VR과 3D에서는 적용되지 않습니다.",
  "renderer.screenAspect.description": "게임 이미지가 화면에 맞춰지는 모양입니다. 자동은 게임을 따릅니다. 스트레치로 인한 왜곡 없이 화면을 채우려면 패널 비율을 선택하세요. 이는 위의 콘솔 종횡비와는 별개로, 게임이 그리는 것으로 간주되는 것입니다.",
  "renderer.screenAspect.label": "화면 종횡비",
  "renderer.section.displayResolution": "디스플레이 및 해상도",
