@@ -55,6 +55,9 @@ object CustomDriver {
         /** Whether to list this source for the device's GL_RENDERER (null when unknown).
          *  Sources that only build for one GPU family say so here; the rest list everywhere. */
         val supports: (renderer: String?) -> Boolean = { true },
+        /** Which .zip assets are Android driver packs. For repos that also publish packages for
+         *  other hosts in the same release; the rest list every .zip. */
+        val acceptsAsset: (assetName: String) -> Boolean = { true },
     )
     private val DRIVER_SOURCES = listOf(
         DriverSource(
@@ -105,6 +108,16 @@ object CustomDriver {
             "https://api.github.com/repos/avavo/MdiEx/releases",
             "mdiex",
             supports = { r -> r == null || r.contains("Xclipse", ignoreCase = true) },
+        ),
+        // JimVulkan/radv-xclipse: Mesa's RADV ported to every Xclipse GPU (920 to 960). Each release also
+        // ships a Wayland package (for Bannerlator) and a glibc one (for Linux under Termux); only the
+        // plain zip (meta.json + vulkan.radeon.so) is an Android driver pack. Xclipse only, as for MdiEx.
+        DriverSource(
+            "JimVulkan · RADV Xclipse",
+            "https://api.github.com/repos/JimVulkan/radv-xclipse/releases",
+            "radvxclipse",
+            supports = { r -> r == null || r.contains("Xclipse", ignoreCase = true) },
+            acceptsAsset = { a -> !a.contains("-wayland-", ignoreCase = true) && !a.contains("-glibc-", ignoreCase = true) },
         ),
     )
 
@@ -240,12 +253,13 @@ object CustomDriver {
             val publishedAt = release.optString("published_at")
             val assets = release.optJSONArray("assets") ?: continue
             val zips = (0 until assets.length()).count {
-                assets.optJSONObject(it)?.optString("name")?.endsWith(".zip", ignoreCase = true) == true
+                assets.optJSONObject(it)?.optString("name")
+                    ?.let { n -> n.endsWith(".zip", ignoreCase = true) && src.acceptsAsset(n) } == true
             }
             for (j in 0 until assets.length()) {
                 val asset = assets.optJSONObject(j) ?: continue
                 val assetName = asset.optString("name")
-                if (!assetName.endsWith(".zip", ignoreCase = true)) continue
+                if (!assetName.endsWith(".zip", ignoreCase = true) || !src.acceptsAsset(assetName)) continue
                 val url = asset.optString("browser_download_url")
                 if (url.isEmpty()) continue
                 val size = asset.optLong("size", 0L)
