@@ -383,6 +383,9 @@ typedef NS_ENUM(NSInteger, Rpcs3LiveSetting) {
 // 0, -27, -28 (Stop, save and load refuse), -29 or -30 (offers only). Any thread, so a stuck bridge queue cannot hide it.
 + (NSInteger)haltStatus;
 
+// YES once after the guest chose Exit game; reading clears it. Any thread, no queue hop.
++ (BOOL)takeGameExit;
+
 // Any thread, never blocks.
 + (uint64_t)stderrWitnessDropped;
 

@@ -1109,6 +1109,18 @@ struct GameScreenView: View {
             }
             // A Stop in flight or a save or load restart skips the tick; a Stop that timed out lets the record carry on.
             if stopping || session.restartPending { continue }
+            // The guest chose Exit game: the core is stopping itself, so close as a Stop would once it has stopped.
+            if Rpcs3Bridge.takeGameExit() {
+                var polls = 0
+                repeat {
+                    await session.refreshState()
+                    if session.state == EmulatorSession.stateStopped { break }
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                    polls += 1
+                } while polls < 120
+                await closeAfterStop()
+                return
+            }
             // The dual map latches at most one offer per game session; the read clears it.
             // An open XMB leaves the offer latched, so its alert never comes up over the XMB, which keeps the pad.
             if stopStatus == nil, jitOffer == nil, !(menuOpen && SettingsStore.shared.xmbMode) {

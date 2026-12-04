@@ -177,6 +177,9 @@ Rpcs3IOS_Status Rpcs3IOS_TakeJitSecondPassOffer(int32_t* out_trigger);
 // Starts that pass once StikDebug was asked to attach (`opened` 0 if iOS refused); WRONG_STATE when none can start.
 Rpcs3IOS_Status Rpcs3IOS_StartJitSecondPass(int32_t trigger, int32_t opened);
 
+// Writes 1 once if the guest asked to exit the game (the home menu's Exit game), else 0; reading clears it. Any thread.
+Rpcs3IOS_Status Rpcs3IOS_TakeGameExit(int32_t* out_requested);
+
 Rpcs3IOS_Status Rpcs3IOS_Stop(void);
 
 // Player 1's whole pad: a button mask (bit 16 is PS), sticks 0-255 centred on 128, and L2 and R2 pressure.

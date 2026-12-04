@@ -7,6 +7,7 @@
 #include "localized_strings.h"
 #include "settings_engine.h"
 #include "disc_swap.h"
+#include "game_exit.h"
 #include "photo_export.h"
 #include "save_progress.h"
 
@@ -216,8 +217,10 @@ namespace armsx3::bridge
 			// cellGame calls these on a guest thread, so each body only stores the flag.
 			.enable_disc_eject = ARMSX3_REAL(enable_disc_eject, [](bool enabled) { armsx3::bridge::g_disc_eject_enabled.store(enabled); }),
 			.enable_disc_insert = ARMSX3_REAL(enable_disc_insert, [](bool enabled) { armsx3::bridge::g_disc_insert_enabled.store(enabled); }),
+			// The guest picked Exit game; the app closes its game screen when it sees the flag.
 			.try_to_quit = ARMSX3_OWNED(6, try_to_quit, [](bool, std::function<void()> on_exit)
 			{
+				armsx3::bridge::g_game_exit_requested.store(true);
 				if (on_exit) on_exit();
 				return true;
 			}),

@@ -128,6 +128,13 @@
 	return Rpcs3IOS_GetHaltStatus(&status) == RPCS3_IOS_STATUS_OK ? status : 0;
 }
 
+// Any thread, no queue hop.
++ (BOOL)takeGameExit
+{
+	int32_t requested = 0;
+	return Rpcs3IOS_TakeGameExit(&requested) == RPCS3_IOS_STATUS_OK && requested != 0;
+}
+
 // Any thread, no queue hop, never blocks.
 + (uint64_t)stderrWitnessDropped
 {
