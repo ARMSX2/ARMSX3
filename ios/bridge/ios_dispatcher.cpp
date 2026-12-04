@@ -11,9 +11,10 @@
 
 #include <chrono>
 #include <cstdint>
+#include <deque>
 #include <exception>
 #include <functional>
-#include <memory>
+#include <mutex>
 #include <utility>
 
 // -fno-exceptions reaches rpcs3_emu but not this library; this stops the build if that changes and kills the catch below.
@@ -43,6 +44,63 @@ namespace armsx3::bridge::ios_dispatcher
 			{
 				// compare_exchange refreshed `seen`; re-test the condition.
 			}
+		}
+
+		// Posted callables wait here as well as on the main queue, so a main-thread wait can run them before the queue does.
+		std::mutex s_posted_mutex;
+		std::deque<std::function<void()>> s_posted;
+
+		bool run_oldest_posted()
+		{
+			std::function<void()> cb;
+			{
+				std::lock_guard lock(s_posted_mutex);
+
+				if (s_posted.empty())
+				{
+					return false;
+				}
+
+				cb = std::move(s_posted.front());
+				s_posted.pop_front();
+			}
+
+			g_drained++;
+
+			// The catch must stay the callable's immediate invoker; core throws reach it only because System.cpp is built with -fexceptions.
+			try
+			{
+				if (cb)
+				{
+					cb();
+				}
+			}
+			catch (const std::exception& e)
+			{
+				g_contained++;
+				ios_dispatcher_log.error("a callable posted to the main queue threw: %s", e.what());
+			}
+			catch (...)
+			{
+				g_contained++;
+				ios_dispatcher_log.error("a callable posted to the main queue threw a non-std exception");
+			}
+
+			return true;
+		}
+	}
+
+	void run_posted()
+	{
+		std::size_t count = 0;
+		{
+			std::lock_guard lock(s_posted_mutex);
+			count = s_posted.size();
+		}
+
+		// Only what was already posted, so a callable that posts again cannot keep the caller here.
+		while (count-- != 0 && run_oldest_posted())
+		{
 		}
 	}
 
@@ -99,35 +157,17 @@ namespace armsx3::bridge::ios_dispatcher
 				return;
 			}
 
-			// Moved to the heap and adopted inside the block, so the callable cannot dangle across the hop.
-			auto* boxed = new std::function<void()>(std::move(cb));
-
 			const std::uint64_t posted = g_posted.fetch_add(1) + 1;
 			raise_max(g_max_queue_depth, posted - g_drained.load());
 
+			{
+				std::lock_guard lock(s_posted_mutex);
+				s_posted.push_back(std::move(cb));
+			}
+
+			// Each block runs the oldest callable left, so the order holds even when a main-thread wait ran some first.
 			dispatch_async(dispatch_get_main_queue(), ^{
-				std::unique_ptr<std::function<void()>> owned(boxed);
-
-				g_drained++;
-
-				// The catch must stay the callable's immediate invoker; core throws reach it only because System.cpp is built with -fexceptions.
-				try
-				{
-					if (*owned)
-					{
-						(*owned)();
-					}
-				}
-				catch (const std::exception& e)
-				{
-					g_contained++;
-					ios_dispatcher_log.error("a callable posted to the main queue threw: %s", e.what());
-				}
-				catch (...)
-				{
-					g_contained++;
-					ios_dispatcher_log.error("a callable posted to the main queue threw a non-std exception");
-				}
+				run_oldest_posted();
 			});
 		};
 	}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Fills call_from_main_thread on iOS by posting to the OS main queue; an owned queue would have nobody to drain it.
+// Fills call_from_main_thread on iOS by posting to the OS main queue, and lets a wait on the main thread run what was posted.
 #pragma once
 
 // atomic_t cannot be forward-declared: a class template's default argument may be given by only one declaration.
@@ -53,5 +53,8 @@ namespace armsx3::bridge
 
 		// Assigns the body to the member and constructs nothing around it.
 		void install(host_services& services);
+
+		// Main thread only: runs, in order, the callables posted so far that the main queue has not run yet.
+		void run_posted();
 	}
 }
