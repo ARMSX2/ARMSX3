@@ -4,6 +4,9 @@
 #include "Utilities/bin_patch.h"
 #ifdef __APPLE__
 #include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#include "ios_free_space.h"
+#endif
 #endif
 #include "Emu/Memory/vm.h"
 #include "Emu/emu_callbacks.h"
@@ -1569,6 +1572,9 @@ namespace
 		fs::device_stat ds{};
 		if (fs::statfs(vfs::get("/dev_hdd0"), ds))
 		{
+#if TARGET_OS_IPHONE
+			ds.avail_free = armsx3_important_free_bytes(vfs::get("/dev_hdd0").c_str(), ds.avail_free);
+#endif
 			const u64 margin = 64ull << 20;
 			if (ds.avail_free < total_bytes + margin)
 			{

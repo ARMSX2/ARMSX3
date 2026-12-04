@@ -10,6 +10,7 @@ target_sources(rpcs3_emu PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/ios_jit_dual_map_readback.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ios_jit_pool_full.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ios_stderr_witness.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ios_free_space.cpp
 )
 
 target_include_directories(rpcs3_emu PRIVATE
