@@ -873,15 +873,36 @@ inline T retrieve_endian_int(const u8* buf)
 }
 
 // Assumed that directory entry is at file head
+#ifdef __APPLE__
+static std::optional<iso_fs_metadata> iso_read_directory_entry(fs::file& entry, bool& read_error, bool names_in_ucs2 = false)
+#else
 static std::optional<iso_fs_metadata> iso_read_directory_entry(fs::file& entry, bool names_in_ucs2 = false)
+#endif
 {
 	const auto start_pos = entry.pos();
+#ifdef __APPLE__
+	read_error = true;
+	u8 entry_length = 0;
+
+	if (!entry.read(entry_length))
+	{
+		return std::nullopt;
+	}
+
+	if (entry_length == 0)
+	{
+		// Zero marks sector padding, not an unreadable directory record.
+		read_error = false;
+		return std::nullopt;
+	}
+#else
 	const u8 entry_length = entry.read<u8>();
 
 	if (entry_length == 0)
 	{
 		return std::nullopt;
 	}
+#endif
 
 	// Batch this set of file reads. This reduces overall time spent in iso_read_directory_entry by ~41%
 #pragma pack(push, 1)
@@ -908,7 +929,17 @@ static std::optional<iso_fs_metadata> iso_read_directory_entry(fs::file& entry, 
 #pragma pack(pop)
 	static_assert(sizeof(iso_entry_header) == 32);
 
+#ifdef __APPLE__
+	iso_entry_header header{};
+
+	if (entry_length < 1 + sizeof(header) || !entry.read(header)
+		|| header.file_name_length > entry_length - 1 - sizeof(header))
+	{
+		return std::nullopt;
+	}
+#else
 	const iso_entry_header header = entry.read<iso_entry_header>();
+#endif
 
 	const u32 start_sector = retrieve_endian_int<u32>(header.start_sector);
 	const u32 file_size = retrieve_endian_int<u32>(header.file_size);
@@ -933,7 +964,14 @@ static std::optional<iso_fs_metadata> iso_read_directory_entry(fs::file& entry, 
 
 	std::string file_name;
 
+#ifdef __APPLE__
+	if (!entry.read(file_name, header.file_name_length))
+	{
+		return std::nullopt;
+	}
+#else
 	entry.read(file_name, header.file_name_length);
+#endif
 
 	if (header.file_name_length == 1 && file_name[0] == 0)
 	{
@@ -972,6 +1010,9 @@ static std::optional<iso_fs_metadata> iso_read_directory_entry(fs::file& entry, 
 	// Skip the rest of the entry
 	entry.seek(entry_length + start_pos);
 
+#ifdef __APPLE__
+	read_error = false;
+#endif
 	return iso_fs_metadata
 	{
 		.name = std::move(file_name),
@@ -989,24 +1030,63 @@ static std::optional<iso_fs_metadata> iso_read_directory_entry(fs::file& entry, 
 	};
 }
 
+#ifdef __APPLE__
+static bool iso_form_hierarchy(fs::file& file, iso_fs_node& node, bool use_ucs2_decoding, std::vector<u64>& ancestors)
+{
+	if (!node.metadata.is_directory)
+	{
+		return true;
+	}
+#else
 static void iso_form_hierarchy(fs::file& file, iso_fs_node& node, bool use_ucs2_decoding = false, const std::string& parent_path = "")
 {
 	if (!node.metadata.is_directory)
 	{
 		return;
 	}
+#endif
 
 	std::vector<usz> multi_extent_node_indices;
 
 	// Assuming the directory spans a single extent
 	const auto& directory_extent = node.metadata.extents[0];
+#ifdef __APPLE__
+	const u64 start_pos = directory_extent.start * ISO_SECTOR_SIZE;
+	const u64 image_size = file.size();
+
+	if (start_pos > image_size || directory_extent.size > image_size - start_pos)
+	{
+		return false;
+	}
+
+	// A damaged record can point back at a directory above it, which would recurse until the stack is gone.
+	if (directory_extent.size && std::find(ancestors.begin(), ancestors.end(), directory_extent.start) != ancestors.end())
+	{
+		return false;
+	}
+
+	const u64 end_pos = start_pos + directory_extent.size;
+
+	file.seek(start_pos);
+#else
 	const u64 end_pos = (directory_extent.start * ISO_SECTOR_SIZE) + directory_extent.size;
 
 	file.seek(directory_extent.start * ISO_SECTOR_SIZE);
+#endif
 
 	while (file.pos() < end_pos)
 	{
+#ifdef __APPLE__
+		bool read_error = false;
+		auto entry = iso_read_directory_entry(file, read_error, use_ucs2_decoding);
+
+		if (read_error || file.pos() > end_pos)
+		{
+			return false;
+		}
+#else
 		auto entry = iso_read_directory_entry(file, use_ucs2_decoding);
+#endif
 
 		if (!entry)
 		{
@@ -1049,6 +1129,23 @@ static void iso_form_hierarchy(fs::file& file, iso_fs_node& node, bool use_ucs2_
 		}));
 	}
 
+#ifdef __APPLE__
+	ancestors.push_back(directory_extent.start);
+
+	for (auto& child_node : node.children)
+	{
+		if (child_node->metadata.name != "." && child_node->metadata.name != "..")
+		{
+			if (!iso_form_hierarchy(file, *child_node, use_ucs2_decoding, ancestors))
+			{
+				return false;
+			}
+		}
+	}
+
+	ancestors.pop_back();
+	return true;
+#else
 	for (auto& child_node : node.children)
 	{
 		if (child_node->metadata.name != "." && child_node->metadata.name != "..")
@@ -1056,6 +1153,7 @@ static void iso_form_hierarchy(fs::file& file, iso_fs_node& node, bool use_ucs2_
 			iso_form_hierarchy(file, *child_node, use_ucs2_decoding, parent_path + "/" + node.metadata.name);
 		}
 	}
+#endif
 }
 
 u64 iso_fs_metadata::size() const
@@ -1202,11 +1300,25 @@ iso_archive::iso_archive(const std::string& path)
 	u8 descriptor_type = -2;
 	bool use_ucs2_decoding = false;
 
+#ifdef __APPLE__
+	// The system area holds no volume descriptors, and its bytes need not parse as one.
+	iso_file.seek(ISO_DESCRIPTORS_OFFSET);
+
+#endif
 	do
 	{
 		const auto descriptor_start = iso_file.pos();
 
+#ifdef __APPLE__
+		if (!iso_file.read(descriptor_type))
+		{
+			iso_log.error("iso_archive: Failed to read volume descriptor: '%s'", path);
+			m_root = {};
+			return;
+		}
+#else
 		descriptor_type = iso_file.read<u8>();
+#endif
 
 		// 1 = primary vol descriptor, 2 = joliet SVD
 		if (descriptor_type == 1 || descriptor_type == 2)
@@ -1216,7 +1328,19 @@ iso_archive::iso_archive(const std::string& path)
 			// Skip the rest of descriptor's data
 			iso_file.seek(155, fs::seek_cur);
 
+#ifdef __APPLE__
+			bool read_error = false;
+			const auto node = iso_read_directory_entry(iso_file, read_error, use_ucs2_decoding);
+
+			if (read_error)
+			{
+				iso_log.error("iso_archive: Failed to read root directory record: '%s'", path);
+				m_root = {};
+				return;
+			}
+#else
 			const auto node = iso_read_directory_entry(iso_file, use_ucs2_decoding);
+#endif
 
 			if (node)
 			{
@@ -1231,7 +1355,18 @@ iso_archive::iso_archive(const std::string& path)
 	}
 	while (descriptor_type != 255);
 
+#ifdef __APPLE__
+	std::vector<u64> ancestors;
+
+	if (!iso_form_hierarchy(iso_file, m_root, use_ucs2_decoding, ancestors))
+	{
+		iso_log.error("iso_archive: Corrupt ISO directory tree: '%s'", path);
+		m_root = {};
+		return;
+	}
+#else
 	iso_form_hierarchy(iso_file, m_root, use_ucs2_decoding);
+#endif
 
 	// Only when the archive object is fully set, we can finally initialize the decryption object needing the archive object
 	m_dec = std::make_shared<iso_file_decryption>();
@@ -1325,10 +1460,18 @@ iso_content_state iso_archive::content_state()
 
 iso_fs_node* iso_archive::retrieve(const std::string& passed_path)
 {
+#ifdef __APPLE__
+	// An archive that failed to parse has no decryption state, so nothing in it can be opened.
+	if (passed_path.empty() || !is_valid())
+	{
+		return nullptr;
+	}
+#else
 	if (passed_path.empty())
 	{
 		return nullptr;
 	}
+#endif
 
 	const std::string path = std::filesystem::path(passed_path).string();
 	const std::string_view path_sv = path;
@@ -1491,7 +1634,19 @@ std::unique_ptr<fs::file_base> iso_archive::get_iso_file(const std::string& path
 
 std::unique_ptr<fs::file_base> iso_archive::open(const std::string& path)
 {
+#ifdef __APPLE__
+	const auto node = retrieve(path);
+
+	if (!node)
+	{
+		fs::g_tls_error = fs::error::noent;
+		return nullptr;
+	}
+
+	return get_iso_file(m_path, fs::read, *node);
+#else
 	return get_iso_file(m_path, fs::read, *ensure(retrieve(path)));
+#endif
 }
 
 psf::registry iso_archive::open_psf(const std::string& path)
@@ -1596,7 +1751,11 @@ u64 iso_file::local_extent_remaining(u64 pos) const
 {
 	const auto [local_pos, extent] = get_extent_pos(pos);
 
+#ifdef __APPLE__
+	return local_pos < extent.size ? extent.size - local_pos : 0;
+#else
 	return extent.size - local_pos;
+#endif
 }
 
 u64 iso_file::local_extent_size(u64 pos) const

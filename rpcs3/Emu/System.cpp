@@ -3072,7 +3072,12 @@ game_boot_result Emulator::Load(const std::string& title_id, bool is_disc_patch,
 		bool had_been_decrypted = false;
 
 		// Check SELF header
+#ifdef __APPLE__
+		// A member of a cut-off disc image keeps its full size but reads nothing.
+		if (u32 magic = 0; elf_file.size() >= 4 && elf_file.read(magic) && magic == "SCE\0"_u32)
+#else
 		if (elf_file.size() >= 4 && elf_file.read<u32>() == "SCE\0"_u32)
+#endif
 		{
 			// Decrypt SELF
 			had_been_decrypted = true;
@@ -5680,7 +5685,11 @@ bool Emulator::IsValidSfb(const std::string& path)
 
 	if (sfb_file)
 	{
+#ifdef __APPLE__
+		if (u32 magic = 0; sfb_file.size() < 4 || !sfb_file.read(magic) || magic != ".SFB"_u32)
+#else
 		if (sfb_file.size() < 4 || sfb_file.read<u32>() != ".SFB"_u32)
+#endif
 		{
 			sys_log.error("PS3_DISC.SFB file may be truncated or corrupted. (path='%s')", path);
 			return false;
