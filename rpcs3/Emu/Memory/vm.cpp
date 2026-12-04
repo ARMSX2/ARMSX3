@@ -246,7 +246,11 @@ namespace vm
 
 			if (!busy) [[likely]]
 			{
+#ifdef __APPLE__
+				if (begin >= RAW_SPU_BASE_ADDR || vm::check_addr(begin, vm::page_readable, size)) [[likely]]
+#else
 				if (vm::check_addr(begin, vm::page_readable, size)) [[likely]]
+#endif
 				{
 					break;
 				}
