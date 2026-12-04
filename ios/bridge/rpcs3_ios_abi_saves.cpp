@@ -246,7 +246,9 @@ Rpcs3IOS_Status Rpcs3IOS_SaveStateToSlot(uint32_t file_slot, int32_t resume, cha
 		const std::string root = savestates_root();
 		fs::device_stat space{};
 
-		if (fs::statfs(fs::is_dir(root) ? root : fs::get_config_dir(), space) && space.avail_free < need)
+		const std::string space_path = fs::is_dir(root) ? root : fs::get_config_dir();
+
+		if (fs::statfs(space_path, space) && (space.avail_free = armsx3_important_free_bytes(space_path.c_str(), space.avail_free)) < need)
 		{
 			utils::stderr_witness_printf("ARMSX3: save refused, %llu MiB free, about %llu MiB needed.\n",
 				static_cast<unsigned long long>(space.avail_free >> 20), static_cast<unsigned long long>(need >> 20));

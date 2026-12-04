@@ -1,4 +1,10 @@
 #include "stdafx.h"
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#include "ios_free_space.h"
+#endif
+#endif
 #include "aes.h"
 #include "sha1.h"
 #include "key_vault.h"
@@ -1054,6 +1060,9 @@ bool package_reader::fill_data(std::map<std::string, install_entry*>& all_instal
 	// filesystem overhead the figure does not include.
 	if (fs::device_stat dev{}; fs::statfs(m_install_path, dev))
 	{
+#if TARGET_OS_IPHONE
+		dev.avail_free = armsx3_important_free_bytes(m_install_path.c_str(), dev.avail_free);
+#endif
 		const u64 needed = m_header.data_size + (64 * 1024 * 1024);
 
 		if (dev.avail_free < needed)
