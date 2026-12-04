@@ -71,7 +71,11 @@ namespace vk
 			.pSignalSemaphores = submit_info.signal_semaphores.data()
 		};
 
+#if defined(__APPLE__) && !TARGET_OS_IPHONE
+		const VkResult submit_result = _vkQueueSubmit(submit_info.queue, 1, &info, submit_info.pfence->handle);
+#else
 		const VkResult submit_result = vkQueueSubmit(submit_info.queue, 1, &info, submit_info.pfence->handle);
+#endif
 		release_global_submit_lock();
 
 		// Observed, not acted on.

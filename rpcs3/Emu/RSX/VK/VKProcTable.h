@@ -47,6 +47,12 @@ VK_FUNC(vkCmdSetDepthTestEnableEXT);
 VK_FUNC(vkCmdSetDepthWriteEnableEXT);
 VK_FUNC(vkCmdSetDepthCompareOpEXT);
 
+#ifdef __APPLE__
+#if !TARGET_OS_IPHONE
+// MoltenVK rewrites a queue's loader word when it reports on that queue, and the loader's vkQueueSubmit then faults
+VK_FUNC(vkQueueSubmit);
+#endif
+#endif
 #undef VK_FUNC
 #undef DECLARE_VK_FUNCTION_HEADER
 #undef DECLARE_VK_FUNCTION_BODY
