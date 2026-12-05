@@ -59,15 +59,15 @@ object CustomDriver {
          *  other hosts in the same release; the rest list every .zip. */
         val acceptsAsset: (assetName: String) -> Boolean = { true },
     )
-    /** The GPUs MaliSX2 drives, as in ARMSX2 (CustomDriver.isMaliSX2Supported there): every Mali of
-     *  arch 7 (Bifrost G31, G51, G52, G76), arch 9 (Valhall G57, G68, G77, G78, G78AE included),
-     *  arch 10 (G310, G510, G610, G710) and arch 11 (G615, G715, Immortalis-G715 included). Not the
-     *  arch 6 Bifrost parts (G71, G72), not Midgard (T-series), not the 5th-gen parts (G620, G720,
-     *  G625, G725, G1). The renderer reads like "Mali-G57 MC2" or "Mali-G715-Immortalis MC11". No \b
+    /** The GPUs MaliSX2 drives, from its README as of 0.6.2: every Mali of arch 7 (Bifrost G31, G51,
+     *  G52, G76), arch 9 (Valhall G57, G68, G77, G78, G78AE included), arch 10 (G310, G510, G610,
+     *  G710), arch 11 (G615, G715, Immortalis-G715 included) and arch 12 (G620, G720; the Dimensity
+     *  8400's G720 MC7 among them). Not the arch 6 Bifrost parts (G71, G72), not Midgard (T-series),
+     *  not arch 13 on (G625, G725, G925, the G1 parts of the Dimensity 9500). The renderer reads like "Mali-G57 MC2" or "Mali-G715-Immortalis MC11". No \b
      *  after the number so "G78AE" matches; (?!\d) keeps G31 from matching G310 and G51 from G510.
      *  An unknown renderer matches nothing, so only a Mali it drives ever sees it. */
     private val MALISX2_SUPPORTED_MALI =
-        Regex("""\bG(?:31|51|52|57|68|76|77|78|310|510|610|615|710|715)(?!\d)""", RegexOption.IGNORE_CASE)
+        Regex("""\bG(?:31|51|52|57|68|76|77|78|310|510|610|615|620|710|715|720)(?!\d)""", RegexOption.IGNORE_CASE)
     internal fun isMaliSX2Supported(renderer: String?): Boolean =
         renderer != null &&
             (renderer.contains("Mali", ignoreCase = true) || renderer.contains("Immortalis", ignoreCase = true)) &&
