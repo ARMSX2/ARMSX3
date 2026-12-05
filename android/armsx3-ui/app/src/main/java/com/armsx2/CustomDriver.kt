@@ -59,7 +59,30 @@ object CustomDriver {
          *  other hosts in the same release; the rest list every .zip. */
         val acceptsAsset: (assetName: String) -> Boolean = { true },
     )
+    /** The GPUs MaliSX2 drives, as in ARMSX2 (CustomDriver.isMaliSX2Supported there): every Mali of
+     *  arch 7 (Bifrost G31, G51, G52, G76), arch 9 (Valhall G57, G68, G77, G78, G78AE included),
+     *  arch 10 (G310, G510, G610, G710) and arch 11 (G615, G715, Immortalis-G715 included). Not the
+     *  arch 6 Bifrost parts (G71, G72), not Midgard (T-series), not the 5th-gen parts (G620, G720,
+     *  G625, G725, G1). The renderer reads like "Mali-G57 MC2" or "Mali-G715-Immortalis MC11". No \b
+     *  after the number so "G78AE" matches; (?!\d) keeps G31 from matching G310 and G51 from G510.
+     *  An unknown renderer matches nothing, so only a Mali it drives ever sees it. */
+    private val MALISX2_SUPPORTED_MALI =
+        Regex("""\bG(?:31|51|52|57|68|76|77|78|310|510|610|615|710|715)(?!\d)""", RegexOption.IGNORE_CASE)
+    internal fun isMaliSX2Supported(renderer: String?): Boolean =
+        renderer != null &&
+            (renderer.contains("Mali", ignoreCase = true) || renderer.contains("Immortalis", ignoreCase = true)) &&
+            MALISX2_SUPPORTED_MALI.containsMatchIn(renderer)
+
     private val DRIVER_SOURCES = listOf(
+        // bmdhacks/malisx2: a Vulkan driver for Mali on the stock kbase kernel driver, built for
+        // ARMSX2. One adrenotools pack per release (meta.json + libvulkan_malisx2.so), loaded like
+        // the Turnip packs. Listed first, and only on the Mali GPUs it drives.
+        DriverSource(
+            "bmdhacks · MaliSX2",
+            "https://api.github.com/repos/bmdhacks/malisx2/releases",
+            "malisx2",
+            supports = ::isMaliSX2Supported,
+        ),
         DriverSource(
             "AdrenoToolsDrivers",
             "https://api.github.com/repos/K11MCH1/AdrenoToolsDrivers/releases",
