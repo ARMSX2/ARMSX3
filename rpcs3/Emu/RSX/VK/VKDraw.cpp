@@ -541,7 +541,7 @@ namespace vk
 {
 	selfread_mode_t selfread_mode()
 	{
-		// On by default on MaliSX2 only. ARMSX3_SELFREAD=off|elide|check in driver_env.txt overrides it.
+		// On by default on MaliSX2 and Adreno. ARMSX3_SELFREAD=off|elide|check in driver_env.txt overrides it.
 		// Decided per device, not per process: the app can boot one game on the system driver and the
 		// next on MaliSX2 without restarting, and a mode fixed at the first boot would keep it off.
 		static const int s_override = []
@@ -556,8 +556,15 @@ namespace vk
 			return -1;
 		}();
 
+		// Adreno too, on both drivers: the A/B build ran it on Adreno testers' devices half the time with
+		// no glitches reported and no fps lost, and testers found that build smoother. A barrier is only
+		// left out when nothing has written the channels the draw reads since the last one.
+		const auto renderer = vk::get_current_renderer();
+		const auto vendor = vk::get_driver_vendor();
+		const bool default_on = renderer->get_malisx2() ||
+			vendor == vk::driver_vendor::ADRENO || vendor == vk::driver_vendor::TURNIP;
 		const selfread_mode_t mode = s_override >= 0 ? static_cast<selfread_mode_t>(s_override) :
-			vk::get_current_renderer()->get_malisx2() ? selfread_mode_t::elide : selfread_mode_t::off;
+			default_on ? selfread_mode_t::elide : selfread_mode_t::off;
 
 		static selfread_mode_t s_logged = static_cast<selfread_mode_t>(0xff);
 		if (mode != s_logged)
