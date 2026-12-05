@@ -207,6 +207,12 @@ namespace vk
 		return vmm_get_application_pool_usage_impl(pool);
 	}
 
+	u64 vmm_get_allocation_count()
+	{
+		reader_lock lock(g_vmm_stats.mutex);
+		return g_vmm_stats.allocations.size();
+	}
+
 #ifdef __APPLE__
 	// Set from the system's critical memory-pressure event, which can come with a gigabyte of headroom left.
 	static std::atomic<s64> s_os_memory_critical_at{0}; // 0 means never

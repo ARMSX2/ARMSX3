@@ -992,6 +992,26 @@ void VKGSRender::advance_queued_frames()
 	}
 	m_current_frame->tag_frame_end();
 
+	// Every 5 s: the GPU memory this renderer holds by pool. Next to the process RSS in the
+	// Performance Sensor lines, it says whether memory that keeps growing is ours (these grow too)
+	// or the driver's (these stay flat).
+	{
+		static u64 s_next_vmm_log = 0;
+		if (const u64 now = get_system_time(); now >= s_next_vmm_log)
+		{
+			s_next_vmm_log = now + 5'000'000;
+			constexpr double mb = 1024. * 1024.;
+			rsx_log.notice("[vmm] GPU memory held: surfaces %.0f MB, textures %.0f MB, system %.0f MB, scratch %.0f MB, swapchain %.0f MB; %llu allocations, %llu samplers",
+				vk::vmm_get_application_pool_usage(VMM_ALLOCATION_POOL_SURFACE_CACHE) / mb,
+				vk::vmm_get_application_pool_usage(VMM_ALLOCATION_POOL_TEXTURE_CACHE) / mb,
+				vk::vmm_get_application_pool_usage(VMM_ALLOCATION_POOL_SYSTEM) / mb,
+				vk::vmm_get_application_pool_usage(VMM_ALLOCATION_POOL_SCRATCH) / mb,
+				vk::vmm_get_application_pool_usage(VMM_ALLOCATION_POOL_SWAPCHAIN) / mb,
+				vk::vmm_get_allocation_count(),
+				vk::vmm_get_application_pool_usage(VMM_ALLOCATION_POOL_SAMPLER));
+		}
+	}
+
 	// Throttle here rather than by accident.
 	//
 	// The queue used to stay at one entry because the poll above blocked until the oldest
