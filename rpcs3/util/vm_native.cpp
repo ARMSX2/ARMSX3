@@ -702,6 +702,7 @@ namespace utils
 		{
 			u64 rss_kb = 0;
 			u64 swap_kb = 0;
+			u64 size_kb = 0;
 			u32 maps = 0;
 		};
 
@@ -732,6 +733,12 @@ namespace utils
 			if (std::strncmp(line, "Swap:", 5) == 0)
 			{
 				if (current && std::sscanf(line + 5, "%llu", &kb) == 1) current->swap_kb += kb;
+				continue;
+			}
+
+			if (std::strncmp(line, "Size:", 5) == 0)
+			{
+				if (current && std::sscanf(line + 5, "%llu", &kb) == 1) current->size_kb += kb;
 				continue;
 			}
 
@@ -776,7 +783,38 @@ namespace utils
 		const usz shown = std::min<usz>(top.size(), 5);
 		std::partial_sort(top.begin(), top.begin() + shown, top.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
 
-		std::string result = fmt::format("RSS %llu MB + swap %llu MB:", total_kb / 1024, total_swap_kb / 1024);
+		// The kernel's own split. GPU memory a driver maps with PFN mappings counts here but shows
+		// as no RSS in smaps, so a big gap between VmRSS and the smaps total below is that.
+		std::string status;
+		if (std::FILE* f = std::fopen("/proc/self/status", "r"))
+		{
+			while (std::fgets(line, sizeof(line), f))
+			{
+				for (const char* key : {"VmRSS:", "RssAnon:", "RssFile:", "RssShmem:", "VmSwap:"})
+				{
+					unsigned long long value = 0;
+					const usz len = std::strlen(key);
+					if (std::strncmp(line, key, len) == 0 && std::sscanf(line + len, "%llu", &value) == 1)
+					{
+						fmt::append(status, "%s%.*s %llu MB", status.empty() ? "" : ", ", static_cast<int>(len - 1), key, value / 1024);
+					}
+				}
+			}
+			std::fclose(f);
+		}
+
+		std::string result = fmt::format("kernel: %s; smaps: RSS %llu MB + swap %llu MB", status, total_kb / 1024, total_swap_kb / 1024);
+
+		// GPU driver mappings by mapped size, whatever their RSS says
+		for (const char* gpu : {"/dev/mali0", "/dev/kgsl-3d0"})
+		{
+			if (const auto it = groups.find(gpu); it != groups.end())
+			{
+				fmt::append(result, "; %s mapped %llu MB in %u maps (RSS %llu MB)", gpu, it->second.size_kb / 1024, it->second.maps, it->second.rss_kb / 1024);
+			}
+		}
+
+		result += ";";
 
 		for (usz i = 0; i < shown; i++)
 		{
