@@ -503,6 +503,11 @@ namespace rsx::prof
 		selfread_barrier_skip,  // texture_barrier skipped (back-to-back read-only depth)
 		selfread_post_barrier,  // post_texture_barrier issued (write after the read)
 		selfread_barrier_elided,// colour texture_barrier left out: the channels read were not written since the last
+		selfread_kept_read_kind,   // kept: not a nearest 1:1 single-sample read of the whole target
+		selfread_kept_layout,      // kept: the target left the feedback layout since the last barrier
+		selfread_kept_new_pass,    // kept: a different pass instance from the one after the last barrier
+		selfread_kept_written,     // kept: an earlier draw or clear wrote a channel the shader reads
+		selfread_kept_draw_writes, // kept: this draw itself writes a channel the shader reads
 		selfread_bucket_count
 	};
 	extern u64 g_selfread[selfread_bucket_count];

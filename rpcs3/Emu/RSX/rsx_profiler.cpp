@@ -685,6 +685,7 @@ namespace rsx::prof
 	const char* g_selfread_names[selfread_bucket_count] = {
 		"draws", "colour exact", "colour nearest", "colour filtered", "depth",
 		"barrier colour", "barrier depth", "barrier skipped", "post barrier", "barrier elided",
+		"kept: read kind", "kept: layout", "kept: new pass", "kept: written before", "kept: draw writes it",
 	};
 	u64 g_flush_sites[flush_site_count] = {};
 	const char* g_flush_site_names[flush_site_count] = {

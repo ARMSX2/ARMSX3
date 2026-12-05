@@ -482,23 +482,39 @@ bool VKGSRender::is_selfread_candidate(u32 index) const
 	return rtt && rtt->matches_dimensions(static_cast<u16>(tex.width()), static_cast<u16>(tex.height()));
 }
 
-// Colour channels (VK_COLOR_COMPONENT_*) the current draw can write, over all its colour targets. The
-// single-channel formats remap the mask (RSXCoreRenderer), so they count as writing everything.
+// Colour channels (VK_COLOR_COMPONENT_*) the current draw can change, over all its colour targets. A
+// channel is left alone when its write mask is off, or when hardware blending keeps it (result =
+// src * 0 + dst * 1, exact on every format). The single-channel formats remap the mask
+// (RSXCoreRenderer), so they count as changing everything, as does programmable blending.
 u8 VKGSRender::get_draw_color_write_channels() const
 {
-	const auto format = REGS(m_ctx)->surface_color();
-	if (format == rsx::surface_color_format::b8 || format == rsx::surface_color_format::g8b8)
+	const auto& regs = *REGS(m_ctx);
+	const auto format = regs.surface_color();
+	if (format == rsx::surface_color_format::b8 || format == rsx::surface_color_format::g8b8 ||
+		(m_ctx->program.fragment_program.ctrl & RSX_SHADER_CONTROL_PROGRAMMABLE_BLENDING))
 	{
 		return 0xF;
 	}
 
+	const auto keeps_dst = [](rsx::blend_equation eq, rsx::blend_factor src, rsx::blend_factor dst)
+	{
+		return src == rsx::blend_factor::zero && dst == rsx::blend_factor::one &&
+			(eq == rsx::blend_equation::add || eq == rsx::blend_equation::reverse_subtract);
+	};
+
+	const bool blending = !regs.logic_op_enabled();
+	const bool keeps_rgb = blending && keeps_dst(regs.blend_equation_rgb(), regs.blend_func_sfactor_rgb(), regs.blend_func_dfactor_rgb());
+	const bool keeps_a = blending && keeps_dst(regs.blend_equation_a(), regs.blend_func_sfactor_a(), regs.blend_func_dfactor_a());
+	const u32 blend_mask = regs.blend_enabled_mask();
+
 	u8 channels = 0;
 	for (int i = 0, count = static_cast<int>(std::max<usz>(m_draw_buffers.size(), 1)); i < count; ++i)
 	{
-		channels |= (REGS(m_ctx)->color_mask_r(i) ? VK_COLOR_COMPONENT_R_BIT : 0) |
-			(REGS(m_ctx)->color_mask_g(i) ? VK_COLOR_COMPONENT_G_BIT : 0) |
-			(REGS(m_ctx)->color_mask_b(i) ? VK_COLOR_COMPONENT_B_BIT : 0) |
-			(REGS(m_ctx)->color_mask_a(i) ? VK_COLOR_COMPONENT_A_BIT : 0);
+		const bool blended = !!(blend_mask & (1u << i));
+		channels |= (regs.color_mask_r(i) && !(blended && keeps_rgb) ? VK_COLOR_COMPONENT_R_BIT : 0) |
+			(regs.color_mask_g(i) && !(blended && keeps_rgb) ? VK_COLOR_COMPONENT_G_BIT : 0) |
+			(regs.color_mask_b(i) && !(blended && keeps_rgb) ? VK_COLOR_COMPONENT_B_BIT : 0) |
+			(regs.color_mask_a(i) && !(blended && keeps_a) ? VK_COLOR_COMPONENT_A_BIT : 0);
 	}
 
 	return channels;

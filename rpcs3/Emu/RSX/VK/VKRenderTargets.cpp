@@ -949,23 +949,40 @@ namespace vk
 	// which on a tiler read inside the tile being shaded, never one being stored.
 	bool render_target::can_elide_selfread_barrier(vk::command_buffer& cmd, VkImageLayout optimal_layout)
 	{
-		const auto* hint = g_selfread_hint;
-		if (!hint || !hint->program || vk::selfread_mode() != vk::selfread_mode_t::elide)
+		if (vk::selfread_mode() != vk::selfread_mode_t::elide)
 		{
 			return false;
 		}
 
-		if (current_layout != optimal_layout || static_cast<const vk::image*>(this)->samples() != 1 ||
-			(msaa_flags & rsx::surface_state_flags::require_unresolve) || !matches_dimensions(hint->width, hint->height))
+		// Why a barrier was kept, for the RSX Profiler
+		const auto kept = [](rsx::prof::selfread_bucket reason)
 		{
+			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_selfread[reason]++;
 			return false;
+		};
+
+		const auto* hint = g_selfread_hint;
+		if (!hint || !hint->program)
+		{
+			return kept(rsx::prof::selfread_kept_read_kind);
+		}
+
+		if (static_cast<const vk::image*>(this)->samples() != 1 || (msaa_flags & rsx::surface_state_flags::require_unresolve) ||
+			!matches_dimensions(hint->width, hint->height))
+		{
+			return kept(rsx::prof::selfread_kept_read_kind);
+		}
+
+		if (current_layout != optimal_layout)
+		{
+			return kept(rsx::prof::selfread_kept_layout);
 		}
 
 		bool began_cleared = false;
 		const u64 serial = vk::get_open_renderpass_serial(cmd, began_cleared);
 		if (!serial || began_cleared || serial != selfread_pass_serial)
 		{
-			return false;
+			return kept(rsx::prof::selfread_kept_new_pass);
 		}
 
 		u8 components = get_fp_texture_read_components(*hint->program, hint->unit);
@@ -976,7 +993,17 @@ namespace vk
 
 		const auto* view = get_view(hint->remap, VK_IMAGE_ASPECT_COLOR_BIT);
 		const u8 channels = get_view_channels(components, view->info.components);
-		return !((selfread_written | hint->draw_write) & channels);
+		if (selfread_written & channels)
+		{
+			return kept(rsx::prof::selfread_kept_written);
+		}
+
+		if (hint->draw_write & channels)
+		{
+			return kept(rsx::prof::selfread_kept_draw_writes);
+		}
+
+		return true;
 	}
 
 	void render_target::texture_barrier(vk::command_buffer& cmd)
