@@ -375,7 +375,7 @@ void VKGSRender::log_selfread_signature(u32 index, const vk::image_view* view)
 	if (clause.command == rsx::draw_command::array && !clause.is_immediate_draw)
 	{
 		const u32 first = clause.min_index();
-		const u32 n = std::min<u32>(clause.get_elements_count(), 6);
+		const u32 n = std::min<u32>(count, 6);
 		for (u32 a = 0; a < 16; ++a)
 		{
 			const auto& info = REGS(m_ctx)->vertex_arrays_info[a];
@@ -796,7 +796,7 @@ rsx::flags32_t VKGSRender::load_texture_env()
 			const auto& tex = REGS(m_ctx)->fragment_textures[i];
 			const auto* desc = static_cast<vk::texture_cache::sampled_image_descriptor*>(m_fs_sampler_descriptors[i].get());
 			const auto* view = desc->image_handle;
-			log_selfread_signature(i, view);
+			m_selfread_log_mask |= (1u << i); // logged once the draw clause has begun (end())
 			if (view && view->image()->aspect() != VK_IMAGE_ASPECT_COLOR_BIT)
 			{
 				rsx::prof::g_selfread[rsx::prof::selfread_depth]++;
@@ -1737,6 +1737,15 @@ bool VKGSRender::end_draw()
 
 	auto& draw_call = REGS(m_ctx)->current_draw_clause;
 	draw_call.begin();
+
+	// Profiler only. Needs the clause's current range, which is valid from begin() on.
+	for (u32 mask = std::exchange(m_selfread_log_mask, 0), i = 0; mask; mask >>= 1, ++i)
+	{
+		if ((mask & 1) && m_fs_sampler_descriptors[i])
+		{
+			log_selfread_signature(i, static_cast<vk::texture_cache::sampled_image_descriptor*>(m_fs_sampler_descriptors[i].get())->image_handle);
+		}
+	}
 	do
 	{
 		emit_geometry(sub_index++);
