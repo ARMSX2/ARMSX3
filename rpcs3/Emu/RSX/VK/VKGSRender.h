@@ -545,7 +545,7 @@ private:
 
 	vk::viewable_image* get_present_source(vk::present_surface_info* info, const rsx::avconf& avconfig);
 
-	void begin_render_pass();
+	void begin_render_pass(bool writes_depth_stencil = true);
 	void close_render_pass();
 	VkRenderPass get_render_pass();
 	void invalidate_render_pass();

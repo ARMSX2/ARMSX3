@@ -245,6 +245,9 @@ namespace vk
 		// get_physical_device_properties_0() runs before this function.
 		optional_features_support.malisx2 = is_malisx2;
 		optional_features_support.rasterization_order_color = is_malisx2 && !!roaa_info.rasterizationOrderColorAttachmentAccess;
+		// MaliSX2 skips the write-back of an attachment stored with STORE_OP_NONE and leaves the image as
+		// it was (malisx2 src/vk/mali_fb.c, att_store); passes that never write depth use it for depth.
+		optional_features_support.store_op_none = is_malisx2 && device_extensions.is_supported(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
 		if (is_malisx2)
 		{
 			rsx_log.notice("MaliSX2 driver detected (%s); in-tile ordered reads %s.", driver_properties.driverInfo,
@@ -1063,6 +1066,11 @@ namespace vk
 		if (pgpu->optional_features_support.rasterization_order_color)
 		{
 			requested_extensions.push_back(VK_EXT_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_EXTENSION_NAME);
+		}
+
+		if (pgpu->optional_features_support.store_op_none)
+		{
+			requested_extensions.push_back(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
 		}
 
 		if (pgpu->optional_features_support.barycentric_coords)

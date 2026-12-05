@@ -178,7 +178,7 @@ namespace vk
 	}
 }
 
-void VKGSRender::begin_render_pass()
+void VKGSRender::begin_render_pass(bool writes_depth_stencil)
 {
 	// MaliSX2: new targets this pass draws to are cleared by it on load, not by a pass of their own
 	if (vk::has_pending_clears() && !vk::renderpass_has_no_attachments(m_current_renderpass_key)) [[unlikely]]
@@ -234,6 +234,25 @@ void VKGSRender::begin_render_pass()
 		}
 	}
 
+	// MaliSX2: a pass that never writes depth or stencil leaves the depth buffer as it was, so it
+	// starts without the depth write-back at its end (the store is a full copy of the buffer out
+	// of tile memory). The first draw or clear that does write ends that pass and starts the
+	// normal one here, before anything is written: the open pass is recorded as the normal pass,
+	// so without this check begin_renderpass would carry on in the one that does not store.
+	if (m_device->get_store_op_none_support() && vk::renderpass_key_has_depth(m_current_renderpass_key))
+	{
+		if (!writes_depth_stencil)
+		{
+			vk::begin_renderpass_no_depth_store(*m_device, *m_current_command_buffer, m_current_renderpass_key, get_render_pass(),
+				m_draw_fbo->value, { positionu{0u, 0u}, sizeu{m_draw_fbo->width(), m_draw_fbo->height()} });
+			return;
+		}
+
+		if (vk::renderpass_skips_depth_store(*m_current_command_buffer))
+		{
+			vk::end_renderpass(*m_current_command_buffer);
+		}
+	}
 
 	vk::begin_renderpass(
 		*m_current_command_buffer,
@@ -1639,7 +1658,11 @@ void VKGSRender::emit_geometry(u32 sub_index)
 	if (reload_state)
 	{
 		update_draw_state();
-		begin_render_pass();
+
+		// Counted as a write whenever the test is on: the stencil write mask and ops are not
+		// looked at, so a pass is only ever kept from storing when nothing in it can write.
+		const auto* regs = REGS(m_ctx);
+		begin_render_pass((regs->depth_test_enabled() && regs->depth_write_enabled()) || regs->stencil_test_enabled());
 
 		if (m_ctx->cond_render.hw_cond_active && m_device->get_conditional_render_support())
 		{

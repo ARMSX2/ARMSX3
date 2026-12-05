@@ -126,6 +126,7 @@ namespace vk
 			// every earlier fragment at that pixel without a barrier. On MaliSX2 each in-pass barrier
 			// is a fullscreen draw of its own on arch 9 and later, and this is what ARMSX2 runs there.
 			bool rasterization_order_color = false;
+			bool store_op_none = false;             // VK_EXT_load_store_op_none, used on MaliSX2 only
 			bool shader_stencil_export = false;
 			bool surface_capabilities_2 = false;
 			bool synchronization_2 = false;
@@ -351,6 +352,7 @@ namespace vk
 		bool get_framebuffer_loops_support() const { return pgpu->optional_features_support.framebuffer_loops; }
 		bool get_malisx2() const { return pgpu->optional_features_support.malisx2; }
 		bool get_rasterization_order_color_support() const { return pgpu->optional_features_support.rasterization_order_color; }
+		bool get_store_op_none_support() const { return pgpu->optional_features_support.store_op_none; }
 		bool get_barycoords_support() const { return pgpu->optional_features_support.barycentric_coords; }
 		bool get_synchronization2_support() const { return pgpu->optional_features_support.synchronization_2; }
 		bool get_extended_device_fault_support() const { return pgpu->optional_features_support.extended_device_fault; }

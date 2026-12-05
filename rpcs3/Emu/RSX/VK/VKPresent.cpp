@@ -861,7 +861,13 @@ void VKGSRender::present(vk::frame_context_t *ctx, bool lock_queue)
 		// other users take. Only after the flush above: that can wait on the offloader, and the
 		// offloader on this lock.
 		if (lock_queue) vk::acquire_global_submit_lock();
-		const VkResult present_result = m_swapchain->present(ctx->present_wait_semaphore, ctx->present_image);
+		VkResult present_result;
+		{
+			// Its own bucket: it was charged to whatever method called flip, and on some drivers
+			// the window system holds the RSX thread here until GPU work finishes.
+			RSX_PROF_SCOPE(queue_present);
+			present_result = m_swapchain->present(ctx->present_wait_semaphore, ctx->present_image);
+		}
 		if (lock_queue) vk::release_global_submit_lock();
 
 		switch (VkResult error = present_result)

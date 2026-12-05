@@ -47,6 +47,13 @@ namespace vk
 	bool has_pending_clears();
 	void do_pending_clears(const vk::command_buffer& cmd);
 
+	// MaliSX2: begins `pass` with depth/stencil not written back at its end. Only for a pass whose draws
+	// write no depth or stencil: a draw or clear that does ends it first (renderpass_skips_depth_store).
+	void begin_renderpass_no_depth_store(VkDevice dev, const vk::command_buffer& cmd, u64 renderpass_key, VkRenderPass pass, VkFramebuffer target,
+		const coordu& framebuffer_region);
+	bool renderpass_skips_depth_store(const vk::command_buffer& cmd);
+	bool renderpass_key_has_depth(u64 renderpass_key);
+
 	// The framebuffer of the pass open on this command buffer, VK_NULL_HANDLE when none is open
 	VkFramebuffer get_open_renderpass_framebuffer(const vk::command_buffer& cmd);
 

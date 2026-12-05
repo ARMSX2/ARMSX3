@@ -786,6 +786,7 @@ namespace rsx::prof
 		case bucket::submit: return "Submit";
 		case bucket::fence_wait: return "Fence wait";
 		case bucket::present_wait: return "Present wait";
+		case bucket::queue_present: return "Queue present";
 		case bucket::page_protect: return "Page protect";
 		case bucket::zcull: return "ZCULL update";
 		case bucket::local_task: return "Local task";

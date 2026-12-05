@@ -17,6 +17,7 @@ namespace vk
 		VkFramebuffer fbo = VK_NULL_HANDLE;
 		u64 serial = 0;        // which pass instance this is (g_renderpass_serial)
 		bool cleared = false;  // it began by clearing attachments
+		bool depth_no_store = false; // depth/stencil is not written back at its end
 	};
 
 	atomic_t<u64> g_cached_renderpass_key = 0;
@@ -127,7 +128,8 @@ namespace vk
 			u64 color_clear_mask : 5;
 			u64 depth_clear   : 1;
 			u64 stencil_clear : 1;
-			u64 reserved      : 11;
+			u64 depth_no_store : 1;  // begin variant: depth/stencil not written back (MaliSX2)
+			u64 reserved      : 10;
 			u64 flags         : 4;
 		};
 
@@ -407,9 +409,9 @@ namespace vk
 			depth_attachment_description.format = depth_format;
 			depth_attachment_description.samples = samples;
 			depth_attachment_description.loadOp = key.depth_clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-			depth_attachment_description.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+			depth_attachment_description.storeOp = key.depth_no_store ? VK_ATTACHMENT_STORE_OP_NONE_EXT : VK_ATTACHMENT_STORE_OP_STORE;
 			depth_attachment_description.stencilLoadOp = key.stencil_clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-			depth_attachment_description.stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
+			depth_attachment_description.stencilStoreOp = key.depth_no_store ? VK_ATTACHMENT_STORE_OP_NONE_EXT : VK_ATTACHMENT_STORE_OP_STORE;
 			depth_attachment_description.initialLayout = dsv_layout;
 			depth_attachment_description.finalLayout = dsv_layout;
 			attachments.push_back(std::move(depth_attachment_description));
@@ -642,6 +644,36 @@ namespace vk
 		const VkRenderPass clear_pass = get_renderpass(dev, key.encoded);
 		begin_renderpass_instance(cmd, renderpass_info, pass, clear_pass, target, framebuffer_region, clear_value_count, clear_values);
 		return true;
+	}
+
+	void begin_renderpass_no_depth_store(VkDevice dev, const vk::command_buffer& cmd, u64 renderpass_key, VkRenderPass pass, VkFramebuffer target,
+		const coordu& framebuffer_region)
+	{
+		auto& renderpass_info = g_current_renderpass[cmd];
+		if (renderpass_info.pass == pass && renderpass_info.fbo == target)
+		{
+			return;
+		}
+
+		renderpass_key_blob key(renderpass_key);
+		ensure(!key.has_no_attachments() && key.depth_format);
+		key.depth_no_store = 1;
+
+		// Store ops do not affect compatibility: the pass is recorded as `pass`, and pipelines made for it serve
+		const VkRenderPass begin_pass = get_renderpass(dev, key.encoded);
+		begin_renderpass_instance(cmd, renderpass_info, pass, begin_pass, target, framebuffer_region, 0, nullptr);
+		renderpass_info.depth_no_store = true;
+	}
+
+	bool renderpass_skips_depth_store(const vk::command_buffer& cmd)
+	{
+		const auto& active = g_current_renderpass[cmd];
+		return active.pass != VK_NULL_HANDLE && active.depth_no_store;
+	}
+
+	bool renderpass_key_has_depth(u64 renderpass_key)
+	{
+		return renderpass_key_blob(renderpass_key).depth_format != 0;
 	}
 
 	void begin_renderpass(VkDevice dev, const vk::command_buffer& cmd, u64 renderpass_key, VkFramebuffer target, const coordu& framebuffer_region)

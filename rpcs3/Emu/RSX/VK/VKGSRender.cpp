@@ -2220,7 +2220,7 @@ void VKGSRender::clear()
 
 	if (!clear_descriptors.empty() && !clear_on_load(clear_descriptors, full_frame))
 	{
-		begin_render_pass();
+		begin_render_pass(update_z);
 		vkCmdClearAttachments(*m_current_command_buffer, ::size32(clear_descriptors), clear_descriptors.data(), 1, &region);
 	}
 }

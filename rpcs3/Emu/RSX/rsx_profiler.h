@@ -64,7 +64,8 @@ namespace rsx::prof
 		cmdbuf,           // Command buffer recording
 		submit,           // Queue submission
 		fence_wait,       // Waiting on fences and events, including readback sync
-		present_wait,     // Swapchain acquire and present
+		present_wait,     // Swapchain acquire
+		queue_present,    // vkQueuePresentKHR: Android's window system can block here on GPU work
 		page_protect,     // mprotect for guest write tracking, including its TLB maintenance
 		zcull,            // ZCULL occlusion report update
 		local_task,       // Backend local task queue drained from the FIFO loop
