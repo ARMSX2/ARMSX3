@@ -8,6 +8,8 @@
 #include "vk_vspec.h"
 #include "vkutils/gpu_timer.h"
 #include "Emu/RSX/rsx_profiler.h"
+#include "Emu/Memory/vm.h"
+#include <unordered_set>
 #include "vkutils/buffer_object.h"
 #include "vkutils/chip_class.h"
 #if defined(__APPLE__) && defined(ARCH_ARM64)
@@ -324,6 +326,99 @@ void VKGSRender::update_draw_state()
 
 	m_current_command_buffer->flags &= ~vk::command_buffer::cb_reload_dynamic_state;
 	m_ctx->stats.setup_time += m_profiler.duration();
+}
+
+// Profiler only: each distinct self-read (a draw sampling a still-bound target) is logged once,
+// with what deciding whether it reads only the pixel it writes needs: both programs' ucode, the
+// draw's shape, the viewport, and the texture/target sizes and coordinate transform. Capped, and
+// reset with the profiler's own counters never, so a long run logs each shape once.
+void VKGSRender::log_selfread_signature(u32 index, const vk::image_view* view)
+{
+	static std::unordered_set<u64> s_seen;
+	if (s_seen.size() >= 256)
+	{
+		return;
+	}
+
+	const auto& vp = m_ctx->program.vertex_program;
+	const auto& fp = m_ctx->program.fragment_program;
+	const auto& clause = REGS(m_ctx)->current_draw_clause;
+	const u64 vp_hash = program_hash_util::vertex_program_utils::get_vertex_program_ucode_hash(vp);
+	const u64 fp_hash = program_hash_util::fragment_program_utils::get_fragment_program_ucode_hash(fp);
+	const u32 count = clause.get_elements_count();
+	const u64 sig = vp_hash ^ (fp_hash * 0x9E3779B97F4A7C15ull) ^ (u64{index} << 56) ^ (u64{static_cast<u8>(clause.primitive)} << 48) ^ (u64{std::min(count, 0xffffu)} << 32);
+	if (!s_seen.insert(sig).second)
+	{
+		return;
+	}
+
+	const auto& tex = REGS(m_ctx)->fragment_textures[index];
+	const auto* desc = static_cast<vk::texture_cache::sampled_image_descriptor*>(m_fs_sampler_descriptors[index].get());
+	const auto& x = desc->texcoord_xform;
+
+	std::string vp_hex, fp_hex;
+	for (usz w = vp.entry * 4; w < vp.data.size() && w < vp.entry * 4 + 128; ++w)
+	{
+		fmt::append(vp_hex, "%08x", vp.data[w]);
+	}
+	if (const auto* fp_data = static_cast<const be_t<u32>*>(fp.get_data()))
+	{
+		for (u32 w = 0; w < fp.ucode_length / 4 && w < 256; ++w)
+		{
+			fmt::append(fp_hex, "%08x", u32{fp_data[w]});
+		}
+	}
+
+	// The first vertices of an array draw, raw and big-endian as the guest wrote them, for every
+	// attribute the vertex program reads. Enough to tell where a full-screen quad lands.
+	std::string verts;
+	if (clause.command == rsx::draw_command::array && !clause.is_immediate_draw)
+	{
+		const u32 first = clause.min_index();
+		const u32 n = std::min<u32>(clause.get_elements_count(), 6);
+		for (u32 a = 0; a < 16; ++a)
+		{
+			const auto& info = REGS(m_ctx)->vertex_arrays_info[a];
+			if (!(REGS(m_ctx)->vertex_attrib_input_mask() & (1u << a)) || !info.size() || !info.stride())
+			{
+				continue;
+			}
+
+			const u32 elem = std::min<u32>(rsx::get_vertex_type_size_on_host(info.type(), info.size()), 16);
+			const u32 base = rsx::get_address(m_ctx,
+				rsx::get_vertex_offset_from_base(REGS(m_ctx)->vertex_data_base_offset(), info.offset() & 0x7fffffff),
+				info.offset() >> 31);
+			fmt::append(verts, " a%u(t%u s%u st%u):", a, static_cast<u32>(info.type()), info.size(), info.stride());
+			for (u32 v = 0; v < n; ++v)
+			{
+				const u32 addr = base + (first + v) * info.stride();
+				if (!vm::check_addr(addr, vm::page_readable, elem))
+				{
+					verts += " ?";
+					break;
+				}
+				verts += ' ';
+				const u8* bytes = vm::_ptr<u8>(addr);
+				for (u32 b = 0; b < elem; ++b) fmt::append(verts, "%02x", bytes[b]);
+			}
+		}
+	}
+
+	rsx_log.notice("SELFREAD tex%u vp=%016llx fp=%016llx prim=%u count=%u cmd=%u inline=%d ranges=%u "
+		"tex=%ux%u fmt=0x%x min=%u mag=%u view=%ux%u aspect=%u xform scale=%f,%f bias=%f,%f clamp=%d "
+		"clip=%ux%u vpscale=%f,%f vpoffset=%f,%f center=%u origin=%u vpflags=0x%x fpctrl=0x%x tcmask=0x%x vpout=0x%x "
+		"verts=%s vp_ucode=%s fp_ucode=%s",
+		index, vp_hash, fp_hash, static_cast<u32>(clause.primitive), count, static_cast<u32>(clause.command),
+		clause.is_immediate_draw, clause.pass_count(),
+		tex.width(), tex.height(), tex.format(), static_cast<u32>(tex.min_filter()), static_cast<u32>(tex.mag_filter()),
+		view ? view->image()->width() : 0, view ? view->image()->height() : 0, view ? static_cast<u32>(view->image()->aspect()) : 0,
+		x.scale[0], x.scale[1], x.bias[0], x.bias[1], x.clamp,
+		REGS(m_ctx)->surface_clip_width(), REGS(m_ctx)->surface_clip_height(),
+		REGS(m_ctx)->viewport_scale_x(), REGS(m_ctx)->viewport_scale_y(),
+		REGS(m_ctx)->viewport_offset_x(), REGS(m_ctx)->viewport_offset_y(),
+		static_cast<u32>(REGS(m_ctx)->pixel_center()), static_cast<u32>(REGS(m_ctx)->shader_window_origin()),
+		vp.ctrl, fp.ctrl, fp.texcoord_control_mask, vp.output_mask,
+		verts, vp_hex, fp_hex);
 }
 
 rsx::flags32_t VKGSRender::load_texture_env()
@@ -701,6 +796,7 @@ rsx::flags32_t VKGSRender::load_texture_env()
 			const auto& tex = REGS(m_ctx)->fragment_textures[i];
 			const auto* desc = static_cast<vk::texture_cache::sampled_image_descriptor*>(m_fs_sampler_descriptors[i].get());
 			const auto* view = desc->image_handle;
+			log_selfread_signature(i, view);
 			if (view && view->image()->aspect() != VK_IMAGE_ASPECT_COLOR_BIT)
 			{
 				rsx::prof::g_selfread[rsx::prof::selfread_depth]++;

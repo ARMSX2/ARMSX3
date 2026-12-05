@@ -566,6 +566,7 @@ private:
 	void upload_transform_constants(const rsx::io_buffer& buffer);
 
 	rsx::flags32_t load_texture_env();
+	void log_selfread_signature(u32 index, const vk::image_view* view);
 	bool bind_texture_env();
 	bool bind_interpreter_texture_env();
 
