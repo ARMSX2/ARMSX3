@@ -421,6 +421,89 @@ void VKGSRender::log_selfread_signature(u32 index, const vk::image_view* view)
 		verts, vp_hex, fp_hex);
 }
 
+namespace vk
+{
+	selfread_mode_t selfread_mode()
+	{
+		// On by default on MaliSX2 only. ARMSX3_SELFREAD=off|elide|check in driver_env.txt overrides it.
+		static const selfread_mode_t s_mode = []
+		{
+			selfread_mode_t mode = vk::get_current_renderer()->get_malisx2() ? selfread_mode_t::elide : selfread_mode_t::off;
+			if (const char* v = std::getenv("ARMSX3_SELFREAD"))
+			{
+				const std::string_view s = v;
+				if (s == "off") mode = selfread_mode_t::off;
+				else if (s == "elide") mode = selfread_mode_t::elide;
+				else if (s == "check") mode = selfread_mode_t::check;
+			}
+
+			constexpr const char* names[] = { "off", "elide", "check" };
+			rsx_log.notice("Self-reads of the bound colour target: %s", names[static_cast<int>(mode)]);
+			return mode;
+		}();
+		return s_mode;
+	}
+}
+
+// A fragment texture that samples the colour target this draw renders to, in a way where a read at the
+// shaded pixel is the same texel: one sample per pixel, nearest filtering, normalized coordinates, the
+// whole surface at 1:1 with no clip or offset. Whether the shader's coordinate actually lands on the
+// shaded pixel is decided per pixel in the shader (_selfread_texel).
+bool VKGSRender::is_selfread_candidate(u32 index) const
+{
+	const auto* desc = static_cast<const vk::texture_cache::sampled_image_descriptor*>(m_fs_sampler_descriptors[index].get());
+	if (!desc || !desc->is_cyclic_reference || !desc->image_handle || desc->samples != 1 ||
+		desc->image_type != rsx::texture_dimension_extended::texture_dimension_2d)
+	{
+		return false;
+	}
+
+	const auto& x = desc->texcoord_xform;
+	if (x.clamp || x.scale[0] != 1.f || x.scale[1] != 1.f || x.bias[0] != 0.f || x.bias[1] != 0.f)
+	{
+		return false;
+	}
+
+	const auto& tex = REGS(m_ctx)->fragment_textures[index];
+	const auto min = tex.min_filter();
+	if ((tex.format() & CELL_GCM_TEXTURE_UN) || tex.mag_filter() != rsx::texture_magnify_filter::nearest ||
+		(min != rsx::texture_minify_filter::nearest && min != rsx::texture_minify_filter::nearest_nearest && min != rsx::texture_minify_filter::nearest_linear))
+	{
+		return false;
+	}
+
+	auto* image = desc->image_handle->image();
+	if (!image || image->aspect() != VK_IMAGE_ASPECT_COLOR_BIT || image->samples() != 1)
+	{
+		return false;
+	}
+
+	const auto* rtt = vk::try_as_rtt(image);
+	return rtt && rtt->matches_dimensions(static_cast<u16>(tex.width()), static_cast<u16>(tex.height()));
+}
+
+// Colour channels (VK_COLOR_COMPONENT_*) the current draw can write, over all its colour targets. The
+// single-channel formats remap the mask (RSXCoreRenderer), so they count as writing everything.
+u8 VKGSRender::get_draw_color_write_channels() const
+{
+	const auto format = REGS(m_ctx)->surface_color();
+	if (format == rsx::surface_color_format::b8 || format == rsx::surface_color_format::g8b8)
+	{
+		return 0xF;
+	}
+
+	u8 channels = 0;
+	for (int i = 0, count = static_cast<int>(std::max<usz>(m_draw_buffers.size(), 1)); i < count; ++i)
+	{
+		channels |= (REGS(m_ctx)->color_mask_r(i) ? VK_COLOR_COMPONENT_R_BIT : 0) |
+			(REGS(m_ctx)->color_mask_g(i) ? VK_COLOR_COMPONENT_G_BIT : 0) |
+			(REGS(m_ctx)->color_mask_b(i) ? VK_COLOR_COMPONENT_B_BIT : 0) |
+			(REGS(m_ctx)->color_mask_a(i) ? VK_COLOR_COMPONENT_A_BIT : 0);
+	}
+
+	return channels;
+}
+
 rsx::flags32_t VKGSRender::load_texture_env()
 {
 	// Per-draw texture cache search, surface-cache expiry tests and sampler lookup.
@@ -451,11 +534,41 @@ rsx::flags32_t VKGSRender::load_texture_env()
 
 	std::lock_guard lock(m_sampler_mutex);
 
+	// For render_target::texture_barrier: which unit of this draw's program is looking its texture up
+	const bool elide_selfreads = vk::selfread_mode() == vk::selfread_mode_t::elide;
+	const u8 draw_write_channels = elide_selfreads ? get_draw_color_write_channels() : 0xF;
+	vk::selfread_hint_t selfread_hint{};
+
 	for (u32 textures_ref = m_ctx->program.fp_metadata.referenced_textures_mask, i = 0; textures_ref; textures_ref >>= 1, ++i)
 	{
+		vk::g_selfread_hint = nullptr;
+
 		if (!(textures_ref & 1))
 		{
 			continue;
+		}
+
+		if (elide_selfreads)
+		{
+			const auto& ftex = REGS(m_ctx)->fragment_textures[i];
+			const auto min = ftex.min_filter();
+			if (ftex.enabled() && !(ftex.format() & CELL_GCM_TEXTURE_UN) &&
+				ftex.get_extended_texture_dimension() == rsx::texture_dimension_extended::texture_dimension_2d &&
+				ftex.mag_filter() == rsx::texture_magnify_filter::nearest &&
+				(min == rsx::texture_minify_filter::nearest || min == rsx::texture_minify_filter::nearest_nearest || min == rsx::texture_minify_filter::nearest_linear))
+			{
+				selfread_hint =
+				{
+					.program = &m_ctx->program.fragment_program,
+					.unit = i,
+					.remap = ftex.decoded_remap(),
+					.width = static_cast<u16>(ftex.width()),
+					.height = static_cast<u16>(ftex.height()),
+					.draw_write = draw_write_channels,
+					.alpha_kill = ftex.alpha_kill_enabled()
+				};
+				vk::g_selfread_hint = &selfread_hint;
+			}
 		}
 
 		if (!m_fs_sampler_descriptors[i])
@@ -683,6 +796,8 @@ rsx::flags32_t VKGSRender::load_texture_env()
 			border_color, compare_enabled, depth_compare_mode);
 	}
 
+	vk::g_selfread_hint = nullptr;
+
 	for (u32 textures_ref = m_ctx->program.vp_metadata.referenced_textures_mask, i = 0; textures_ref; textures_ref >>= 1, ++i)
 	{
 		if (!(textures_ref & 1))
@@ -767,7 +882,21 @@ rsx::flags32_t VKGSRender::load_texture_env()
 			VK_FILTER_NEAREST, VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_NEAREST, border_color);
 	}
 
+	vk::g_selfread_hint = nullptr;
 	m_samplers_dirty.store(false);
+
+	// Recomputed every draw: the loop above skips samplers that did not change, but what is bound can.
+	m_selfread_tex_mask = 0;
+	if (vk::selfread_mode() == vk::selfread_mode_t::check)
+	{
+		for (u32 refs = m_ctx->program.fp_metadata.referenced_textures_mask, i = 0; refs; refs >>= 1, ++i)
+		{
+			if ((refs & 1) && is_selfread_candidate(i))
+			{
+				m_selfread_tex_mask |= (1u << i);
+			}
+		}
+	}
 
 	if (m_ctx->program.fragment_program.ctrl & RSX_SHADER_CONTROL_EMULATE_DEPTH_COMPARE)
 	{
@@ -801,7 +930,9 @@ rsx::flags32_t VKGSRender::load_texture_env()
 			{
 				rsx::prof::g_selfread[rsx::prof::selfread_depth]++;
 			}
-			else if (tex.min_filter() != rsx::texture_minify_filter::nearest || tex.mag_filter() != rsx::texture_magnify_filter::nearest)
+			else if (tex.mag_filter() != rsx::texture_magnify_filter::nearest ||
+				(tex.min_filter() != rsx::texture_minify_filter::nearest && tex.min_filter() != rsx::texture_minify_filter::nearest_nearest &&
+				 tex.min_filter() != rsx::texture_minify_filter::nearest_linear))
 			{
 				rsx::prof::g_selfread[rsx::prof::selfread_color_filtered]++;
 			}
@@ -1769,6 +1900,19 @@ bool VKGSRender::end_draw()
 		// work in the same class as the write barriers rather than bookkeeping.
 		RSX_PROF_SCOPE(rtt_write);
 		res()->surface_cache.on_write(m_ctx->fb.layout.color_write_enabled, m_ctx->fb.layout.zeta_write_enabled);
+	}
+
+	if (vk::selfread_mode() == vk::selfread_mode_t::elide)
+	{
+		// Every draw's writes count against self-read barrier elision (render_target::texture_barrier)
+		const u8 channels = get_draw_color_write_channels();
+		for (auto& rtt : res()->surface_cache.m_bound_render_targets)
+		{
+			if (auto surface = std::get<1>(rtt))
+			{
+				surface->selfread_written |= channels;
+			}
+		}
 	}
 
 	return true;

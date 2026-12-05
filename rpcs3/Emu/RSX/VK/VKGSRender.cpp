@@ -2194,6 +2194,18 @@ void VKGSRender::clear()
 		res()->surface_cache.on_write({ update_color, update_color, update_color, update_color }, update_z);
 	}
 
+	if (update_color)
+	{
+		// A clear inside an open pass writes the targets like a draw (render_target::texture_barrier)
+		for (auto& rtt : res()->surface_cache.m_bound_render_targets)
+		{
+			if (auto surface = std::get<1>(rtt))
+			{
+				surface->selfread_written = 0xF;
+			}
+		}
+	}
+
 	if (!clear_descriptors.empty() && !clear_on_load(clear_descriptors, full_frame))
 	{
 		begin_render_pass();
@@ -2876,7 +2888,9 @@ void VKGSRender::load_program_env()
 	const bool update_fragment_constants = m_stale_constants.test(rsx::draw_state_t::group::fragment_constants);
 	const bool update_vertex_env = m_ctx->draw_state.dirty.test(rsx::draw_state_t::group::vertex_env);
 	const bool update_fragment_env = m_ctx->draw_state.dirty.test(rsx::draw_state_t::group::fragment_env);
-	const bool update_fragment_texture_env = m_ctx->draw_state.dirty.test(rsx::draw_state_t::group::fragment_texture_env);
+	// The self-read flags are per draw (load_texture_env), so a change in them needs a fresh upload too
+	const bool update_fragment_texture_env = m_ctx->draw_state.dirty.test(rsx::draw_state_t::group::fragment_texture_env) ||
+		m_selfread_tex_mask != m_selfread_uploaded_mask;
 	const bool update_instruction_buffers = (m_interpreter_state.test(rsx::draw_state_t::group::programs) && is_interpreter);
 	const bool update_raster_env = (m_ctx->draw_state.stipple.enabled && m_ctx->draw_state.dirty.test(rsx::draw_state_t::group::stipple));
 	const bool update_instancing_data = REGS(m_ctx)->current_draw_clause.is_trivial_instanced_draw;
@@ -2980,6 +2994,18 @@ void VKGSRender::load_program_env()
 	{
 		m_texture_parameters_dynamic_offset = m_fragment_texture_params_ring_info.static_alloc<256, 768>();
 		auto buf = m_fragment_texture_params_ring_info.map(m_texture_parameters_dynamic_offset, 768);
+
+		if (vk::selfread_mode() == vk::selfread_mode_t::check)
+		{
+			// Applied here, at the upload, because the control words are rebuilt elsewhere whenever texture state changes
+			for (u32 refs = m_ctx->program.fp_metadata.referenced_textures_mask, i = 0; refs; refs >>= 1, ++i)
+			{
+				if (!(refs & 1)) continue;
+				auto& control = m_ctx->program.fragment_program.texture_params[i].control;
+				control = (m_selfread_tex_mask & (1u << i)) ? (control | (1u << vk::selfread_control_bit)) : (control & ~(1u << vk::selfread_control_bit));
+			}
+			m_selfread_uploaded_mask = m_selfread_tex_mask;
+		}
 
 		m_ctx->program.fragment_program.texture_params.write_to(buf, m_ctx->program.fp_metadata.referenced_textures_mask);
 		m_fragment_texture_params_ring_info.unmap();

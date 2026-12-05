@@ -568,6 +568,10 @@ private:
 	rsx::flags32_t load_texture_env();
 	void log_selfread_signature(u32 index, const vk::image_view* view);
 	u32 m_selfread_log_mask = 0; // profiler: self-reads of the current draw still to be logged
+	u16 m_selfread_tex_mask = 0;      // fragment textures flagged as same-pixel self-reads this draw
+	u16 m_selfread_uploaded_mask = 0; // the flags in the texture parameters last uploaded
+	bool is_selfread_candidate(u32 index) const;
+	u8 get_draw_color_write_channels() const;
 	bool bind_texture_env();
 	bool bind_interpreter_texture_env();
 

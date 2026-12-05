@@ -502,6 +502,7 @@ namespace rsx::prof
 		selfread_barrier_depth, // texture_barrier issued on a depth target
 		selfread_barrier_skip,  // texture_barrier skipped (back-to-back read-only depth)
 		selfread_post_barrier,  // post_texture_barrier issued (write after the read)
+		selfread_barrier_elided,// colour texture_barrier left out: the channels read were not written since the last
 		selfread_bucket_count
 	};
 	extern u64 g_selfread[selfread_bucket_count];

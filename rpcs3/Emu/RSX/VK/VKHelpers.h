@@ -161,6 +161,13 @@ namespace vk
 	// TODO: Move queries out of the renderer!
 	void do_query_cleanup(vk::command_buffer& cmd);
 
+	// Reads of the colour target a draw renders to (VKDraw.cpp, render_target::texture_barrier).
+	// elide: no barrier before such a read when nothing has written the channels it reads since the last one.
+	// check: a test mode that reads same-pixel reads at the pixel directly and paints any miss magenta.
+	enum class selfread_mode_t : u8 { off, elide, check };
+	selfread_mode_t selfread_mode();
+	constexpr u32 selfread_control_bit = 31; // texture control word bit carrying the per-draw flag
+
 	struct blitter
 	{
 		void scale_image(vk::command_buffer& cmd, vk::image* src, vk::image* dst, areai src_area, areai dst_area, bool interpolate, const rsx::typeless_xfer& xfer_info);

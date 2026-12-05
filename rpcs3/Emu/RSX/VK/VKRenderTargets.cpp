@@ -5,6 +5,8 @@
 #include "Emu/RSX/rsx_methods.h"
 #include "Emu/RSX/RSXThread.h"
 #include "Emu/RSX/rsx_profiler.h"
+#include "Emu/RSX/Program/ProgramStateCache.h"
+#include "VKRenderPass.h"
 
 #include "Emu/RSX/Common/tiled_dma_copy.hpp"
 
@@ -862,6 +864,121 @@ namespace vk
 		return (scaled_w == width()) && (scaled_h == height());
 	}
 
+	const selfread_hint_t* g_selfread_hint = nullptr;
+
+	// Components (x=1, y=2, z=4, w=8) of the sampled value that the fragment program uses from texture unit
+	// `unit`: the write masks of every texture instruction on that unit. A texture instruction writes the
+	// sampled components into its destination by mask, with no swizzle, so nothing else reaches the program.
+	// Constant slots are skipped as the program analyser skips them. 0xF when no instruction is found.
+	static u8 get_fp_texture_read_components(const RSXFragmentProgram& fp, u32 unit)
+	{
+		const void* data = fp.get_data();
+		if (!data)
+		{
+			return 0xF;
+		}
+
+		u8 mask = 0;
+		bool found = false;
+		for (u32 i = 0, count = fp.ucode_length / 16; i < count; ++i)
+		{
+			const auto inst = v128::loadu(data, i);
+			const auto d0 = OPDEST::from_be32(inst._u32[0]);
+			const u32 opcode_hi = (inst._u32[2] >> 23u) & 0x1u;
+
+			switch (d0.opcode | (opcode_hi << 6))
+			{
+			case rsx::assembler::RSX_FP_OPCODE_TEX:
+			case rsx::assembler::RSX_FP_OPCODE_TEXBEM:
+			case rsx::assembler::RSX_FP_OPCODE_TXP:
+			case rsx::assembler::RSX_FP_OPCODE_TXPBEM:
+			case rsx::assembler::RSX_FP_OPCODE_TXD:
+			case rsx::assembler::RSX_FP_OPCODE_TXB:
+			case rsx::assembler::RSX_FP_OPCODE_TXL:
+			case rsx::assembler::RSX_FP_OPCODE_TIMESWTEX:
+				if (d0.tex_num == unit)
+				{
+					mask |= static_cast<u8>(d0.write_mask);
+					found = true;
+				}
+				break;
+			default:
+				break;
+			}
+
+			if (!opcode_hi && program_hash_util::fragment_program_utils::is_any_src_constant(inst))
+			{
+				++i;
+			}
+		}
+
+		return found ? mask : 0xF;
+	}
+
+	// The image channels (VK_COLOR_COMPONENT_*) behind the sampled components, through the view's swizzle
+	static u8 get_view_channels(u8 components, const VkComponentMapping& mapping)
+	{
+		const VkComponentSwizzle swizzle[4] = { mapping.r, mapping.g, mapping.b, mapping.a };
+		u8 channels = 0;
+		for (u32 c = 0; c < 4; ++c)
+		{
+			if (!(components & (1u << c)))
+			{
+				continue;
+			}
+
+			switch (swizzle[c])
+			{
+			case VK_COMPONENT_SWIZZLE_IDENTITY: channels |= static_cast<u8>(1u << c); break;
+			case VK_COMPONENT_SWIZZLE_R: channels |= VK_COLOR_COMPONENT_R_BIT; break;
+			case VK_COMPONENT_SWIZZLE_G: channels |= VK_COLOR_COMPONENT_G_BIT; break;
+			case VK_COMPONENT_SWIZZLE_B: channels |= VK_COLOR_COMPONENT_B_BIT; break;
+			case VK_COMPONENT_SWIZZLE_A: channels |= VK_COLOR_COMPONENT_A_BIT; break;
+			default: break; // ZERO and ONE read nothing
+			}
+		}
+
+		return channels;
+	}
+
+	// A colour target sampled while bound needs no new barrier when nothing has written the channels the
+	// shader reads since the last one: the copy in memory still holds what the attachment holds there.
+	// That holds only inside the pass instance that began after that barrier (anything else that writes
+	// the image, copies and clears included, runs outside a pass or begins a cleared one) and with every
+	// draw in it accounted for (VKGSRender::end, clear_surface). Limited to nearest 1:1 reads (the hint),
+	// which on a tiler read inside the tile being shaded, never one being stored.
+	bool render_target::can_elide_selfread_barrier(vk::command_buffer& cmd, VkImageLayout optimal_layout)
+	{
+		const auto* hint = g_selfread_hint;
+		if (!hint || !hint->program || vk::selfread_mode() != vk::selfread_mode_t::elide)
+		{
+			return false;
+		}
+
+		if (current_layout != optimal_layout || static_cast<const vk::image*>(this)->samples() != 1 ||
+			(msaa_flags & rsx::surface_state_flags::require_unresolve) || !matches_dimensions(hint->width, hint->height))
+		{
+			return false;
+		}
+
+		bool began_cleared = false;
+		const u64 serial = vk::get_open_renderpass_serial(cmd, began_cleared);
+		if (!serial || began_cleared || serial != selfread_pass_serial)
+		{
+			return false;
+		}
+
+		u8 components = get_fp_texture_read_components(*hint->program, hint->unit);
+		if (hint->alpha_kill)
+		{
+			components |= 0x8;
+		}
+
+		const auto* view = get_view(hint->remap, VK_IMAGE_ASPECT_COLOR_BIT);
+		const u8 channels = get_view_channels(components, view->info.components);
+		return !((selfread_written | hint->draw_write) & channels);
+	}
+
 	void render_target::texture_barrier(vk::command_buffer& cmd)
 	{
 		const auto is_framebuffer_read_only = is_depth_surface() && !REGS(ctx)->depth_write_enabled();
@@ -874,6 +991,14 @@ namespace vk
 			// If we have back-to-back depth-read barriers, skip subsequent ones
 			// If an actual write is happening, this flag will be automatically reset
 			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_selfread[rsx::prof::selfread_barrier_skip]++;
+			return;
+		}
+
+		if (!is_depth_surface() && can_elide_selfread_barrier(cmd, optimal_layout))
+		{
+			// Counted as a barrier so the per-draw write barriers do not take it for a read left unordered
+			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_selfread[rsx::prof::selfread_barrier_elided]++;
+			m_cyclic_ref_tracker.on_insert_texture_barrier();
 			return;
 		}
 
@@ -898,6 +1023,10 @@ namespace vk
 			rsx::prof::g_selfread[is_depth_surface() ? rsx::prof::selfread_barrier_depth : rsx::prof::selfread_barrier_color]++;
 		vk::insert_texture_barrier(cmd, this, optimal_layout);
 		m_cyclic_ref_tracker.on_insert_texture_barrier();
+
+		// The barrier ended any open pass; the next one to begin is where elision can hold
+		selfread_written = 0;
+		selfread_pass_serial = vk::get_next_renderpass_serial();
 
 		if (is_framebuffer_read_only)
 		{

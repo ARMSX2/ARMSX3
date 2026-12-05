@@ -15,11 +15,16 @@ namespace vk
 	{
 		VkRenderPass pass = VK_NULL_HANDLE;
 		VkFramebuffer fbo = VK_NULL_HANDLE;
+		u64 serial = 0;        // which pass instance this is (g_renderpass_serial)
+		bool cleared = false;  // it began by clearing attachments
 	};
 
 	atomic_t<u64> g_cached_renderpass_key = 0;
 	VkRenderPass  g_cached_renderpass = VK_NULL_HANDLE;
 	rsx::unordered_map<VkCommandBuffer, active_renderpass_info_t>  g_current_renderpass;
+
+	// Counts pass instances begun on any command buffer, so state can be tied to the one instance it holds for
+	u64 g_renderpass_serial = 0;
 
 	shared_mutex g_renderpass_cache_mutex;
 	rsx::unordered_map<u64, VkRenderPass> g_renderpass_cache;
@@ -597,7 +602,7 @@ namespace vk
 		vk::get_gpu_timer().begin(cmd, vk::gpu_timer::region::draw);
 
 		vkCmdBeginRenderPass(cmd, &rp_begin, VK_SUBPASS_CONTENTS_INLINE);
-		renderpass_info = { pass, target };
+		renderpass_info = { pass, target, ++g_renderpass_serial, clear_value_count != 0 };
 	}
 
 	void begin_renderpass(const vk::command_buffer& cmd, VkRenderPass pass, VkFramebuffer target, const coordu& framebuffer_region)
@@ -671,6 +676,18 @@ namespace vk
 		vk::get_gpu_timer().end(cmd, vk::gpu_timer::region::draw);
 
 		g_current_renderpass[cmd] = {};
+	}
+
+	u64 get_open_renderpass_serial(const vk::command_buffer& cmd, bool& began_cleared)
+	{
+		const auto& active = g_current_renderpass[cmd];
+		began_cleared = active.cleared;
+		return active.pass != VK_NULL_HANDLE ? active.serial : 0;
+	}
+
+	u64 get_next_renderpass_serial()
+	{
+		return g_renderpass_serial + 1;
 	}
 
 	bool is_renderpass_open(const vk::command_buffer& cmd)

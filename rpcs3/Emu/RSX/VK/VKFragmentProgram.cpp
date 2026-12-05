@@ -470,6 +470,13 @@ void VKFragmentDecompilerThread::insertGlobalFunctions(std::stringstream &OS)
 		"#define texture_base_index _fs_texture_base_index\n"
 		"#define TEX_PARAM(index) texture_parameters_##index\n\n";
 
+	// Same-pixel reads of the bound colour target (vk::selfread_mode, VKDraw.cpp). The renderer
+	// flags the texture per draw; shaders without 2D reads have nothing to flag.
+	if (vk::selfread_mode() == vk::selfread_mode_t::check && m_shader_props.require_tex2D_ops)
+	{
+		OS << "#define SELFREAD_BIT " << vk::selfread_control_bit << "\n#define _ENABLE_SELFREAD\n#define _ENABLE_SELFREAD_CHECK\n\n";
+	}
+
 	glsl::insert_glsl_legacy_function(OS, m_shader_props);
 }
 
@@ -595,6 +602,17 @@ void VKFragmentDecompilerThread::insertMainEnd(std::stringstream & OS)
 	::glsl::insert_rop_init(OS, m_prog.mrt_buffers_count);
 
 	OS << "\n" << "	fs_main();\n\n";
+
+	if (vk::selfread_mode() == vk::selfread_mode_t::check && m_shader_props.require_tex2D_ops)
+	{
+		// Test builds only: a flagged read whose coordinate missed the pixel being shaded paints it magenta
+		const bool fp32 = !!(m_prog.ctrl & CELL_GCM_SHADER_CONTROL_32_BITS_EXPORTS);
+		const std::string type = (fp32 || !device_props.has_native_half_support) ? "vec4" : getHalfTypeName(4);
+		OS <<
+			"#if defined(_ENABLE_SELFREAD_CHECK) && defined(_ENABLE_TEX2D)\n"
+			"	if (_selfread_miss) " << (fp32 ? "r0" : "h0") << " = " << type << "(1., 0., 1., 1.);\n"
+			"#endif\n\n";
+	}
 
 	if (m_prog.ctrl & RSX_SHADER_CONTROL_DISABLE_EARLY_Z)
 	{
