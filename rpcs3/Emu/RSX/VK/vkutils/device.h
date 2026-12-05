@@ -154,6 +154,7 @@ namespace vk
 			bool texture_compression_bc = false;
 			bool portability = false;
 			bool provoking_vertex_last = false;
+			bool provoking_vertex_per_pipeline = false;
 			bool shader_draw_parameters = false;
 			bool shader_denorm_preserve_f32 = false;
 		} optional_features_support;
@@ -355,6 +356,7 @@ namespace vk
 		bool get_extended_device_fault_support() const { return pgpu->optional_features_support.extended_device_fault; }
 		bool get_texture_compression_bc_support() const { return pgpu->optional_features_support.texture_compression_bc; }
 		bool get_provoking_vertex_last_support() const { return pgpu->optional_features_support.provoking_vertex_last; }
+		bool get_provoking_vertex_per_pipeline_support() const { return pgpu->optional_features_support.provoking_vertex_per_pipeline; }
 		bool get_shader_draw_parameters_support() const { return pgpu->optional_features_support.shader_draw_parameters; }
 		bool get_shader_denorm_preserve_f32_support() const { return pgpu->optional_features_support.shader_denorm_preserve_f32; }
 

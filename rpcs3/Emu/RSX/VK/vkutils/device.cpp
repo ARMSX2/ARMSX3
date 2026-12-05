@@ -215,6 +215,19 @@ namespace vk
 		optional_features_support.extended_device_fault = !!device_fault_info.deviceFault;
 		optional_features_support.extended_dynamic_state = !!extended_dynamic_state_info.extendedDynamicState;
 		optional_features_support.provoking_vertex_last = !!provoking_vertex_info.provokingVertexLast;
+
+		// Whether a render pass may mix first- and last-vertex pipelines. Where it may not, the first
+		// pipeline bound in a pass sets the mode for every draw in it (MaliSX2 0.6).
+		if (optional_features_support.provoking_vertex_last)
+		{
+			VkPhysicalDeviceProvokingVertexPropertiesEXT provoking_vertex_props{};
+			provoking_vertex_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROVOKING_VERTEX_PROPERTIES_EXT;
+			VkPhysicalDeviceProperties2 props2{};
+			props2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+			props2.pNext = &provoking_vertex_props;
+			vkGetPhysicalDeviceProperties2(dev, &props2);
+			optional_features_support.provoking_vertex_per_pipeline = !!provoking_vertex_props.provokingVertexModePerPipeline;
+		}
 		optional_features_support.shader_draw_parameters = !!shader_draw_parameters_info.shaderDrawParameters;
 
 		// ARMSX3: Mali r44p1 faults on the attachment feedback loop path.
