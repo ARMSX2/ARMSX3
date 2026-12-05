@@ -164,6 +164,7 @@ struct CoreApi {
   int32_t (*usbPassedThrough)();
   const char *(*takeGameError)();
   bool (*zeroFgUnavailable)();
+  bool (*takeDriverHint)();
   void (*settingsBeginBatch)();
   void (*settingsEndBatch)();
   bool (*installSplitPkg)(JNIEnv *env, const int *fds, int count, long progressId);
@@ -352,6 +353,7 @@ struct CoreLibrary : CoreApi {
     result.usbPassedThrough = reinterpret_cast<decltype(usbPassedThrough)>(dlsym(handle, "_armsx3_usbPassedThrough"));
     result.takeGameError = reinterpret_cast<decltype(takeGameError)>(dlsym(handle, "_armsx3_takeGameError"));
     result.zeroFgUnavailable = reinterpret_cast<decltype(zeroFgUnavailable)>(dlsym(handle, "_armsx3_zeroFgUnavailable"));
+    result.takeDriverHint = reinterpret_cast<decltype(takeDriverHint)>(dlsym(handle, "_armsx3_takeDriverHint"));
     result.settingsSet = reinterpret_cast<decltype(settingsSet)>(dlsym(handle, "_armsx3_settingsSet"));
     result.xmbDecodeAudio = reinterpret_cast<decltype(xmbDecodeAudio)>(dlsym(handle, "_armsx3_xmbDecodeAudio"));
     result.xmbDecodePamAudio = reinterpret_cast<decltype(xmbDecodePamAudio)>(dlsym(handle, "_armsx3_xmbDecodePamAudio"));
@@ -2127,6 +2129,11 @@ Java_com_armsx3_core_ARMSX3_usbPassedThrough(JNIEnv *, jobject) {
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_armsx3_core_ARMSX3_zeroFgUnavailable(JNIEnv *, jobject) {
   return coreLib.zeroFgUnavailable && coreLib.zeroFgUnavailable() ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_armsx3_core_ARMSX3_takeDriverHint(JNIEnv *, jobject) {
+  return coreLib.takeDriverHint && coreLib.takeDriverHint() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jstring JNICALL

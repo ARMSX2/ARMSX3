@@ -5888,6 +5888,11 @@ open class MainActivityRuntime : ComponentActivity() {
                 if (eState.value != EmuState.STOPPED) {
                     if (gameError.isNotBlank()) com.armsx2.ui.emulation.GameErrorNotice.show(gameError)
 
+                    // Some of the game's graphics failed on Qualcomm's own driver: suggest Turnip
+                    if (withContext(Dispatchers.IO) { com.armsx3.Rpcs3Bridge.takeDriverHint() }) {
+                        com.armsx2.ui.emulation.GameErrorNotice.showDriverHint()
+                    }
+
                     // Off the main thread: peek_instance waits out a client being torn down
                     val invites = withContext(Dispatchers.IO) {
                         if (com.armsx3.Rpcs3Bridge.rpcnSignedIn()) com.armsx3.Rpcs3Bridge.rpcnGetInvites() else null

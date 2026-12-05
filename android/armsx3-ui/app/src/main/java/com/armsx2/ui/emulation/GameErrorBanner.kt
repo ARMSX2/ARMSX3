@@ -43,16 +43,38 @@ import com.armsx2.i18n.str
  * game is stopped or the banner is tapped away.
  */
 object GameErrorNotice {
-    /** The reason, its first line only, or null. */
+    /** The reason, its first line only, or null. [DRIVER_HINT] for the driver notice. */
     val reason = mutableStateOf<String?>(null)
+
+    /**
+     * Not an error: some of the game's graphics could not be built by Qualcomm's own driver, and
+     * their draws are skipped while the game runs on (VKProgramPipeline.cpp, program::try_link).
+     * Turnip builds them: LittleBigPlanet Karting stopped at its first loading screen on an
+     * Adreno 735 with driver 512.762, before such pipelines were skipped.
+     */
+    const val DRIVER_HINT = "\u0000driver-hint"
 
     /** With what the core gave (Rpcs3Bridge.takeGameError). On the main thread. */
     fun show(error: String) {
         val line = error.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: return
         // XMB mode tells it in the console's dialog, which plays the console's error sound itself.
-        if (reason.value == null && !com.armsx2.ui.xmb.XmbMode.active.value) MenuSfx.play(MenuSfx.Event.POPUP_OPEN)
+        if ((reason.value == null || reason.value == DRIVER_HINT) && !com.armsx2.ui.xmb.XmbMode.active.value) MenuSfx.play(MenuSfx.Event.POPUP_OPEN)
         reason.value = line
     }
+
+    /** Once per app run (Rpcs3Bridge.takeDriverHint). Never over an error. On the main thread. */
+    fun showDriverHint() {
+        if (reason.value != null) return
+        if (!com.armsx2.ui.xmb.XmbMode.active.value) MenuSfx.play(MenuSfx.Event.POPUP_OPEN)
+        reason.value = DRIVER_HINT
+    }
+
+    /** The I18n key of the title for [reason]. */
+    fun titleKey(reason: String?): String =
+        if (reason == DRIVER_HINT) "game.driverHint.title" else "game.error.title"
+
+    /** The line under ours: RPCS3's reason, or nothing for the driver notice. */
+    fun detail(reason: String?): String? = reason?.takeIf { it != DRIVER_HINT }
 
     fun clear() {
         reason.value = null
@@ -61,6 +83,7 @@ object GameErrorNotice {
     /** The I18n key of our line for [reason]: what to do about it, where there is something to say. */
     fun explanationKey(reason: String?): String = when {
         reason == null -> "game.error.other"
+        reason == DRIVER_HINT -> "game.driverHint.body"
         "RPCN" in reason -> "game.error.rpcn"
         // A GPU driver that caps how much vertex data one draw can read (VKVertexBuffers.cpp,
         // throw_vertex_view_limit). Old Mali drivers: a Mali-G76 on r26p0 stopped at the first screen.
@@ -76,6 +99,14 @@ fun GameErrorBanner() {
     // XMB mode: the console's error dialog in the XMB instead, unless no XMB could take it.
     if (com.armsx2.ui.xmb.XmbMode.active.value && com.armsx2.ui.xmb.xmbGameError(reason)) return
 
+    // The driver notice is not an error: it goes by itself after a while (an error stays until tapped)
+    androidx.compose.runtime.LaunchedEffect(reason) {
+        if (reason == GameErrorNotice.DRIVER_HINT) {
+            kotlinx.coroutines.delay(12_000)
+            if (GameErrorNotice.reason.value == GameErrorNotice.DRIVER_HINT) GameErrorNotice.clear()
+        }
+    }
+
     AnimatedVisibility(
         visible = reason != null,
         enter = fadeIn(tween(180)) + slideInVertically(tween(240)) { -it },
@@ -84,6 +115,7 @@ fun GameErrorBanner() {
         // Held separately so the exit animation still has something to draw after the state clears
         val shown = remember(reason) { reason }.orEmpty()
         val what = str(GameErrorNotice.explanationKey(shown))
+        val hint = shown == GameErrorNotice.DRIVER_HINT
 
         Surface(
             modifier = Modifier
@@ -93,18 +125,20 @@ fun GameErrorBanner() {
                 .clickable { GameErrorNotice.clear() },
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.8f)),
+            border = BorderStroke(1.dp, (if (hint) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error).copy(alpha = 0.8f)),
             shadowElevation = 14.dp,
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    str("game.error.title"),
+                    str(GameErrorNotice.titleKey(shown)),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.error,
+                    color = if (hint) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
                 Text(what, style = MaterialTheme.typography.bodyMedium)
-                Text(shown, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                GameErrorNotice.detail(shown)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

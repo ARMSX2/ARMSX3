@@ -289,6 +289,17 @@ namespace vk
 		op_flags flags,
 		const std::array<u32, 16>* vtx_spec)
 	{
+		// A failure of an earlier job on this thread that no callback took (a specialized pipeline's)
+		take_pipeline_failure();
+
+		// ARMSX3: a shader that did not compile (shader::try_compile) gets no pipeline; its draws
+		// are skipped
+		if (!modules[0] || !modules[1])
+		{
+			note_pipeline_failure();
+			return {};
+		}
+
 		VkPipelineShaderStageCreateInfo shader_stages[2] = {};
 		shader_stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
 		shader_stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
@@ -463,7 +474,16 @@ namespace vk
 
 		// ARMSX3: a game's draw programs, which only the RSX thread binds, take their descriptor
 		// sets from the shared pools (Android; see VKProgramPipeline.cpp)
-		auto program = int_compile_graphics_pipe(info, vs_inputs, fs_inputs, flags);
+		// ARMSX3: a pipeline the driver fails to create stops only its own draws, which are skipped,
+		// instead of the game (program::try_link). The program cache keeps the failure, so it is
+		// not tried again.
+		auto program = std::make_unique<glsl::program>(*m_device, info, vs_inputs, fs_inputs);
+		if (!program->try_link(m_pipeline_cache, flags & SEPARATE_SHADER_OBJECTS))
+		{
+			note_pipeline_failure();
+			return {};
+		}
+
 		program->use_shared_descriptor_pools();
 		return program;
 	}

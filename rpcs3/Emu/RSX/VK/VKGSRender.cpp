@@ -2772,7 +2772,9 @@ bool VKGSRender::load_program()
 
 		vk::leave_uninterruptible();
 
-		if (m_prog_buffer->check_cache_missed())
+		// ARMSX3: not for a pipeline that failed, whose draws are skipped for good
+		if (m_prog_buffer->check_cache_missed() &&
+			!(!m_program && m_vertex_prog && m_fragment_prog && vk::programs_failed(m_vertex_prog->id, m_fragment_prog->id)))
 		{
 			// Notify the user with HUD notification
 			if (g_cfg.misc.show_shader_compilation_hint)

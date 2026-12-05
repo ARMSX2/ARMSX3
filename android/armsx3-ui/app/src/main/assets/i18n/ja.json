@@ -896,6 +896,8 @@
  "game.error.rpcn": "PSN の状態が Simulated になっていますが、このゲームはオンラインに接続するため RPCN が必要です。設定の RPCN タブで PSN の状態を RPCN にしてサインインするか、Off にしてから、ゲームを起動し直してください。",
  "game.error.other": "ゲーム内メニューから終了して、起動し直してください。繰り返し起きる場合、原因は cache フォルダーの ARMSX3.log に記録されています。",
  "game.error.gpuLimit": "お使いのGPUドライバーには、ゲームが一度に描画できる量に上限があり、このゲームはそれを超えます。このドライバーでは ARMSX3 でこのゲームを動かせません。新しいGPUドライバーなら上限がなくなる場合があります。",
+ "game.driverHint.title": "一部のグラフィックをスキップしました",
+ "game.driverHint.body": "お使いのGPUドライバーでは、このゲームのグラフィックの一部を作成できなかったため、ARMSX3 はそれをスキップしてゲームを続けています。Turnip ドライバーなら通常は作成できます。設定の GPU Driver から選んでください。",
  "portal.menu.label": "トイポータル",
  "portal.figures": "フィギュア",
  "portal.add": "フィギュアファイルを追加",

@@ -896,6 +896,8 @@
  "game.error.rpcn": "Status PSN jest ustawiony na Simulated, a ta gra łączy się z siecią, co wymaga RPCN. W ustawieniach, na karcie RPCN, ustaw Status PSN na RPCN i zaloguj się albo ustaw go na Off, a potem uruchom grę ponownie.",
  "game.error.other": "Zamknij ją z menu w grze i uruchom ponownie. Jeśli to się powtarza, przyczyna jest w pliku ARMSX3.log w folderze cache.",
  "game.error.gpuLimit": "Twój sterownik GPU ogranicza, ile gra może narysować naraz, a ta gra potrzebuje więcej. ARMSX3 nie uruchomi jej z tym sterownikiem. Nowszy sterownik GPU może znieść ten limit.",
+ "game.driverHint.title": "Pominięto część grafiki",
+ "game.driverHint.body": "Twój sterownik GPU nie zdołał utworzyć części grafiki tej gry, więc ARMSX3 ją pomija, a gra działa dalej. Sterownik Turnip zwykle ją tworzy: wybierz go w GPU Driver w ustawieniach.",
  "portal.menu.label": "Portale na zabawki",
  "portal.figures": "Figurki",
  "portal.add": "Dodaj pliki figurek",

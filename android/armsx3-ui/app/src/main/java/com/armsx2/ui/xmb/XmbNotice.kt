@@ -264,7 +264,7 @@ private fun RemotePlayNote(u: Float, m: Metrics, font: FontFamily) {
 @Composable
 fun xmbGameError(reason: String?): Boolean {
     var missed by remember(reason) { mutableStateOf(false) }
-    val title = str("game.error.title")
+    val title = str(GameErrorNotice.titleKey(reason))
     val what = str(GameErrorNotice.explanationKey(reason))
     val ok = fw("explore_plugin_full", "msg_ok", "xmb.ok")
     LaunchedEffect(reason) {
@@ -286,7 +286,7 @@ fun xmbGameError(reason: String?): Boolean {
         }
         XmbSounds.play(XmbSounds.Sfx.ERROR)
         target.dialog = XmbController.Dialog(
-            listOf(title, what, reason).joinToString("\n"),
+            listOfNotNull(title, what, GameErrorNotice.detail(reason)).joinToString("\n"),
             listOf(XmbOption(ok) { GameErrorNotice.clear() }),
             onDismiss = { GameErrorNotice.clear() },
         )

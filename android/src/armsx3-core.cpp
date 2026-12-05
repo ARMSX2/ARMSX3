@@ -41,6 +41,7 @@
 #include "Emu/RSX/vertical_stretch.h"
 #include "Emu/RSX/GL/GLGSRender.h"
 #include "Emu/RSX/VK/VKGSRender.h"
+#include "Emu/RSX/VK/VKProgramPipeline.h"
 #include "Emu/RSX/VK/ZeroFG/VKZeroFG.h"
 #include "Emu/RSX/Core/RSXRendererFactory.h"
 #include "Emu/savestate_utils.hpp"
@@ -3874,6 +3875,15 @@ extern "C" const char *_armsx3_takeGameError() {
   std::lock_guard lock(s_game_error_mutex);
   result = std::exchange(s_game_error, {});
   return result.c_str();
+}
+
+// True once, the first time a game pipeline fails on Qualcomm's own driver (VKProgramPipeline.cpp,
+// program::try_link): its draws are skipped, and the app suggests a Turnip driver, which creates
+// them. Once per app run. Takes no lock.
+extern "C" bool _armsx3_takeDriverHint() {
+  static std::atomic<bool> given = false;
+  return vk::g_driver_hint_pending.exchange(false, std::memory_order_relaxed) &&
+         !given.exchange(true, std::memory_order_relaxed);
 }
 
 // True once ZeroFG, switched on, cannot run this session (VKZeroFG::Unavailable): the app then

@@ -6,12 +6,29 @@
 #include "vkutils/descriptors.h"
 #include "vkutils/ex.h"
 
+#include <atomic>
 #include <string>
 #include <vector>
 #include <variant>
 
 namespace vk
 {
+	// ARMSX3: game pipelines the driver failed to create this session, whose draws were skipped
+	// (glsl::program::try_link), and whether one failed on Qualcomm's own driver since the app last
+	// asked (_armsx3_takeDriverHint)
+	extern std::atomic<u32> g_skipped_pipelines;
+	extern std::atomic<bool> g_driver_hint_pending;
+
+	// Set on the compiling thread when a game pipeline is not created; read and cleared by the
+	// completion callback that runs next on the same thread (VKTraits::build_pipeline)
+	void note_pipeline_failure();
+	bool take_pipeline_failure();
+
+	// The vertex and fragment program pairs whose pipeline failed, so a draw skipped for that
+	// reason does not show the shader compilation hint as if it were still compiling
+	void note_failed_programs(u32 vp_id, u32 fp_id);
+	bool programs_failed(u32 vp_id, u32 fp_id);
+
 	namespace glsl
 	{
 		enum program_input_type : u32
@@ -126,6 +143,11 @@ namespace vk
 
 			VkShaderModule compile();
 
+			// ARMSX3: compile() for a game's vertex and fragment programs. A shader glslang rejects
+			// is logged and gives VK_NULL_HANDLE instead of stopping the game; the draws that need it
+			// are skipped (pipe_compiler::int_compile_graphics_pipe).
+			VkShaderModule try_compile();
+
 			void destroy();
 
 			const std::string& get_source() const;
@@ -228,6 +250,10 @@ namespace vk
 			~program();
 
 			program& link(VkPipelineCache pipeline_cache, bool separate_stages);
+
+			// ARMSX3: link() for a game's draw programs. A pipeline the driver fails to create is
+			// logged and returns false instead of stopping the game (a lost device still stops it).
+			bool try_link(VkPipelineCache pipeline_cache, bool separate_stages);
 			program& bind(const vk::command_buffer& cmd, VkPipelineBindPoint bind_point);
 
 			// ARMSX3: allocate this program's descriptor sets from the shared pools (Android). Only

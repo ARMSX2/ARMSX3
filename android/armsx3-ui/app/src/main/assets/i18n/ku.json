@@ -896,6 +896,8 @@
  "game.error.rpcn": "Rewşa PSN li ser Simulated e, û ev lîstik diçe ser înternetê, ku RPCN dixwaze. Di mîhengan de, di tabloya RPCN de, Rewşa PSN bike RPCN û têkeve, an bike Off, paşê lîstikê dîsa dest pê bike.",
  "game.error.other": "Wê ji menuya nav lîstikê bigire û dîsa dest pê bike. Heke dîsa çêbibe, sedem di ARMSX3.log de ye, di peldanka cache de.",
  "game.error.gpuLimit": "Driverê GPU yê te sînorekî datîne ser wê yekê ku lîstikek dikare bi carekê çiqasî xêz bike, û ev lîstik zêdetir dixwaze. ARMSX3 nikare wê bi vî driverî bixebitîne. Dibe ku driverekî GPU yê nûtir vî sînorî rake.",
+ "game.driverHint.title": "Hin grafîk hatin derbaskirin",
+ "game.driverHint.body": "Driverê GPU yê te nekarî hin grafîkên vê lîstikê ava bike, ji ber vê ARMSX3 wan derbas dike û lîstik berdewam dike. Driverekî Turnip bi gelemperî wan ava dike: di mîhengan de, di GPU Driver de yekî hilbijêre.",
  "portal.menu.label": "Portalên lîstokan",
  "portal.figures": "Fîgur",
  "portal.add": "Pelên fîguran zêde bike",

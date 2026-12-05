@@ -896,6 +896,8 @@
  "game.error.rpcn": "PSN 狀態設為 Simulated，而這個遊戲會連線，連線需要 RPCN。請在設定的 RPCN 分頁中把 PSN 狀態設為 RPCN 並登入，或設為 Off，然後重新啟動遊戲。",
  "game.error.other": "請從遊戲內選單關閉遊戲後重新啟動。如果反覆發生，原因記錄在 cache 資料夾的 ARMSX3.log 中。",
  "game.error.gpuLimit": "您的顯示卡驅動限制了遊戲一次能繪製的量，而這款遊戲需要更多。使用這個驅動，ARMSX3 無法執行它。較新的顯示卡驅動或許能解除這個限制。",
+ "game.driverHint.title": "已略過部分畫面",
+ "game.driverHint.body": "您的顯示卡驅動無法產生這款遊戲的部分畫面，因此 ARMSX3 會略過它們，遊戲繼續執行。Turnip 驅動通常可以產生：請在設定的 GPU Driver 中選擇一個。",
  "portal.menu.label": "玩具傳送門",
  "portal.figures": "角色",
  "portal.add": "新增角色檔案",

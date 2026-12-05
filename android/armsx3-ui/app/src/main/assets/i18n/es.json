@@ -896,6 +896,8 @@
  "game.error.rpcn": "El Estado de PSN está en Simulated y este juego se conecta a internet, lo que requiere RPCN. En los ajustes, pestaña RPCN, pon el Estado de PSN en RPCN e inicia sesión, o ponlo en Off, y vuelve a iniciar el juego.",
  "game.error.other": "Ciérralo desde el menú del juego y vuelve a iniciarlo. Si vuelve a pasar, el motivo está en ARMSX3.log, en la carpeta cache.",
  "game.error.gpuLimit": "Tu controlador de GPU limita cuánto puede dibujar un juego de una vez, y este juego necesita más. ARMSX3 no puede ejecutarlo con este controlador. Un controlador de GPU más reciente podría quitar el límite.",
+ "game.driverHint.title": "Se omitieron algunos gráficos",
+ "game.driverHint.body": "Tu controlador de GPU no pudo crear algunos gráficos de este juego, así que ARMSX3 los omite y el juego sigue funcionando. Un controlador Turnip suele crearlos: elige uno en GPU Driver, en los ajustes.",
  "portal.menu.label": "Portales de juguetes",
  "portal.figures": "Figuras",
  "portal.add": "Añadir archivos de figuras",

@@ -338,6 +338,9 @@ class ARMSX3 {
     /** True once ZeroFG, switched on, cannot run this session (no device B, a failed open for good). */
     external fun zeroFgUnavailable(): Boolean
 
+    /** True once per app run, the first time a game pipeline fails on Qualcomm's own driver (GameErrorNotice.showDriverHint). */
+    external fun takeDriverHint(): Boolean
+
     /** Coalesce the config file writes of every settingsSet until [settingsEndBatch]. */
     external fun settingsBeginBatch()
     external fun settingsEndBatch()

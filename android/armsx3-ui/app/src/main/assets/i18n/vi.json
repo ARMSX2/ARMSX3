@@ -896,6 +896,8 @@
  "game.error.rpcn": "Trạng thái PSN đang là Simulated, mà trò chơi này kết nối trực tuyến nên cần RPCN. Trong cài đặt, thẻ RPCN, đặt Trạng thái PSN thành RPCN rồi đăng nhập, hoặc đặt thành Off, rồi khởi động lại trò chơi.",
  "game.error.other": "Hãy đóng trò chơi từ menu trong game rồi khởi động lại. Nếu vẫn tiếp tục xảy ra, nguyên nhân nằm trong ARMSX3.log ở thư mục cache.",
  "game.error.gpuLimit": "Trình điều khiển GPU của bạn giới hạn lượng một trò chơi có thể vẽ cùng lúc, và trò chơi này cần nhiều hơn. ARMSX3 không thể chạy trò chơi này với trình điều khiển này. Trình điều khiển GPU mới hơn có thể gỡ bỏ giới hạn đó.",
+ "game.driverHint.title": "Đã bỏ qua một số đồ họa",
+ "game.driverHint.body": "Trình điều khiển GPU của bạn không tạo được một số đồ họa của trò chơi này, nên ARMSX3 bỏ qua chúng và trò chơi vẫn chạy tiếp. Trình điều khiển Turnip thường tạo được: hãy chọn một cái trong GPU Driver ở phần cài đặt.",
  "portal.menu.label": "Cổng đồ chơi",
  "portal.figures": "Nhân vật",
  "portal.add": "Thêm tệp nhân vật",

@@ -782,7 +782,8 @@ void VKVertexProgram::Compile()
 {
 	if (g_cfg.video.log_programs)
 		fs::write_file(fs::get_cache_dir() + "shaderlog/VertexProgram" + std::to_string(id) + ".spirv", fs::rewrite, shader.get_source());
-	handle = shader.compile();
+	// ARMSX3: a shader that fails to compile skips its draws instead of stopping the game
+	handle = shader.try_compile();
 }
 
 void VKVertexProgram::Delete()

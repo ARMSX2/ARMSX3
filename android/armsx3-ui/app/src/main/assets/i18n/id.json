@@ -896,6 +896,8 @@
  "game.error.rpcn": "Status PSN diatur ke Simulated, dan game ini terhubung ke internet, yang memerlukan RPCN. Di pengaturan, tab RPCN, atur Status PSN ke RPCN lalu masuk, atau atur ke Off, lalu jalankan game lagi.",
  "game.error.other": "Tutup dari menu dalam game lalu jalankan lagi. Jika terus terjadi, penyebabnya ada di ARMSX3.log dalam folder cache.",
  "game.error.gpuLimit": "Driver GPU Anda membatasi seberapa banyak yang bisa digambar game sekaligus, dan game ini butuh lebih dari itu. ARMSX3 tidak bisa menjalankannya dengan driver ini. Driver GPU yang lebih baru mungkin menghapus batas itu.",
+ "game.driverHint.title": "Beberapa grafis dilewati",
+ "game.driverHint.body": "Driver GPU Anda tidak bisa membuat sebagian grafis game ini, jadi ARMSX3 melewatinya dan game tetap berjalan. Driver Turnip biasanya bisa membuatnya: pilih salah satu di GPU Driver pada pengaturan.",
  "portal.menu.label": "Portal mainan",
  "portal.figures": "Figur",
  "portal.add": "Tambah berkas figur",

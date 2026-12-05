@@ -896,6 +896,8 @@
  "game.error.rpcn": "PSN 状态设为 Simulated，而这个游戏会联网，联网需要 RPCN。请在设置的 RPCN 标签页中把 PSN 状态设为 RPCN 并登录，或设为 Off，然后重新启动游戏。",
  "game.error.other": "请从游戏内菜单关闭游戏后重新启动。如果反复出现，原因记录在 cache 文件夹的 ARMSX3.log 中。",
  "game.error.gpuLimit": "您的显卡驱动限制了游戏一次能绘制的量，而这款游戏需要更多。使用这个驱动，ARMSX3 无法运行它。更新的显卡驱动或许能解除这个限制。",
+ "game.driverHint.title": "已跳过部分画面",
+ "game.driverHint.body": "您的显卡驱动无法生成这款游戏的部分画面，因此 ARMSX3 会跳过它们，游戏继续运行。Turnip 驱动通常可以生成：请在设置的 GPU Driver 中选择一个。",
  "portal.menu.label": "玩具传送门",
  "portal.figures": "角色",
  "portal.add": "添加角色文件",

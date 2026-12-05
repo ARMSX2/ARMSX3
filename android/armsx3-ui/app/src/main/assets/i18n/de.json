@@ -896,6 +896,8 @@
  "game.error.rpcn": "Der PSN-Status steht auf Simulated, und dieses Spiel geht online, wofür RPCN nötig ist. Stellen Sie in den Einstellungen im Tab RPCN den PSN-Status auf RPCN und melden Sie sich an, oder stellen Sie ihn auf Off, und starten Sie das Spiel neu.",
  "game.error.other": "Schließen Sie es über das Menü im Spiel und starten Sie es neu. Passiert es wieder, steht der Grund in ARMSX3.log im Ordner cache.",
  "game.error.gpuLimit": "Ihr GPU-Treiber begrenzt, wie viel ein Spiel auf einmal zeichnen kann, und dieses Spiel braucht mehr. ARMSX3 kann es mit diesem Treiber nicht ausführen. Ein neuerer GPU-Treiber hebt die Grenze vielleicht auf.",
+ "game.driverHint.title": "Einige Grafiken wurden übersprungen",
+ "game.driverHint.body": "Ihr GPU-Treiber konnte einige Grafiken dieses Spiels nicht erstellen. ARMSX3 überspringt sie, und das Spiel läuft weiter. Ein Turnip-Treiber erstellt sie meist: Wählen Sie einen unter GPU Driver in den Einstellungen.",
  "portal.menu.label": "Spielzeugportale",
  "portal.figures": "Figuren",
  "portal.add": "Figurendateien hinzufügen",

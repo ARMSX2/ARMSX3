@@ -1642,6 +1642,11 @@ object Rpcs3Bridge {
     fun takeGameError(): String =
         runCatching { ARMSX3.instance.takeGameError() }.getOrDefault("")
 
+    /** True once, when a game pipeline failed on Qualcomm's own driver (GameErrorNotice.showDriverHint). */
+    @JvmStatic
+    fun takeDriverHint(): Boolean =
+        runCatching { ARMSX3.instance.takeDriverHint() }.getOrDefault(false)
+
     /** One key transition for cellKb. See ARMSX3.keyboardKey. */
     @JvmStatic
     fun keyboardKey(androidKeyCode: Int, unicode: Int, pressed: Boolean): Boolean =
