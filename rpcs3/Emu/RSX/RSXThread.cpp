@@ -2322,7 +2322,10 @@ namespace rsx
 
 	void thread::on_frame_end(context* ctx, u32 buffer, bool forced)
 	{
-		prof::set_enabled(g_cfg.video.rsx_profiler.get());
+		// ARMSX3_RSX_PROFILER=1 in driver_env.txt turns it on without going through the settings,
+		// for a test run. Read once: driver_env.txt is parsed before the first frame.
+		static const bool s_prof_env = [] { const char* v = std::getenv("ARMSX3_RSX_PROFILER"); return v && *v == '1'; }();
+		prof::set_enabled(s_prof_env || g_cfg.video.rsx_profiler.get());
 		prof::tick_frame();
 
 		bool pause_emulator = false;
