@@ -2125,6 +2125,18 @@ void VKGSRender::clear()
 		// A fast clear needs the mask to cover every channel of the format
 		const bool use_fast_clear = info.color_mask_full;
 
+		// A clear inside the open pass writes like a draw: reads of these targets made earlier in the
+		// pass with their barrier left out must be ordered first (render_target::post_texture_barrier)
+		vk::g_draw_write_channels = 0xF;
+		for (const auto& index : res()->surface_cache.m_bound_render_target_ids)
+		{
+			auto* surface = res()->surface_cache.m_bound_render_targets[index].second;
+			if (surface->selfread_reads_unordered_with_this_write(*m_current_command_buffer))
+			{
+				surface->post_texture_barrier(*m_current_command_buffer);
+			}
+		}
+
 		if (!use_fast_clear || !full_frame)
 		{
 			// If we're not clobber all the memory, a barrier is required

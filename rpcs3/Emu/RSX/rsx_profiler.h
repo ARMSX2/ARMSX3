@@ -510,6 +510,8 @@ namespace rsx::prof
 		selfread_kept_new_pass,    // kept: a different pass instance from the one after the last barrier
 		selfread_kept_written,     // kept: an earlier draw or clear wrote a channel the shader reads
 		selfread_kept_draw_writes, // kept: this draw itself writes a channel the shader reads
+		selfread_post_barrier_elided, // post barrier left out: the draw writes none of the channels read (MaliSX2)
+		selfread_post_barrier_owed,   // a left-out post barrier issued later, before a write to a read channel
 		selfread_bucket_count
 	};
 	extern u64 g_selfread[selfread_bucket_count];

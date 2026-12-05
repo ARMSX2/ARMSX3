@@ -1859,6 +1859,9 @@ bool VKGSRender::end_draw()
 		// is the most expensive thing available. Unscoped it read as flat per-draw setup cost.
 		RSX_PROF_SCOPE(wr_barrier);
 
+		// For the write-after-read ordering of elided self-reads (render_target::post_texture_barrier)
+		vk::g_draw_write_channels = vk::selfread_mode() == vk::selfread_mode_t::elide ? get_draw_color_write_channels() : 0xF;
+
 		if (auto ds = std::get<1>(res()->surface_cache.m_bound_depth_stencil))
 		{
 			ds->write_barrier(*m_current_command_buffer);

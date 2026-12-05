@@ -82,6 +82,8 @@ namespace vk
 		bool alpha_kill = false;
 	};
 	extern const selfread_hint_t* g_selfread_hint;
+	// The colour channels the draw being set up writes (VKGSRender::end_draw), 0xF when unknown
+	extern u8 g_draw_write_channels;
 
 	struct drawable_surface_t : public viewable_image
 	{
@@ -130,6 +132,21 @@ namespace vk
 		// texture barrier, and the pass instance that began after it; elision holds only inside that one.
 		u8 selfread_written = 0xF;
 		u64 selfread_pass_serial = 0;
+		// Channels this target's self-reads read in pass instance selfread_read_serial (MaliSX2).
+		// A write to one of them later in that pass must wait for the reads (write-after-read).
+		u8 selfread_read_channels = 0;
+		u64 selfread_read_serial = 0;
+		u8 selfread_last_channels = 0xF;
+		void note_selfread(u64 serial, u8 channels)
+		{
+			if (serial != selfread_read_serial)
+			{
+				selfread_read_serial = serial;
+				selfread_read_channels = 0;
+			}
+			selfread_read_channels |= channels;
+		}
+		bool selfread_reads_unordered_with_this_write(vk::command_buffer& cmd) const;
 
 		using drawable_surface_t::drawable_surface_t;
 

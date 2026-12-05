@@ -687,6 +687,7 @@ namespace rsx::prof
 		"draws", "colour exact", "colour nearest", "colour filtered", "depth",
 		"barrier colour", "barrier depth", "barrier skipped", "post barrier", "barrier elided",
 		"kept: read kind", "kept: layout", "kept: new pass", "kept: written before", "kept: draw writes it",
+		"post barrier elided", "post barrier owed",
 	};
 	u64 g_flush_sites[flush_site_count] = {};
 	const char* g_flush_site_names[flush_site_count] = {

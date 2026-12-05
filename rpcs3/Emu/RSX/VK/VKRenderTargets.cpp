@@ -865,6 +865,7 @@ namespace vk
 	}
 
 	const selfread_hint_t* g_selfread_hint = nullptr;
+	u8 g_draw_write_channels = 0xF;
 
 	// Components (x=1, y=2, z=4, w=8) of the sampled value that the fragment program uses from texture unit
 	// `unit`: the write masks of every texture instruction on that unit. A texture instruction writes the
@@ -993,6 +994,7 @@ namespace vk
 
 		const auto* view = get_view(hint->remap, VK_IMAGE_ASPECT_COLOR_BIT);
 		const u8 channels = get_view_channels(components, view->info.components);
+		selfread_last_channels = channels;
 		if (selfread_written & channels)
 		{
 			return kept(rsx::prof::selfread_kept_written);
@@ -1021,11 +1023,15 @@ namespace vk
 			return;
 		}
 
+		selfread_last_channels = 0xF;
 		if (!is_depth_surface() && can_elide_selfread_barrier(cmd, optimal_layout))
 		{
 			// Counted as a barrier so the per-draw write barriers do not take it for a read left unordered
 			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_selfread[rsx::prof::selfread_barrier_elided]++;
 			m_cyclic_ref_tracker.on_insert_texture_barrier();
+
+			bool began_cleared = false;
+			note_selfread(vk::get_open_renderpass_serial(cmd, began_cleared), selfread_last_channels);
 			return;
 		}
 
@@ -1055,6 +1061,13 @@ namespace vk
 		selfread_written = 0;
 		selfread_pass_serial = vk::get_next_renderpass_serial();
 
+		// The read itself lands in the pass that begins next. Channels from the hint when there is
+		// one (computed by can_elide_selfread_barrier), all four when the read is of an unknown kind.
+		if (!is_depth_surface())
+		{
+			note_selfread(selfread_pass_serial, selfread_last_channels);
+		}
+
 		if (is_framebuffer_read_only)
 		{
 			m_cyclic_ref_tracker.allow_skip();
@@ -1071,6 +1084,24 @@ namespace vk
 			// Barrier ellided if triggered by a chain of cyclic references with no actual writes
 			m_cyclic_ref_tracker.reset();
 			return;
+		}
+
+		// MaliSX2, self-read elision on: the reads this pass made of this target need ordering only
+		// against writes to the channels they read. Any other channel the store writes back holds
+		// the value it loaded, so a texel read anywhere comes back the same. If this draw writes none
+		// of the read channels, the barrier (and the pass end it brings) is left out; a later draw
+		// that does write one gets it then (memory_barrier, selfread_reads_unordered_with_this_write).
+		if (!is_depth_surface() && vk::selfread_mode() == vk::selfread_mode_t::elide &&
+			vk::get_current_renderer()->get_malisx2())
+		{
+			bool began_cleared = false;
+			const u64 serial = vk::get_open_renderpass_serial(cmd, began_cleared);
+			if (serial && serial == selfread_read_serial && !(g_draw_write_channels & selfread_read_channels))
+			{
+				if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_selfread[rsx::prof::selfread_post_barrier_elided]++;
+				m_cyclic_ref_tracker.reset();
+				return;
+			}
 		}
 
 		VkPipelineStageFlags src_stage, dst_stage;
@@ -1095,7 +1126,22 @@ namespace vk
 		vk::insert_image_memory_barrier(cmd, value, current_layout, current_layout,
 			src_stage, dst_stage, src_access, dst_access, { aspect(), 0, 1, 0, 1 });
 
+		// Every read so far is ordered before what follows
+		selfread_read_channels = 0;
 		m_cyclic_ref_tracker.reset();
+	}
+
+	bool render_target::selfread_reads_unordered_with_this_write(vk::command_buffer& cmd) const
+	{
+		if (is_depth_surface() || !selfread_read_channels || !(g_draw_write_channels & selfread_read_channels) ||
+			vk::selfread_mode() != vk::selfread_mode_t::elide || !vk::get_current_renderer()->get_malisx2())
+		{
+			return false;
+		}
+
+		bool began_cleared = false;
+		const u64 serial = vk::get_open_renderpass_serial(cmd, began_cleared);
+		return serial && serial == selfread_read_serial;
 	}
 
 	void render_target::reset_surface_counters()
@@ -1149,6 +1195,14 @@ namespace vk
 		if (!value)
 		{
 			unspill(cmd);
+		}
+
+		if (access == rsx::surface_access::shader_write && selfread_reads_unordered_with_this_write(cmd))
+		{
+			// A skipped post-read barrier is owed now: this draw writes a channel read earlier in the pass
+			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_selfread[rsx::prof::selfread_post_barrier_owed]++;
+			m_cyclic_ref_tracker.reset();
+			post_texture_barrier(cmd);
 		}
 
 		if (access == rsx::surface_access::shader_write && m_cyclic_ref_tracker.is_enabled())
