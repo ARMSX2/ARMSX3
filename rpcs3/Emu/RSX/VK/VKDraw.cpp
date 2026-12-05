@@ -59,11 +59,40 @@ namespace vk
 		}
 	}
 
+	// MaliSX2: a render target that an earlier pass drew, sampled by a fragment shader while another
+	// pass is open, needs no barrier and no layout change. The earlier pass's writes were made
+	// readable when it ended (vk::end_renderpass), and the driver keeps no layouts. Recording the
+	// transition would only end the open pass: one tile store and reload of every attachment.
+	// Not for a target of the open pass (that is a self-read), vertex-stage reads, or MSAA.
+	bool malisx2_read_needs_no_transition(const vk::command_buffer& cmd, const vk::image* raw, VkPipelineStageFlags dst_stage, const vk::framebuffer_holder* draw_fbo)
+	{
+		if (dst_stage != VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT || raw->samples() > 1 || !draw_fbo)
+		{
+			return false;
+		}
+
+		if (!vk::get_current_renderer()->get_malisx2() || vk::get_open_renderpass_framebuffer(cmd) != draw_fbo->value)
+		{
+			return false;
+		}
+
+		for (const auto& att : draw_fbo->attachments)
+		{
+			if (att->image() == raw)
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	void validate_image_layout_for_read_access(
 		vk::command_buffer& cmd,
 		vk::image_view* view,
 		VkPipelineStageFlags dst_stage,
-		const rsx::sampled_image_descriptor_base* sampler_state)
+		const rsx::sampled_image_descriptor_base* sampler_state,
+		const vk::framebuffer_holder* draw_fbo = nullptr)
 	{
 		switch (auto raw = view->image(); +raw->current_layout)
 		{
@@ -84,6 +113,13 @@ namespace vk
 			if (sampler_state->is_cyclic_reference) [[ unlikely ]]
 			{
 				// Nothing to do
+				break;
+			}
+
+			if (malisx2_read_needs_no_transition(cmd, raw, dst_stage, draw_fbo))
+			{
+				raw->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+				if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_rp_sites_saved++;
 				break;
 			}
 
@@ -121,6 +157,13 @@ namespace vk
 			ensure(sampler_state->upload_context == rsx::texture_upload_context::framebuffer_storage);
 			if (!sampler_state->is_cyclic_reference) [[ likely ]]
 			{
+				if (malisx2_read_needs_no_transition(cmd, raw, dst_stage, draw_fbo))
+				{
+					raw->current_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+					if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_rp_sites_saved++;
+					break;
+				}
+
 				// Standard pre-read barrier.
 				raw->change_layout(cmd, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 				break;
@@ -1037,7 +1080,7 @@ bool VKGSRender::bind_texture_env()
 			}
 			else
 			{
-				validate_image_layout_for_read_access(*m_current_command_buffer, view, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, sampler_state);
+				validate_image_layout_for_read_access(*m_current_command_buffer, view, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, sampler_state, m_draw_fbo);
 			}
 		}
 
@@ -1341,7 +1384,7 @@ bool VKGSRender::bind_interpreter_texture_env()
 
 		if (primary_view == view)
 		{
-			validate_image_layout_for_read_access(*m_current_command_buffer, view, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, sampler_state);
+			validate_image_layout_for_read_access(*m_current_command_buffer, view, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, sampler_state, m_draw_fbo);
 		}
 
 		const int offsets[] = { 0, 16, 48, 32 };

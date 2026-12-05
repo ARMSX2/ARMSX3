@@ -672,6 +672,22 @@ namespace vk
 
 		vkCmdEndRenderPass(cmd);
 
+		// MaliSX2: everything this pass wrote to its attachments is made readable by fragment shaders
+		// of later passes, here, once. Sampling a target that an earlier pass drew then needs no
+		// barrier of its own, so binding it as a texture no longer ends whatever pass is open
+		// (VKDraw.cpp, validate_image_layout_for_read_access). The driver keeps no image layouts
+		// (bmd, 12-05), so leaving the layout transition out costs nothing on it.
+		if (vk::get_current_renderer()->get_malisx2())
+		{
+			VkMemoryBarrier barrier = { .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+			barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+			barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+			vkCmdPipelineBarrier(cmd,
+				VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+				VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+				0, 1, &barrier, 0, nullptr, 0, nullptr);
+		}
+
 		// After the pass ends, so the tile store it triggers is charged to the region.
 		vk::get_gpu_timer().end(cmd, vk::gpu_timer::region::draw);
 
@@ -688,6 +704,12 @@ namespace vk
 	u64 get_next_renderpass_serial()
 	{
 		return g_renderpass_serial + 1;
+	}
+
+	VkFramebuffer get_open_renderpass_framebuffer(const vk::command_buffer& cmd)
+	{
+		const auto& active = g_current_renderpass[cmd];
+		return active.pass != VK_NULL_HANDLE ? active.fbo : VK_NULL_HANDLE;
 	}
 
 	bool is_renderpass_open(const vk::command_buffer& cmd)

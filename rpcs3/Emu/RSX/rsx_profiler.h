@@ -486,6 +486,8 @@ namespace rsx::prof
 	// tiler, so the distribution decides what is worth batching or deferring.
 	inline constexpr u32 rp_site_count = 20;
 	extern u64 g_rp_sites[rp_site_count];
+	// Texture binds that would have ended the pass for a layout change and did not (MaliSX2)
+	extern u64 g_rp_sites_saved;
 	extern const char* g_rp_site_names[rp_site_count];
 
 	// Draws that sample a render target that is still bound (a self-read), and what kind of read

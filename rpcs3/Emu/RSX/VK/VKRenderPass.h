@@ -43,6 +43,9 @@ namespace vk
 	// The serial the next pass instance to begin will get
 	u64 get_next_renderpass_serial();
 
+	// The framebuffer of the pass open on this command buffer, VK_NULL_HANDLE when none is open
+	VkFramebuffer get_open_renderpass_framebuffer(const vk::command_buffer& cmd);
+
 	using renderpass_op_callback_t = std::function<void(const vk::command_buffer&, VkRenderPass, VkFramebuffer)>;
 	void renderpass_op(const vk::command_buffer& cmd, const renderpass_op_callback_t& op);
 }

@@ -659,6 +659,7 @@ namespace rsx::prof
 	u64 g_access_violations = 0;
 	std::atomic<u64> g_access_violation_tsc{0};
 	u64 g_rp_sites[rp_site_count] = {};
+	u64 g_rp_sites_saved = 0;
 	const char* g_rp_site_names[rp_site_count] = {
 		"query begin",       // VKDraw, strict query scopes
 		"pass mismatch",     // VKDraw, next draw needs a different pass
@@ -2211,6 +2212,11 @@ namespace rsx::prof
 						g_rp_site_names[i], static_cast<double>(g_rp_sites[i]) / frames);
 				}
 				fmt::append(report, "\n\trp closes/frame %s", sites.empty() ? "none" : sites);
+				if (g_rp_sites_saved)
+				{
+					fmt::append(report, "\n\trp closes saved %.1f/frame (texture binds with no layout change)",
+						static_cast<double>(g_rp_sites_saved) / frames);
+				}
 			}
 
 			{
@@ -2502,6 +2508,7 @@ namespace rsx::prof
 		g_mprotect_bytes = 0;
 		g_access_violations = 0;
 		for (auto& c : g_rp_sites) c = 0;
+		g_rp_sites_saved = 0;
 		for (auto& c : g_selfread) c = 0;
 		for (auto& c : g_pass_draws) c = 0;
 		for (auto& c : g_pass_vertices) c = 0;
