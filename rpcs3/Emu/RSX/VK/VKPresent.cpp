@@ -2020,6 +2020,32 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 		RSX(m_ctx)->display_ctrl().evaluate_cpu_usage_reduction_limits();
 	}
 
+	// Send the frame's rendering to the GPU before the swapchain image is acquired.
+	//
+	// The submit that carries the present copy waits on the acquire semaphore, and a semaphore wait
+	// holds every command of its submit at the stages it names, not just the ones that touch the
+	// swapchain image. Nothing flushed this title's frame earlier, so all of its draws went out in
+	// that one submit and waited for the display to give an image back. On MaliSX2's job manager
+	// (arch 7 and 9) a wait that includes the transfer stage holds both the vertex/tiler and the
+	// fragment jobs (malisx2 src/vk/mali_jm_queue.c), so the GPU could not start a frame before the
+	// display released an image and frames stopped overlapping: Pinball on a G57 spent 14 ms of each
+	// flip blocked and ran at 39 fps where the system driver ran at 60. Submitted here, the draws run
+	// while we acquire, and only the present copy waits. One extra submit a frame.
+	//
+	// MaliSX2 only until it is measured elsewhere. ARMSX3_SPLIT_PRESENT=1 turns it on for every
+	// driver, =0 turns it off.
+	static const int s_split_present = []
+	{
+		const char* env = std::getenv("ARMSX3_SPLIT_PRESENT");
+		return env && (env[0] == '0' || env[0] == '1') ? env[0] - '0' : -1;
+	}();
+
+	if ((s_split_present == 1 || (s_split_present == -1 && m_device->get_malisx2())) &&
+		!m_swapchain->is_headless() && !m_swapchain->is_offscreen())
+	{
+		flush_command_queue();
+	}
+
 	// Prepare surface for new frame. Set no timeout here so that we wait for the next image if need be
 	ensure(m_current_frame->present_image == umax);
 	ensure(m_current_frame->swap_command_buffer == nullptr);
