@@ -78,6 +78,7 @@
   "Net@@PSN status": "RPCN connects supported games to the RPCN server in place of PSN. Simulated fakes a PSN connection, but using PSN features may cause errors or crashes, and it is only in custom configurations.",
   "Net@@UPNP Enabled": "Turns on UPnP, which opens the game's network ports on your router automatically if the router has UPnP turned on.",
   "Savestate@@Compatible Savestate Mode": "Makes SPU emulation favor savestate compatibility, which may cost a little speed. When off, some games may refuse savestates and log an SPU pause error.",
+  "Savestate@@Include Game Cache": "Leaving the game's cache out makes savestates smaller, but a savestate may not match a cache that changed after it was made.",
   "Savestate@@Start Paused": "Loads savestates paused on the first frame, so you can get ready before the action starts.",
   "Savestate@@Suspend Emulation Savestate Mode": "Works like hibernation: saving quits the game, and a loaded savestate is hidden so it can't be reused to cheat. The file is ignored, not deleted, and can be relaunched by hand.",
   "System@@Date Format": "Sets the PS3's date format.",

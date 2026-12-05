@@ -1821,10 +1821,20 @@ game_boot_result Emulator::Load(const std::string& title_id, bool is_disc_patch,
 			reserved_count -= (header.flag_versions_is_following_data ? 0 : 1);
 			reserved_count -= (contains_version ? 0 : 1);
 
+#ifdef __APPLE__
+			// The first reserved byte is 1 when the state was saved without the game's cache folder
+			const u8 hdd1_left_out = m_ar->pop<u8>();
+
+			if (hdd1_left_out > 1 || !load_and_check_reserved(*m_ar, reserved_count - 1))
+			{
+				return game_boot_result::savestate_version_unsupported;
+			}
+#else
 			if (!load_and_check_reserved(*m_ar, reserved_count))
 			{
 				return game_boot_result::savestate_version_unsupported;
 			}
+#endif
 
 			argv.clear();
 			klic.clear();
@@ -1907,7 +1917,25 @@ game_boot_result Emulator::Load(const std::string& title_id, bool is_disc_patch,
 			if (!hdd1.empty())
 			{
 				hdd1 = rpcs3::utils::get_hdd1_dir() + "caches/" + hdd1 + "/";
+#ifdef __APPLE__
+				if (hdd1_left_out)
+				{
+					// load_tar would wipe the cache on disk, and the game's restored files point into it
+					if (const usz size = m_ar->pop<usz>(); size != 0)
+					{
+						fmt::throw_exception("Savestate saved without the HDD1 cache holds a TAR (size=0x%x, path='%s', ar: %s)", size, hdd1, *m_ar);
+					}
+
+					fs::write_file<true>(get_syscache_state_corruption_indicator_file_path(hdd1), fs::write_new);
+					sys_log.success("Kept the contents of directory '%s' that are on disk", hdd1);
+				}
+				else
+				{
+					load_tar(hdd1, get_syscache_state_corruption_indicator_file_path(hdd1));
+				}
+#else
 				load_tar(hdd1, get_syscache_state_corruption_indicator_file_path(hdd1));
+#endif
 			}
 
 			for (const std::string hdd0_game = rpcs3::utils::get_hdd0_dir() + "game/";;)
@@ -4490,6 +4518,11 @@ void Emulator::Kill(bool allow_autoexit, bool savestate, savestate_stage* save_s
 				read_used_savestate_versions(); // Reset version data
 				USING_SERIALIZATION_VERSION(global_version);
 
+#ifdef __APPLE__
+				// Read once so the header flag and the HDD1 section agree
+				const u8 hdd1_left_out = !g_cfg.savestate.include_game_cache;
+
+#endif
 				// Avoid duplicating TAR object memory because it can be very large
 				auto save_tar = [&](const std::string& path)
 				{
@@ -4532,10 +4565,22 @@ void Emulator::Kill(bool allow_autoexit, bool savestate, savestate_stage* save_s
 
 					ar(std::string(path.substr(path.find_last_of(fs::delim) + 1)));
 
+#ifdef __APPLE__
+					if (!_path.empty() && hdd1_left_out)
+					{
+						ar(usz{});
+						sys_log.success("Left the contents of directory '%s' out of the savestate", _path);
+					}
+					else if (!_path.empty())
+					{
+						save_tar(_path);
+					}
+#else
 					if (!_path.empty())
 					{
 						save_tar(_path);
 					}
+#endif
 				};
 
 				auto save_hdd0 = [&]()
@@ -4583,7 +4628,12 @@ void Emulator::Kill(bool allow_autoexit, bool savestate, savestate_stage* save_s
 				ar(GetTitleAndTitleID());
 				ar(std::string{}); // Possible user note
 
+#ifdef __APPLE__
+				ar(u8{hdd1_left_out});
+				ar(std::array<u8, 31>{}); // Reserved for future use
+#else
 				ar(std::array<u8, 32>{}); // Reserved for future use
+#endif
 
 				// Game mounted from archive
 				if (m_path.starts_with(iso_device::virtual_device_name + "/"))
