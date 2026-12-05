@@ -99,6 +99,14 @@ namespace vk
 			m_cs = m_properties.state.cs;
 			m_cs.pAttachments = m_properties.state.att_state;
 
+			// MaliSX2: same as VKPipelineCompiler.cpp, so a pass's draws all read in one order.
+			if (const auto* render_dev = vk::get_current_renderer();
+				render_dev && render_dev->get_rasterization_order_color_support() &&
+				vk::renderpass_has_input_attachments(m_properties.renderpass_key))
+			{
+				m_cs.flags |= VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
+			}
+
 			m_ts = {};
 			m_ts.sType = VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO;
 

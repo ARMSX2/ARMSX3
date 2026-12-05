@@ -418,9 +418,28 @@ namespace vk
 		subpass.pColorAttachments = attachment_count? attachment_references.data() : nullptr;
 		subpass.pDepthStencilAttachment = depth_format? &attachment_references.back() : nullptr;
 
+		// MaliSX2 (see device.h). Every subpass dependency here, self-dependencies included, is
+		// turned by Mesa's render pass layer into a fragment-to-fragment barrier recorded BEFORE
+		// the pass begins, so on MaliSX2 each pass waited for every earlier pass's fragment work.
+		// The wide one below exists only for barriers inside a pass, and on Android the only one
+		// left is programmable blending's, which has its own dependency, or with ordered reads no
+		// barrier at all. ARMSX2 declares none on MaliSX2 either.
+		const auto* render_dev = vk::get_current_renderer();
+		const bool malisx2 = render_dev && render_dev->get_malisx2();
+		const bool ordered_reads = render_dev && render_dev->get_rasterization_order_color_support();
+
 		rsx::simple_array<VkSubpassDependency> subpass_dependencies;
 		const auto input_attachments = key.get_input_attachments();
-		if (!input_attachments.empty())
+		if (!input_attachments.empty() && ordered_reads)
+		{
+			// Programmable blending reads its targets in rasterization order (the pipelines carry
+			// the matching flag, VKPipelineCompiler.cpp), so no barrier is recorded between its
+			// draws and no dependency is needed for one.
+			subpass.inputAttachmentCount = ::size32(input_attachments);
+			subpass.pInputAttachments = input_attachments.data();
+			subpass.flags |= VK_SUBPASS_DESCRIPTION_RASTERIZATION_ORDER_ATTACHMENT_COLOR_ACCESS_BIT_EXT;
+		}
+		else if (!input_attachments.empty())
 		{
 			subpass.inputAttachmentCount = ::size32(input_attachments);
 			subpass.pInputAttachments = input_attachments.data();
@@ -474,7 +493,10 @@ namespace vk
 		// blending (colour write -> input attachment read). Ours is the wider feedback case and
 		// also covers depth and plain shader reads, so both go in rather than one being assumed
 		// to subsume the other. Two self-dependencies on subpass 0 are legal.
-		subpass_dependencies.push_back(self_dependency);
+		if (!malisx2)
+		{
+			subpass_dependencies.push_back(self_dependency);
+		}
 
 		VkRenderPassCreateInfo rp_info = {};
 		rp_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;

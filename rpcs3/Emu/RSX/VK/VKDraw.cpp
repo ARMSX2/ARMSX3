@@ -1209,7 +1209,10 @@ void VKGSRender::emit_geometry(u32 sub_index)
 		reload_state = true;
 	});
 
-	if (m_ctx->program.fragment_program.ctrl & RSX_SHADER_CONTROL_PROGRAMMABLE_BLENDING)
+	// MaliSX2 reads in rasterization order instead (the pass and pipelines carry the flag), which is
+	// what this barrier stands in for; there it would be a fullscreen draw per target per draw.
+	if ((m_ctx->program.fragment_program.ctrl & RSX_SHADER_CONTROL_PROGRAMMABLE_BLENDING) &&
+		!m_device->get_rasterization_order_color_support())
 	{
 		// Subpass inter-draw dependency for input attachment reads. Preserves open renderpasses.
 		for (u32 i = 0; i < m_ctx->program.fragment_program.mrt_buffers_count; ++i)

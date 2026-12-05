@@ -57,6 +57,7 @@ namespace vk
 		VkPhysicalDeviceMultiDrawFeaturesEXT multidraw_info{};
 		VkPhysicalDeviceProvokingVertexFeaturesEXT provoking_vertex_info{};
 		VkPhysicalDeviceShaderDrawParametersFeatures shader_draw_parameters_info{};
+		VkPhysicalDeviceRasterizationOrderAttachmentAccessFeaturesEXT roaa_info{};
 
 		// Core features
 		shader_support_info.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES;
@@ -77,6 +78,18 @@ namespace vk
 			fbo_loops_info.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT;
 			fbo_loops_info.pNext = features2.pNext;
 			features2.pNext      = &fbo_loops_info;
+		}
+
+		// MaliSX2 only (see optional_features_support.malisx2). Nothing else asks for this, so every
+		// other driver keeps the feature chain it had.
+		const bool is_malisx2 = props.vendorID == 0x13B5 &&
+			(std::string_view(driver_properties.driverInfo).find("malisx2") != umax ||
+			 std::string_view(driver_properties.driverInfo).find("libmali") != umax);
+		if (is_malisx2 && device_extensions.is_supported(VK_EXT_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_EXTENSION_NAME))
+		{
+			roaa_info.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_FEATURES_EXT;
+			roaa_info.pNext = features2.pNext;
+			features2.pNext = &roaa_info;
 		}
 
 		if (device_extensions.is_supported(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME))
@@ -217,7 +230,17 @@ namespace vk
 		// builds take this path correctly, so blocking ARM outright would cost all of them
 		// for one bad blob. driver_properties is already populated here --
 		// get_physical_device_properties_0() runs before this function.
+		optional_features_support.malisx2 = is_malisx2;
+		optional_features_support.rasterization_order_color = is_malisx2 && !!roaa_info.rasterizationOrderColorAttachmentAccess;
+		if (is_malisx2)
+		{
+			rsx_log.notice("MaliSX2 driver detected (%s); in-tile ordered reads %s.", driver_properties.driverInfo,
+				optional_features_support.rasterization_order_color ? "on" : "unavailable");
+		}
+
+		// MaliSX2 reports Arm's r44p1 identity but is a different driver: Arm's blob rules don't apply.
 		if (optional_features_support.framebuffer_loops &&
+			!is_malisx2 &&
 			props.vendorID == 0x13B5 &&
 			std::string_view(driver_properties.driverInfo).find("r44p1") != umax)
 		{
@@ -1017,6 +1040,11 @@ namespace vk
 			requested_extensions.push_back(VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME);
 		}
 
+		if (pgpu->optional_features_support.rasterization_order_color)
+		{
+			requested_extensions.push_back(VK_EXT_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_EXTENSION_NAME);
+		}
+
 		if (pgpu->optional_features_support.barycentric_coords)
 		{
 			requested_extensions.push_back(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME);
@@ -1305,6 +1333,15 @@ namespace vk
 			fbo_loop_features.attachmentFeedbackLoopLayout = VK_TRUE;
 			fbo_loop_features.pNext = const_cast<void*>(device.pNext);
 			device.pNext = &fbo_loop_features;
+		}
+
+		VkPhysicalDeviceRasterizationOrderAttachmentAccessFeaturesEXT roaa_features{};
+		if (pgpu->optional_features_support.rasterization_order_color)
+		{
+			roaa_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_FEATURES_EXT;
+			roaa_features.rasterizationOrderColorAttachmentAccess = VK_TRUE;
+			roaa_features.pNext = const_cast<void*>(device.pNext);
+			device.pNext = &roaa_features;
 		}
 
 		VkPhysicalDeviceSynchronization2FeaturesKHR synchronization2_info{};

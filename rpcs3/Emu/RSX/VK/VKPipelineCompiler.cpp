@@ -431,6 +431,13 @@ namespace vk
 		VkPipelineColorBlendStateCreateInfo cs = create_info.state.cs;
 		cs.pAttachments = create_info.state.att_state;
 
+		// MaliSX2: programmable blending reads its own targets in rasterization order instead of
+		// behind a barrier per draw. Matches the subpass flag get_renderpass sets for this key.
+		if (m_device->get_rasterization_order_color_support() && vk::renderpass_has_input_attachments(create_info.renderpass_key))
+		{
+			cs.flags |= VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
+		}
+
 		// Flat shading, from upstream b97f4bd8d. Kept alongside our dynamic-state work rather
 		// than either side of the merge replacing the other: this rebases the rasterization
 		// state so the provoking-vertex extension can be chained onto it, which is independent
