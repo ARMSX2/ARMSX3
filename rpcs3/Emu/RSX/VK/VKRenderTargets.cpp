@@ -499,6 +499,53 @@ namespace vk
 		msaa_flags &= ~(rsx::surface_state_flags::require_unresolve);
 	}
 
+	// Targets whose default clear waits for the start of their first pass (render_target::clear_pending).
+	// RSX thread only.
+	static std::vector<render_target*> g_pending_clears;
+
+	bool has_pending_clears()
+	{
+		return !g_pending_clears.empty();
+	}
+
+	void do_pending_clears(const vk::command_buffer& cmd)
+	{
+		// Copied first: do_pending_clear takes each one out of the list
+		const auto pending = g_pending_clears;
+		for (auto* surface : pending)
+		{
+			surface->do_pending_clear(const_cast<vk::command_buffer&>(cmd));
+		}
+	}
+
+	bool take_pending_clear(render_target* surface)
+	{
+		if (!surface || !surface->clear_pending)
+		{
+			return false;
+		}
+
+		surface->clear_pending = false;
+		std::erase(g_pending_clears, surface);
+		return true;
+	}
+
+	void render_target::do_pending_clear(vk::command_buffer& cmd)
+	{
+		if (take_pending_clear(this))
+		{
+			clear_memory(cmd, this);
+		}
+	}
+
+	render_target::~render_target()
+	{
+		if (clear_pending)
+		{
+			std::erase(g_pending_clears, this);
+		}
+	}
+
 	// Default-initialize memory without loading
 	void render_target::clear_memory(vk::command_buffer& cmd, vk::image* surface)
 	{
@@ -554,6 +601,8 @@ namespace vk
 
 	bool render_target::spill(vk::command_buffer& cmd, std::vector<std::unique_ptr<vk::viewable_image>>& resolve_cache)
 	{
+		do_pending_clear(cmd);
+
 		u64 element_size;
 		switch (const auto fmt = format())
 		{
@@ -821,6 +870,21 @@ namespace vk
 
 		if (!should_read_buffers)
 		{
+			// About to be drawn to with no pass open: the pass that begins for the draw clears it
+			if (access == rsx::surface_access::shader_write && samples() == 1 && value &&
+				!vk::is_renderpass_open(cmd) && vk::get_current_renderer()->get_malisx2())
+			{
+				if (!clear_pending)
+				{
+					clear_pending = true;
+					g_pending_clears.push_back(this);
+				}
+
+				state_flags &= ~rsx::surface_state_flags::erase_bkgnd;
+				msaa_flags = rsx::surface_state_flags::ready;
+				return;
+			}
+
 			clear_memory(cmd, this);
 
 			if (samples() > 1 && access.is_transfer_or_read())
@@ -1163,6 +1227,12 @@ namespace vk
 
 	void render_target::memory_barrier(vk::command_buffer& cmd, rsx::surface_access access)
 	{
+		if (clear_pending && access != rsx::surface_access::shader_write)
+		{
+			// Read, copied or referenced before its first pass began: clear it now
+			do_pending_clear(cmd);
+		}
+
 		if (access == rsx::surface_access::gpu_reference)
 		{
 			// This barrier only requires that an object is made available for GPU usage.

@@ -43,6 +43,10 @@ namespace vk
 	// The serial the next pass instance to begin will get
 	u64 get_next_renderpass_serial();
 
+	// Deferred default clears of new render targets (VKRenderTargets.cpp, render_target::clear_pending)
+	bool has_pending_clears();
+	void do_pending_clears(const vk::command_buffer& cmd);
+
 	// The framebuffer of the pass open on this command buffer, VK_NULL_HANDLE when none is open
 	VkFramebuffer get_open_renderpass_framebuffer(const vk::command_buffer& cmd);
 

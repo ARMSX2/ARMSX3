@@ -566,6 +566,13 @@ namespace vk
 			end_renderpass(cmd);
 		}
 
+		// A pass that did not take the deferred clears (VKGSRender::begin_render_pass) gets them done
+		// here first, outside any pass, as they were before they were deferred
+		if (has_pending_clears()) [[unlikely]]
+		{
+			do_pending_clears(cmd);
+		}
+
 		VkRenderPassBeginInfo rp_begin = {};
 		rp_begin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
 		rp_begin.renderPass = begin_pass;

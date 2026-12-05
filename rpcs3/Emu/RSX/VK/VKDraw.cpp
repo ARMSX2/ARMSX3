@@ -180,6 +180,60 @@ namespace vk
 
 void VKGSRender::begin_render_pass()
 {
+	// MaliSX2: new targets this pass draws to are cleared by it on load, not by a pass of their own
+	if (vk::has_pending_clears() && !vk::renderpass_has_no_attachments(m_current_renderpass_key)) [[unlikely]]
+	{
+		const u32 color_count = ::size32(m_draw_buffers);
+		const bool has_ds = m_fbo_images.size() > color_count;
+		const u32 attachment_count = color_count + (has_ds ? 1u : 0u);
+
+		if (color_count <= rsx::limits::color_buffers_count && m_fbo_images.size() == attachment_count)
+		{
+			std::array<VkClearValue, rsx::limits::color_buffers_count + 1> values{};
+			std::array<vk::render_target*, rsx::limits::color_buffers_count> cleared{};
+			u32 color_mask = 0;
+			VkImageAspectFlags ds_aspects = 0;
+
+			for (u32 i = 0; i < color_count; ++i)
+			{
+				if (auto* rtt = vk::try_as_rtt(m_fbo_images[i]); vk::take_pending_clear(rtt))
+				{
+					color_mask |= 1u << i;
+					values[i].color = { { 0.f, 0.f, 0.f, 1.f } };
+					cleared[i] = rtt;
+				}
+			}
+
+			vk::render_target* ds = has_ds ? vk::try_as_rtt(m_fbo_images[color_count]) : nullptr;
+			if (vk::take_pending_clear(ds))
+			{
+				ds_aspects = ds->aspect();
+				values[color_count].depthStencil = { 1.f, 255 };
+			}
+
+			if (color_mask || ds_aspects)
+			{
+				if (vk::begin_renderpass_cleared(*m_device, *m_current_command_buffer, m_current_renderpass_key, get_render_pass(),
+					m_draw_fbo->value, { positionu{0u, 0u}, sizeu{m_draw_fbo->width(), m_draw_fbo->height()} },
+					color_mask, ds_aspects, attachment_count, values.data()))
+				{
+					for (auto* rtt : cleared)
+					{
+						if (rtt) rtt->selfread_written = 0xF;
+					}
+					return;
+				}
+
+				// This pass is already open, so its loads are done: clear them the old way
+				for (auto* rtt : cleared)
+				{
+					if (rtt) rtt->clear_to_default(*m_current_command_buffer);
+				}
+				if (ds_aspects) ds->clear_to_default(*m_current_command_buffer);
+			}
+		}
+	}
+
 
 	vk::begin_renderpass(
 		*m_current_command_buffer,
