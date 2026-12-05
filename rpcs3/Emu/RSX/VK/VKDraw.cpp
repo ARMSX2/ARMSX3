@@ -1529,6 +1529,11 @@ void VKGSRender::emit_geometry(u32 sub_index)
 
 	m_ctx->stats.vertex_upload_time += m_profiler.duration();
 
+	// Everything from here on records the draw: queries, vertex env, render pass, state and the
+	// draw call itself. Charged to "Cmdbuf record" so "Vertex/index" is only the input analysis and
+	// the copies, and a profile can tell the two apart.
+	RSX_PROF_SCOPE(cmdbuf);
+
 	// Faults are allowed during vertex upload. Ensure consistent CB state after uploads.
 	// Queries are spawned and closed outside render pass scope for consistency reasons.
 	if (m_current_command_buffer->flags & vk::command_buffer::cb_load_occluson_task)

@@ -3,6 +3,7 @@
 #include "../Common/BufferUtils.h"
 #include "../rsx_methods.h"
 #include "vkutils/buffer_object.h"
+#include "Emu/RSX/rsx_profiler.h"
 
 #include <span>
 
@@ -153,6 +154,8 @@ namespace
 
 			if (emulate_restart) upload_size *= 2;
 
+			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_index_bytes += upload_size;
+
 			VkDeviceSize offset_in_index_buffer = m_index_buffer_ring_info.alloc<64>(upload_size);
 			void* buf = m_index_buffer_ring_info.map(offset_in_index_buffer, upload_size);
 
@@ -288,6 +291,7 @@ vk::vertex_upload_info VKGSRender::upload_vertex_data()
 		if (!in_cache)
 		{
 			m_ctx->stats.vertex_cache_miss_count++;
+			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_vertex_bytes += required.first;
 
 			persistent_offset = static_cast<u32>(m_attrib_ring_info.alloc<256>(required.first));
 			persistent_range_base = static_cast<u32>(persistent_offset);
@@ -302,6 +306,7 @@ vk::vertex_upload_info VKGSRender::upload_vertex_data()
 
 	if (required.second > 0)
 	{
+		if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_vertex_bytes += required.second;
 		volatile_offset = static_cast<u32>(m_attrib_ring_info.alloc<256>(required.second));
 		volatile_range_base = static_cast<u32>(volatile_offset);
 	}

@@ -489,6 +489,8 @@ namespace rsx::prof
 	extern u64 g_rp_sites[rp_site_count];
 	// Texture binds that would have ended the pass for a layout change and did not (MaliSX2)
 	extern u64 g_rp_sites_saved;
+	extern u64 g_vertex_bytes;           // vertex data copied into the attribute ring (VK)
+	extern u64 g_index_bytes;            // index data written into the index ring (VK)
 	extern const char* g_rp_site_names[rp_site_count];
 
 	// Draws that sample a render target that is still bound (a self-read), and what kind of read
