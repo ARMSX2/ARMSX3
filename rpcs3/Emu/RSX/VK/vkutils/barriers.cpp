@@ -50,6 +50,7 @@ namespace vk
 	{
 		if (!preserve_renderpass && vk::is_renderpass_open(cmd))
 		{
+			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_rp_sites[11]++;
 			vk::end_renderpass(cmd);
 		}
 
@@ -74,6 +75,7 @@ namespace vk
 	{
 		if (!preserve_renderpass && vk::is_renderpass_open(cmd))
 		{
+			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_rp_sites[12]++;
 			vk::end_renderpass(cmd);
 		}
 
@@ -97,6 +99,7 @@ namespace vk
 		// TODO: This likely throws out hw optimizations on the rest of the renderpass, manage carefully
 		if (!preserve_renderpass && vk::is_renderpass_open(cmd))
 		{
+			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_rp_sites[13]++;
 			vk::end_renderpass(cmd);
 		}
 

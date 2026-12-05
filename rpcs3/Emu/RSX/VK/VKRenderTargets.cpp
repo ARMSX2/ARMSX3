@@ -4,6 +4,7 @@
 #include "VKResourceManager.h"
 #include "Emu/RSX/rsx_methods.h"
 #include "Emu/RSX/RSXThread.h"
+#include "Emu/RSX/rsx_profiler.h"
 
 #include "Emu/RSX/Common/tiled_dma_copy.hpp"
 
@@ -872,6 +873,7 @@ namespace vk
 		{
 			// If we have back-to-back depth-read barriers, skip subsequent ones
 			// If an actual write is happening, this flag will be automatically reset
+			if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_selfread[rsx::prof::selfread_barrier_skip]++;
 			return;
 		}
 
@@ -892,6 +894,8 @@ namespace vk
 		// attachment. Those reads race the writes and can come back stale in tile-sized blocks.
 		// Ending the pass first, as upstream does, puts the barrier outside it, where it covers
 		// everything the pass wrote.
+		if (rsx::prof::enabled()) [[unlikely]]
+			rsx::prof::g_selfread[is_depth_surface() ? rsx::prof::selfread_barrier_depth : rsx::prof::selfread_barrier_color]++;
 		vk::insert_texture_barrier(cmd, this, optimal_layout);
 		m_cyclic_ref_tracker.on_insert_texture_barrier();
 
@@ -931,6 +935,7 @@ namespace vk
 			dst_access = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 		}
 
+		if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_selfread[rsx::prof::selfread_post_barrier]++;
 		vk::insert_image_memory_barrier(cmd, value, current_layout, current_layout,
 			src_stage, dst_stage, src_access, dst_access, { aspect(), 0, 1, 0, 1 });
 

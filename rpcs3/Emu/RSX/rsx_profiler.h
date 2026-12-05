@@ -488,6 +488,25 @@ namespace rsx::prof
 	extern u64 g_rp_sites[rp_site_count];
 	extern const char* g_rp_site_names[rp_site_count];
 
+	// Draws that sample a render target that is still bound (a self-read), and what kind of read
+	// it is. Sizes the in-tile read work for tiled GPUs (MaliSX2): only a read of the pixel being
+	// written can stay in the tile, and unnormalized + nearest is the shape that can be proven so.
+	enum selfread_bucket : u32
+	{
+		selfread_draws,         // draws with at least one self-read
+		selfread_color_exact,   // colour, unnormalized coords, nearest filtering
+		selfread_color_nearest, // colour, normalized coords, nearest filtering
+		selfread_color_filtered,// colour, linear filtering
+		selfread_depth,         // depth/stencil target sampled
+		selfread_barrier_color, // texture_barrier issued on a colour target
+		selfread_barrier_depth, // texture_barrier issued on a depth target
+		selfread_barrier_skip,  // texture_barrier skipped (back-to-back read-only depth)
+		selfread_post_barrier,  // post_texture_barrier issued (write after the read)
+		selfread_bucket_count
+	};
+	extern u64 g_selfread[selfread_bucket_count];
+	extern const char* g_selfread_names[selfread_bucket_count];
+
 	/**
 	 * Render pass teardowns attributed by return address.
 	 *

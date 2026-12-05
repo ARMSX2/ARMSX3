@@ -684,6 +684,43 @@ rsx::flags32_t VKGSRender::load_texture_env()
 		check_for_cyclic_refs = true;
 	}
 
+	if (rsx::prof::enabled()) [[unlikely]]
+	{
+		// Size the self-reads (rsx_profiler.h selfread_bucket). Counted per draw, unlike the upload
+		// loop above, which skips samplers that did not change.
+		bool any = !!(m_ctx->program.fragment_program.ctrl & RSX_SHADER_CONTROL_EMULATE_DEPTH_COMPARE);
+		if (any) rsx::prof::g_selfread[rsx::prof::selfread_depth]++;
+		for (u32 refs = m_ctx->program.fp_metadata.referenced_textures_mask, i = 0; refs; refs >>= 1, ++i)
+		{
+			if (!(refs & 1) || !m_fs_sampler_descriptors[i] || !m_fs_sampler_descriptors[i]->is_cyclic_reference)
+			{
+				continue;
+			}
+
+			any = true;
+			const auto& tex = REGS(m_ctx)->fragment_textures[i];
+			const auto* desc = static_cast<vk::texture_cache::sampled_image_descriptor*>(m_fs_sampler_descriptors[i].get());
+			const auto* view = desc->image_handle;
+			if (view && view->image()->aspect() != VK_IMAGE_ASPECT_COLOR_BIT)
+			{
+				rsx::prof::g_selfread[rsx::prof::selfread_depth]++;
+			}
+			else if (tex.min_filter() != rsx::texture_minify_filter::nearest || tex.mag_filter() != rsx::texture_magnify_filter::nearest)
+			{
+				rsx::prof::g_selfread[rsx::prof::selfread_color_filtered]++;
+			}
+			else if (tex.format() & CELL_GCM_TEXTURE_UN)
+			{
+				rsx::prof::g_selfread[rsx::prof::selfread_color_exact]++;
+			}
+			else
+			{
+				rsx::prof::g_selfread[rsx::prof::selfread_color_nearest]++;
+			}
+		}
+		if (any) rsx::prof::g_selfread[rsx::prof::selfread_draws]++;
+	}
+
 	if (check_for_cyclic_refs)
 	{
 		// Regenerate renderpass key
