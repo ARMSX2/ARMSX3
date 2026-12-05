@@ -31,6 +31,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <cctype>
+#include <vector>
 #include <string_view>
 #include <unordered_map>
 #endif
@@ -522,6 +524,7 @@ namespace utils
 
 #ifdef __ANDROID__
 	std::string memory_map_census();
+	std::string memory_rss_census();
 #endif
 
 	void memory_protect(void* pointer, usz size, protection prot)
@@ -676,6 +679,110 @@ namespace utils
 		for (usz i = 0; i < shown; i++)
 		{
 			fmt::append(result, "%s%s %u", i ? ", " : "; most: ", top[i].second, top[i].first);
+		}
+
+		return result;
+	}
+
+	// ARMSX3: where the process's resident memory is, by what is mapped: RSS and swap summed per
+	// mapping name from /proc/self/smaps, largest five. Says whether growth is GPU buffers the
+	// driver mapped (/dev/mali0, /dev/kgsl-3d0, dmabuf), the C heap (anon:scudo:*), or something
+	// else. Reading smaps costs the kernel time per mapping, so perf_monitor only asks when the
+	// process has grown.
+	std::string memory_rss_census()
+	{
+		std::FILE* smaps = std::fopen("/proc/self/smaps", "r");
+
+		if (!smaps)
+		{
+			return "unreadable";
+		}
+
+		struct group
+		{
+			u64 rss_kb = 0;
+			u64 swap_kb = 0;
+			u32 maps = 0;
+		};
+
+		std::unordered_map<std::string, group> groups;
+		group* current = nullptr;
+		char line[1024];
+		bool line_start = true;
+
+		while (std::fgets(line, sizeof(line), smaps))
+		{
+			const usz length = std::strlen(line);
+			const bool starts_line = line_start;
+			line_start = length && line[length - 1] == '\n';
+
+			if (!starts_line)
+			{
+				continue;
+			}
+
+			unsigned long long kb = 0;
+
+			if (std::strncmp(line, "Rss:", 4) == 0)
+			{
+				if (current && std::sscanf(line + 4, "%llu", &kb) == 1) current->rss_kb += kb;
+				continue;
+			}
+
+			if (std::strncmp(line, "Swap:", 5) == 0)
+			{
+				if (current && std::sscanf(line + 5, "%llu", &kb) == 1) current->swap_kb += kb;
+				continue;
+			}
+
+			// A mapping header starts with a hex address range; every other line is "Field: value"
+			const char* dash = std::strchr(line, '-');
+			const char* colon = std::strchr(line, ':');
+			if (!dash || (colon && colon < dash) || !std::isxdigit(static_cast<unsigned char>(line[0])))
+			{
+				continue;
+			}
+
+			// address perms offset dev inode [pathname]
+			const char* p = line;
+			for (int field = 0; field < 5 && *p; field++)
+			{
+				while (*p == ' ')
+					p++;
+				while (*p && *p != ' ' && *p != '\n')
+					p++;
+			}
+			while (*p == ' ')
+				p++;
+
+			std::string_view name(p, std::strcspn(p, "\n"));
+			current = &groups[std::string(name.empty() ? std::string_view("anon") : name.substr(0, 60))];
+			current->maps++;
+		}
+
+		std::fclose(smaps);
+
+		std::vector<std::pair<u64, std::string>> top;
+		top.reserve(groups.size());
+		u64 total_kb = 0, total_swap_kb = 0;
+
+		for (auto& [name, g] : groups)
+		{
+			top.emplace_back(g.rss_kb + g.swap_kb, name);
+			total_kb += g.rss_kb;
+			total_swap_kb += g.swap_kb;
+		}
+
+		const usz shown = std::min<usz>(top.size(), 5);
+		std::partial_sort(top.begin(), top.begin() + shown, top.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+
+		std::string result = fmt::format("RSS %llu MB + swap %llu MB:", total_kb / 1024, total_swap_kb / 1024);
+
+		for (usz i = 0; i < shown; i++)
+		{
+			const auto& g = groups[top[i].second];
+			fmt::append(result, "%s %s %llu MB (+%llu MB swap, %u maps)", i ? "," : "", top[i].second,
+				g.rss_kb / 1024, g.swap_kb / 1024, g.maps);
 		}
 
 		return result;

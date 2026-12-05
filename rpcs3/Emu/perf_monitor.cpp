@@ -211,6 +211,8 @@ namespace utils
 {
 	// rpcs3/util/vm_native.cpp: the process's memory mappings against the kernel's cap
 	std::string memory_map_census();
+	// rpcs3/util/vm_native.cpp: resident memory and swap by what is mapped
+	std::string memory_rss_census();
 }
 
 namespace
@@ -365,6 +367,7 @@ void perf_monitor::operator()()
 	u64 max_memory_usage = 0;
 #ifdef __ANDROID__
 	u64 last_map_census = 0;
+	u64 last_rss_census_mem = 0;
 #endif
 
 	std::vector<double> per_core_usage;
@@ -470,6 +473,17 @@ void perf_monitor::operator()()
 			}
 
 			perf_log.notice("%s", msg);
+
+#ifdef __ANDROID__
+			// ARMSX3: each time the process has grown another 256 MB, where that memory is. A leak
+			// that gets the app killed in seconds (DIVA on MaliSX2) is then on record by mapping,
+			// with no root, adb or core dump needed.
+			if (current_mem_use >= last_rss_census_mem + (256ull << 20))
+			{
+				last_rss_census_mem = current_mem_use;
+				perf_log.notice("Memory by mapping: %s", utils::memory_rss_census());
+			}
+#endif
 
 			if (thread_ctrl::state() == thread_state::aborting)
 			{
