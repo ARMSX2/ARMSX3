@@ -623,6 +623,21 @@ namespace armsx3::bridge::title_config
 		{"NPUB90789", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 		{"NPEB90434", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 
+		// God of War Collection (discs, PSN, and the separate HD releases): fine at 3072 MB, not at Android's 2048 MB phone cap. On iOS this lowers the VRAM cap from the iOS default.
+		{"BCUS98229", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BCES00791", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BCES00800", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLJM60200", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPJA00066", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPUA80490", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPEA00255", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPHA80104", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPJA00061", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPUA80491", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPEA00256", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPJA00062", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPHA80105", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+
 		// Without it the RSDX job system stops an SPU with STOP 0 after a while.
 		{"BLUS30612", "Core:\n  MFC Commands Shuffling Limit: 1\n"},
 		{"BLES01236", "Core:\n  MFC Commands Shuffling Limit: 1\n"},
