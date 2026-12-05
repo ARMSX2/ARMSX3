@@ -266,6 +266,20 @@ namespace vk
 
 		features = features2.features;
 
+		// MaliSX2 offers depthBounds by doing the test in the fragment shader (no Mali has one in
+		// hardware). A pipeline with the test loses early depth testing and primitive reordering, so
+		// overdraw gets shaded. Off on MaliSX2, as on any GPU without the test: RSX then skips it.
+		// ARMSX3_MALISX2_DEPTH_BOUNDS=1 in driver_env.txt keeps the driver's emulation.
+		if (is_malisx2 && features.depthBounds)
+		{
+			const char* keep = std::getenv("ARMSX3_MALISX2_DEPTH_BOUNDS");
+			if (!keep || keep[0] != '1')
+			{
+				features.depthBounds = VK_FALSE;
+				rsx_log.notice("MaliSX2: depth bounds test off (the driver emulates it in the fragment shader).");
+			}
+		}
+
 		descriptor_indexing_support.supported = true; // VK_API_VERSION_1_2
 #define SET_DESCRIPTOR_BITFLAG(field, bit) if (descriptor_indexing_info.field) descriptor_indexing_support.update_after_bind_mask |= (1ull << bit)
 		SET_DESCRIPTOR_BITFLAG(descriptorBindingUniformBufferUpdateAfterBind, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER);
@@ -1187,7 +1201,8 @@ namespace vk
 
 		if (!pgpu->features.depthBounds)
 		{
-			rsx_log.error("Your GPU does not support depth bounds testing. Graphics may not render correctly.");
+			if (!pgpu->optional_features_support.malisx2)
+				rsx_log.error("Your GPU does not support depth bounds testing. Graphics may not render correctly.");
 			enabled_features.depthBounds = VK_FALSE;
 		}
 
