@@ -426,22 +426,31 @@ namespace vk
 	selfread_mode_t selfread_mode()
 	{
 		// On by default on MaliSX2 only. ARMSX3_SELFREAD=off|elide|check in driver_env.txt overrides it.
-		static const selfread_mode_t s_mode = []
+		// Decided per device, not per process: the app can boot one game on the system driver and the
+		// next on MaliSX2 without restarting, and a mode fixed at the first boot would keep it off.
+		static const int s_override = []
 		{
-			selfread_mode_t mode = vk::get_current_renderer()->get_malisx2() ? selfread_mode_t::elide : selfread_mode_t::off;
 			if (const char* v = std::getenv("ARMSX3_SELFREAD"))
 			{
 				const std::string_view s = v;
-				if (s == "off") mode = selfread_mode_t::off;
-				else if (s == "elide") mode = selfread_mode_t::elide;
-				else if (s == "check") mode = selfread_mode_t::check;
+				if (s == "off") return static_cast<int>(selfread_mode_t::off);
+				if (s == "elide") return static_cast<int>(selfread_mode_t::elide);
+				if (s == "check") return static_cast<int>(selfread_mode_t::check);
 			}
+			return -1;
+		}();
 
+		const selfread_mode_t mode = s_override >= 0 ? static_cast<selfread_mode_t>(s_override) :
+			vk::get_current_renderer()->get_malisx2() ? selfread_mode_t::elide : selfread_mode_t::off;
+
+		static selfread_mode_t s_logged = static_cast<selfread_mode_t>(0xff);
+		if (mode != s_logged)
+		{
+			s_logged = mode;
 			constexpr const char* names[] = { "off", "elide", "check" };
 			rsx_log.notice("Self-reads of the bound colour target: %s", names[static_cast<int>(mode)]);
-			return mode;
-		}();
-		return s_mode;
+		}
+		return mode;
 	}
 }
 
