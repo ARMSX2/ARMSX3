@@ -31,7 +31,12 @@ namespace vk
 			}
 
 			const auto* dev = vk::get_current_renderer();
-			return dev && dev->get_provoking_vertex_last_support() && !dev->get_provoking_vertex_per_pipeline_support();
+			// MaliSX2 too, though it reports the mode per pipeline: on Valhall and later the hardware
+			// keeps one mode per render pass, every one of our fragment shaders reads a flat input
+			// (draw_params_payload), and a draw in the other mode ends the pass and reloads every target.
+			// One mode for all pipelines never splits a pass.
+			return dev && dev->get_provoking_vertex_last_support() &&
+				(!dev->get_provoking_vertex_per_pipeline_support() || dev->get_malisx2());
 		}
 
 		static
