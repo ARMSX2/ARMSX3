@@ -432,6 +432,20 @@ object ConfigDatabase {
         // and its FI was off by a factor of two below 1.0. Both now match the compiled code. "false"
         // outvotes the "true" that test build appended to this title's file, as the last occurrence wins.
         "BLUS30295" to "Core:\n  Pause Game During SPU Compilation: false\n",
+
+        // Hatsune Miku: Project DIVA F 2nd: Accurate SPU DMA on. Off, the yellow cubes on the stage
+        // in the opening song draw with blue patches cut out of their texture, on MaliSX2 and on
+        // Arm's own driver alike; on, they draw whole, with no frame rate cost seen (G720, 12-07,
+        // found by slimpuggamer). Every disc and PSN release, and the demo.
+        "BLES02029" to "Core:\n  Accurate SPU DMA: true\n",
+        "BLUS31431" to "Core:\n  Accurate SPU DMA: true\n",
+        "BLJM61079" to "Core:\n  Accurate SPU DMA: true\n",
+        "BLAS50723" to "Core:\n  Accurate SPU DMA: true\n",
+        "NPEB02013" to "Core:\n  Accurate SPU DMA: true\n",
+        "NPUB31488" to "Core:\n  Accurate SPU DMA: true\n",
+        "NPJB00435" to "Core:\n  Accurate SPU DMA: true\n",
+        "NPHB00706" to "Core:\n  Accurate SPU DMA: true\n",
+        "NPJB90705" to "Core:\n  Accurate SPU DMA: true\n",
     )
 
     /**

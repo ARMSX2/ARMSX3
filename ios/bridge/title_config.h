@@ -682,6 +682,17 @@ namespace armsx3::bridge::title_config
 
 		// Blur: its splash video went black with background SPU compiling on and played with the pause on, so it keeps the pause off.
 		{"BLUS30295", "Core:\n  Pause Game During SPU Compilation: false\n"},
+
+		// Hatsune Miku: Project DIVA F 2nd: with Accurate SPU DMA off, the stage's yellow cubes draw with patches cut out of their texture.
+		{"BLES02029", "Core:\n  Accurate SPU DMA: true\n"},
+		{"BLUS31431", "Core:\n  Accurate SPU DMA: true\n"},
+		{"BLJM61079", "Core:\n  Accurate SPU DMA: true\n"},
+		{"BLAS50723", "Core:\n  Accurate SPU DMA: true\n"},
+		{"NPEB02013", "Core:\n  Accurate SPU DMA: true\n"},
+		{"NPUB31488", "Core:\n  Accurate SPU DMA: true\n"},
+		{"NPJB00435", "Core:\n  Accurate SPU DMA: true\n"},
+		{"NPHB00706", "Core:\n  Accurate SPU DMA: true\n"},
+		{"NPJB90705", "Core:\n  Accurate SPU DMA: true\n"},
 	};
 
 	// iOS-only rows, kept apart so the table above stays Android's entry for entry. A row here wins over the same serial above, and tests allow that overlap only for the serials they name.
