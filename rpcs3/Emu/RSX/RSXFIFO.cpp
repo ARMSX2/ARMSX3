@@ -115,7 +115,18 @@ namespace rsx::parked_jump
 		// PUT in the frame the noted JUMP leads to, and not just past pos, where the commands there now
 		// would have led: the guest moved PUT past the JUMP, then wrote over it. Ridge Racer 7 writes
 		// the frame after next over the buffer the RSX is leaving as soon as PUT is in the other one.
-		if (put - jump_target(noted) < frame_span && put - pos >= frame_span)
+		//
+		// Only for a JUMP to another buffer, a frame or more away from pos (Ridge Racer 7's are 4MB
+		// apart). In a single ring the word at PUT while the RSX waited is whatever an earlier lap
+		// left there, and the guest writes its next commands over it before it moves PUT past the
+		// wrap. Super Robot Wars OG: The Moon Dwellers runs one 128KB ring with its start at 0x1000
+		// and a subroutine at 0: a stale "JUMP to 0" taken there ran into the subroutine's RET
+		// ("RET found without corresponding CALL"), and sometimes from there into data, ending in
+		// "Dead FIFO commands queue state" and a frozen picture.
+		const u32 target = jump_target(noted);
+		const u32 apart = pos > target ? pos - target : target - pos;
+
+		if (apart >= frame_span && put - target < frame_span && put - pos >= frame_span)
 		{
 			return noted;
 		}
