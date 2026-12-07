@@ -64,7 +64,7 @@ object GpuInfo {
 
     /**
      * Suggested driver source for [renderer], or null when no custom driver
-     * applies (custom Turnip packs are Adreno-only; Mali/Xclipse/PowerVR run the
+     * applies (Xclipse, PowerVR and the Mali parts MaliSX2 does not drive run the
      * built-in system driver). [sourceLabel] should match a DriverSource name in
      * CustomDriver.SOURCES so the user can find it in the list -- it is displayed
      * verbatim. (It previously said it matched friendlyDriverSource(), which does
@@ -72,6 +72,10 @@ object GpuInfo {
      */
     fun recommendation(renderer: String?): Recommendation? {
         val r = renderer ?: return null
+        // MaliSX2 on exactly the Mali parts the driver list offers it for, as ARMSX2 does. A
+        // suggestion to try, not a default: on some parts Arm's own recent drivers are faster.
+        if (CustomDriver.isMaliSX2Supported(r)) return Recommendation("bmdhacks · MaliSX2",
+            "Try it if games look wrong or run slowly on the system driver.")
         if (!r.contains("Adreno", ignoreCase = true)) return null
         val model = Regex("""(\d{3,4})""").find(r.substringAfter("Adreno", ""))?.value?.toIntOrNull()
         return when {
