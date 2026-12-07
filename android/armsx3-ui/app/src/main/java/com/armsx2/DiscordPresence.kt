@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.armsx2.discord.DiscordIpc
 
 /**
@@ -289,6 +290,55 @@ object DiscordPresence {
     // filename form (BLUS-30443) counts too; the cover repository names it without the dash.
     private val TITLE_ID = Regex("([A-Z]{4})-?([0-9]{5})")
 
+    // Whether each cover address has a picture. Discord downloads the cover itself and shows an
+    // empty box when it is missing, without telling us, so it is asked once here. A game the cover
+    // source has no art for (many PSN titles) then gets the ARMSX3 logo instead of a blank card.
+    private val coverExists = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val coverChecking = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * [url] unless it is known to have no picture, then "" (the logo). The first time an address
+     * is seen it is sent as is and checked in the background; a missing one re-publishes, so the
+     * logo replaces the empty box a moment later and every later publish sends the logo straight.
+     */
+    private fun coverOrLogo(url: String?): String {
+        if (url.isNullOrBlank()) return ""
+        when (coverExists[url]) {
+            true -> return url
+            false -> return ""
+            null -> Unit
+        }
+        if (coverChecking.add(url)) {
+            scope.launch {
+                val found = withContext(Dispatchers.IO) { coverFound(url) }
+                coverChecking.remove(url)
+                if (found != null) {
+                    coverExists[url] = found
+                    if (!found) pushPresence()
+                }
+            }
+        }
+        return url
+    }
+
+    /** True for a picture, false for a missing one, null when it could not be asked (no network, a
+     *  custom source that refuses HEAD): then the address is kept and asked again next time. */
+    private fun coverFound(url: String): Boolean? = runCatching {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.requestMethod = "HEAD"
+            c.connectTimeout = 5000
+            c.readTimeout = 5000
+            when (c.responseCode) {
+                in 200..299 -> true
+                404, 410 -> false
+                else -> null
+            }
+        } finally {
+            c.disconnect()
+        }
+    }.getOrNull()
+
     /** Re-publish the current game; used on (re)connect and whenever the running game changes. */
     private fun pushPresence() {
         val game = MainActivityRuntime.currentGame.value
@@ -301,7 +351,7 @@ object DiscordPresence {
             send(DiscordIpc.MSG_SET_PLAYING, Bundle().apply {
                 putString(DiscordIpc.DATA_SERIAL, party.hostSerial)
                 putString(DiscordIpc.DATA_TITLE, hostGame)
-                putString(DiscordIpc.DATA_COVER, DiscordFriend("", hostGame, party.hostSerial, "").coverUrl.orEmpty())
+                putString(DiscordIpc.DATA_COVER, coverOrLogo(DiscordFriend("", hostGame, party.hostSerial, "").coverUrl))
                 putString(DiscordIpc.DATA_RA, "")
                 putString(DiscordIpc.DATA_PARTY, party.id)
                 putBoolean(DiscordIpc.DATA_SHOW_GAME, showGameInStatus)
@@ -311,7 +361,7 @@ object DiscordPresence {
         send(DiscordIpc.MSG_SET_PLAYING, Bundle().apply {
             putString(DiscordIpc.DATA_SERIAL, game?.serial.orEmpty())
             putString(DiscordIpc.DATA_TITLE, game?.let { it.displayTitle(false) }.orEmpty())
-            putString(DiscordIpc.DATA_COVER, game?.coverUrl.orEmpty())
+            putString(DiscordIpc.DATA_COVER, coverOrLogo(game?.coverUrl))
             putString(DiscordIpc.DATA_RA, lastRaPresence)
             putString(DiscordIpc.DATA_PARTY, party?.id.orEmpty())
             putBoolean(DiscordIpc.DATA_SHOW_GAME, showGameInStatus)
