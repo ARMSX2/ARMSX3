@@ -607,6 +607,9 @@ namespace armsx3::bridge::title_config
 		{"BLES00875", "Core:\n  PPU Event Wake-Up Delay: 35\n"},
 		{"BLJM60180", "Core:\n  PPU Event Wake-Up Delay: 35\n"},
 		{"BLUD80019", "Core:\n  PPU Event Wake-Up Delay: 35\n"},
+		// Metal Gear Rising: Revengeance (US, JP): a 10 ms audio buffer, as RPCS3's wiki recommends.
+		{"BLUS31045", "Audio:\n  Desired Audio Buffer Duration: 10\n"},
+		{"BLJM60554", "Audio:\n  Desired Audio Buffer Duration: 10\n"},
 
 		// Tied to the bundled raw SPU park fix; this lowers the VRAM cap from the iOS default for this title.
 		{"BLUS30203", "Core:\n  SPU MMIO Delay Enabled: true\n  SPU MMIO Delay: 300\n  Pause Game During SPU Compilation: true\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},

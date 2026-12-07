@@ -258,6 +258,10 @@ object ConfigDatabase {
         "BLES00875" to "Core:\n  PPU Event Wake-Up Delay: 35\n",
         "BLJM60180" to "Core:\n  PPU Event Wake-Up Delay: 35\n",
         "BLUD80019" to "Core:\n  PPU Event Wake-Up Delay: 35\n",
+        // Metal Gear Rising: Revengeance (US, JP): a 10 ms audio buffer, as RPCS3's wiki recommends
+        // for this game. It stops the stutter in the pre-rendered cutscenes; longer buffers bring it back.
+        "BLUS31045" to "Audio:\n  Desired Audio Buffer Duration: 10\n",
+        "BLJM60554" to "Audio:\n  Desired Audio Buffer Duration: 10\n",
 
         // Blitz: The League II: SPU MMIO Delay on at 300 us (upstream elad335 #19851, RPCS3 issue
         // #11529), Pause Game During SPU Compilation, and a 3072 MB VRAM allocation limit.
