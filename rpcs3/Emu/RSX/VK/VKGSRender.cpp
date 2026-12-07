@@ -669,9 +669,14 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 	m_texbuffer_view_size = std::min(limits.maxTexelBufferElements, VK_ATTRIB_RING_BUFFER_SIZE_M * 0x100000u);
 
 	// Initialize bulk allocators
+	// Vertex env entries are 96 bytes, but the shader indexes them from the start of a UBO window
+	// ((offset - window start) / 96). Keep every block and every window start on a multiple of
+	// 768 (the LCM of 256 and 96) so the index is exact at any maxUniformBufferRange. With a 1 MiB
+	// limit, 256-aligned windows started 32 or 64 bytes off and two of every three windows read
+	// the wrong entry.
 	m_vertex_env_allocator = std::make_unique<rsx::data_heap::bulk_allocator<256, 96>>(
 		m_vertex_env_ring_info,
-		std::min<u32>(limits.maxUniformBufferRange / 96u, 1024u));
+		std::min<u32>(limits.maxUniformBufferRange / 96u, 1024u) & ~7u);
 
 	m_transform_constants_allocator = std::make_unique<rsx::data_heap::bulk_allocator<256, 16>>(
 		m_transform_constants_ring_info,
@@ -2888,7 +2893,7 @@ void VKGSRender::load_program_env()
 		m_vertex_env_ring_info.unmap();
 		m_vertex_env_dynamic_offset = mem;
 
-		m_vertex_env_buffer_info = m_vertex_env_ring_info.window<256>(m_vertex_env_dynamic_offset, 96, m_device->ubo_window_size(gpu_limits.maxUniformBufferRange));
+		m_vertex_env_buffer_info = m_vertex_env_ring_info.window<768>(m_vertex_env_dynamic_offset, 96, m_device->ubo_window_size(gpu_limits.maxUniformBufferRange));
 		m_vertex_env_dynamic_offset -= m_vertex_env_buffer_info.offset;
 	}
 
