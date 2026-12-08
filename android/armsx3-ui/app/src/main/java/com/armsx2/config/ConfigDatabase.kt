@@ -258,10 +258,16 @@ object ConfigDatabase {
         "BLES00875" to "Core:\n  PPU Event Wake-Up Delay: 35\n",
         "BLJM60180" to "Core:\n  PPU Event Wake-Up Delay: 35\n",
         "BLUD80019" to "Core:\n  PPU Event Wake-Up Delay: 35\n",
-        // Metal Gear Rising: Revengeance (US, JP): a 10 ms audio buffer, as RPCS3's wiki recommends
-        // for this game. It stops the stutter in the pre-rendered cutscenes; longer buffers bring it back.
-        "BLUS31045" to "Audio:\n  Desired Audio Buffer Duration: 10\n",
-        "BLJM60554" to "Audio:\n  Desired Audio Buffer Duration: 10\n",
+        // Metal Gear Rising: Revengeance: Accurate SPU DMA on, so an SPU reads each 128-byte line of the
+        // game's SPURS job data whole, never half of an update another core is writing. Set for the
+        // random mid-game freeze one tester hit on an 8 Gen 2 (BLJM60554, 12-08: the job chains stop and
+        // every SPU goes idle); not confirmed to fix it. US and JP discs, EU disc and EU PSN. And (US, JP)
+        // a 10 ms audio buffer, as RPCS3's wiki recommends for this game. It stops the stutter in the
+        // pre-rendered cutscenes; longer buffers bring it back.
+        "BLUS31045" to "Core:\n  Accurate SPU DMA: true\nAudio:\n  Desired Audio Buffer Duration: 10\n",
+        "BLJM60554" to "Core:\n  Accurate SPU DMA: true\nAudio:\n  Desired Audio Buffer Duration: 10\n",
+        "BLES01750" to "Core:\n  Accurate SPU DMA: true\n",
+        "NPEB01228" to "Core:\n  Accurate SPU DMA: true\n",
 
         // Blitz: The League II: SPU MMIO Delay on at 300 us (upstream elad335 #19851, RPCS3 issue
         // #11529), Pause Game During SPU Compilation, and a 3072 MB VRAM allocation limit.
