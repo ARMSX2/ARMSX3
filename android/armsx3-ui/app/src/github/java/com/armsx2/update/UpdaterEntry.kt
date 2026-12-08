@@ -34,17 +34,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import com.armsx2.BuildConfig
 import com.armsx2.i18n.str
 import com.armsx2.runtime.MainActivityRuntime
 import com.armsx2.ui.common.GlassPanel
 import com.armsx2.ui.common.SettingSwitchRow
 import com.armsx2.ui.settings.controllerFocusable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -71,7 +76,9 @@ private sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
     data object UpToDate : UpdateState
-    data class Available(val version: String, val notes: String, val apkUrl: String) : UpdateState
+    /** [apkId] is the release asset's id. An APK uploaded again under the same name keeps its URL
+     *  but gets a new id, so a download kept from before is never taken for the replacement. */
+    data class Available(val version: String, val notes: String, val apkUrl: String, val apkId: Long) : UpdateState
     data class Downloading(val pct: Int) : UpdateState
     data class Error(val msg: String) : UpdateState
 }
@@ -79,6 +86,7 @@ private sealed interface UpdateState {
 @Composable
 fun UpdaterEntry() {
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
     // str() is @Composable, so resolve the strings the background check / onClick handlers need
@@ -120,7 +128,7 @@ fun UpdaterEntry() {
                     val xmb = com.armsx2.ui.xmb.XmbDialogs.target() ?: return@launch
                     when (result) {
                         // The new version as an XMB panel of its notes, pictures too (XmbUpdateOffer).
-                        is UpdateState.Available -> offerInXmb(scope, context, result, downloadFailedPrefix) { state = it }
+                        is UpdateState.Available -> offerInXmb(scope, context, lifecycle, result, downloadFailedPrefix) { state = it }
                         is UpdateState.UpToDate -> xmb.tell("$upToDate\n$current", ok)
                         is UpdateState.Error -> xmb.tell(result.msg, ok)
                         else -> {}
@@ -224,9 +232,14 @@ fun UpdaterEntry() {
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
+                        // Before the connection opens, so the offer closes at once and a second
+                        // press cannot start a second download into the same file.
+                        state = UpdateState.Downloading(0)
                         try {
-                            downloadAndInstall(context, avail) { pct -> state = UpdateState.Downloading(pct) }
+                            downloadAndInstall(context, lifecycle, avail) { pct -> state = UpdateState.Downloading(pct) }
                             state = UpdateState.Idle
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             state = UpdateState.Error("$downloadFailedPrefix: ${e.message}")
                         }
@@ -249,9 +262,11 @@ fun UpdaterEntry() {
 @Composable
 fun AutoUpdateGate() {
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
     val checkFailedPrefix = str("update.checkFailed")
+    val downloadFailedPrefix = str("update.downloadFailed")
 
     LaunchedEffect(Unit) {
         if (MainActivityRuntime.prefs.getBoolean("update.checkOnLaunch", false)) {
@@ -264,10 +279,19 @@ fun AutoUpdateGate() {
     // In XMB mode the offer is an XMB panel of the notes, their pictures too, not this dialog.
     if (com.armsx2.ui.xmb.XmbMode.active.value && s is UpdateState.Available) {
         LaunchedEffect(s) {
-            offerInXmb(scope, context, s, str0("update.downloadFailed")) { }
+            offerInXmb(scope, context, lifecycle, s, str0("update.downloadFailed")) { }
             state = UpdateState.Idle
         }
         return
+    }
+    // A download that stopped says why, where the offer was.
+    if (s is UpdateState.Error) {
+        AlertDialog(
+            onDismissRequest = { state = UpdateState.Idle },
+            title = { Text(str("update.title")) },
+            text = { Text(s.msg, style = MaterialTheme.typography.bodySmall) },
+            confirmButton = { TextButton(onClick = { state = UpdateState.Idle }) { Text(str("action.ok")) } },
+        )
     }
     if (s is UpdateState.Available || s is UpdateState.Downloading) {
         val avail = s as? UpdateState.Available
@@ -296,10 +320,17 @@ fun AutoUpdateGate() {
                 if (avail != null) {
                     TextButton(onClick = {
                         scope.launch {
+                            // Before the connection opens: a second press cannot start a second
+                            // download into the same file.
+                            state = UpdateState.Downloading(0)
                             try {
-                                downloadAndInstall(context, avail) { pct -> state = UpdateState.Downloading(pct) }
-                            } finally {
+                                downloadAndInstall(context, lifecycle, avail) { pct -> state = UpdateState.Downloading(pct) }
                                 state = UpdateState.Idle
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                // Shown, not rethrown: an exception out of this launch closes the app.
+                                state = UpdateState.Error("$downloadFailedPrefix: ${e.message}")
                             }
                         }
                     }) { Text(str("update.install")) }
@@ -322,6 +353,7 @@ fun AutoUpdateGate() {
 private fun offerInXmb(
     scope: kotlinx.coroutines.CoroutineScope,
     context: Context,
+    lifecycle: Lifecycle,
     offer: UpdateState.Available,
     downloadFailedPrefix: String,
     onState: (UpdateState) -> Unit,
@@ -330,12 +362,18 @@ private fun offerInXmb(
         com.armsx2.ui.xmb.XmbUpdateOffer.Offer(offer.version, offer.notes) {
             scope.launch {
                 com.armsx2.ui.xmb.XmbUpdateOffer.error.value = null
+                // Before the connection opens: the button reads Downloading 0% and a second press
+                // cannot start a second download into the same file.
+                com.armsx2.ui.xmb.XmbUpdateOffer.progress.value = 0
+                onState(UpdateState.Downloading(0))
                 try {
-                    downloadAndInstall(context, offer) { pct ->
+                    downloadAndInstall(context, lifecycle, offer) { pct ->
                         com.armsx2.ui.xmb.XmbUpdateOffer.progress.value = pct
                         onState(UpdateState.Downloading(pct))
                     }
                     onState(UpdateState.Idle)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     val message = "$downloadFailedPrefix: ${e.message}"
                     com.armsx2.ui.xmb.XmbUpdateOffer.error.value = message
@@ -353,10 +391,13 @@ private fun str0(key: String) = com.armsx2.i18n.I18n.get(key)
 private suspend fun checkForUpdate(checkFailedPrefix: String): UpdateState = withContext(Dispatchers.IO) {
     try {
         val obj = JSONObject(httpGet(LATEST_URL))
-        val apkUrl = pickApkAsset(obj) ?: return@withContext UpdateState.UpToDate
+        val apk = pickApkAsset(obj) ?: return@withContext UpdateState.UpToDate
         val tag = obj.getString("tag_name")
-        if (isNewer(tag, BuildConfig.VERSION_NAME)) UpdateState.Available(tag, obj.optString("body", ""), apkUrl)
-        else UpdateState.UpToDate
+        if (isNewer(tag, BuildConfig.VERSION_NAME)) {
+            UpdateState.Available(tag, obj.optString("body", ""), apk.getString("browser_download_url"), apk.optLong("id"))
+        } else {
+            UpdateState.UpToDate
+        }
     } catch (e: Exception) {
         UpdateState.Error("$checkFailedPrefix: ${e.message}")
     }
@@ -404,14 +445,14 @@ private val hasArmv8_2Features: Boolean by lazy {
  * a current Android and would take SIGILL on the first dotprod instruction. A device that passes
  * the SDK test but fails the ISA test correctly falls all the way to legacy.
  */
-private fun pickApkAsset(release: JSONObject): String? {
+private fun pickApkAsset(release: JSONObject): JSONObject? {
     val assets = release.optJSONArray("assets") ?: return null
 
     val byName = buildMap {
         for (i in 0 until assets.length()) {
             val a = assets.getJSONObject(i)
             val name = a.getString("name")
-            if (name.endsWith(".apk", ignoreCase = true)) put(name.lowercase(), a.getString("browser_download_url"))
+            if (name.endsWith(".apk", ignoreCase = true)) put(name.lowercase(), a)
         }
     }
     if (byName.isEmpty()) return null
@@ -468,11 +509,31 @@ private fun httpGet(url: String): String {
     }
 }
 
-private suspend fun downloadAndInstall(context: Context, info: UpdateState.Available, onProgress: (Int) -> Unit) {
+/** The release asset the APK in the updates folder came from (asset id, then URL). Written only once
+ *  that APK is whole and removed before a download starts, so a download that stopped part way is
+ *  never taken for a finished one. */
+private const val KEY_DOWNLOADED_ASSET = "update.downloadedAsset"
+
+private fun UpdateState.Available.assetKey() = "$apkId $apkUrl"
+
+/**
+ * Downloads the update and hands it to the system package installer, where the player confirms the
+ * install. [lifecycle] is the caller's: the installer opens only while the app is on screen.
+ */
+private suspend fun downloadAndInstall(
+    context: Context,
+    lifecycle: Lifecycle,
+    info: UpdateState.Available,
+    onProgress: (Int) -> Unit,
+) {
     val apk = withContext(Dispatchers.IO) {
+        val prefs = MainActivityRuntime.prefs
         val dir = File(context.externalCacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }  // keep only the current download
         val out = File(dir, "armsx3-update.apk")
+        // Downloaded already, for an install that was closed or never opened: install that one.
+        if (out.isFile && prefs.getString(KEY_DOWNLOADED_ASSET, null) == info.assetKey()) return@withContext out
+        prefs.edit().remove(KEY_DOWNLOADED_ASSET).commit()
+        dir.listFiles()?.forEach { it.delete() }  // keep only the current download
         val conn = URL(info.apkUrl).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 10_000
@@ -499,16 +560,21 @@ private suspend fun downloadAndInstall(context: Context, info: UpdateState.Avail
                     }
                 }
             }
+            if (total > 0 && read != total) throw IOException("$read of $total bytes")
         } finally {
             conn.disconnect()
         }
+        prefs.edit().putString(KEY_DOWNLOADED_ASSET, info.assetKey()).commit()
         out
     }
-    // Hand the APK to the system package installer (user confirms the install).
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.updateprovider", apk)
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, "application/vnd.android.package-archive")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    // Android drops an activity start from an app in the background without an error, so a download
+    // that finished while the player was in another app waits here until they come back.
+    lifecycle.withResumed {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.updateprovider", apk)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
     }
-    context.startActivity(intent)
 }
