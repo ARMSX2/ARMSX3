@@ -992,9 +992,10 @@ void VKGSRender::advance_queued_frames()
 	}
 	m_current_frame->tag_frame_end();
 
-	// Every 5 s: the GPU memory this renderer holds by pool. Next to the process RSS in the
-	// Performance Sensor lines, it says whether memory that keeps growing is ours (these grow too)
-	// or the driver's (these stay flat).
+	// With the RSX Profiler on, every 5 s: the GPU memory this renderer holds by pool. Next to the
+	// process RSS in the Performance Sensor lines, it says whether memory that keeps growing is ours
+	// (these grow too) or the driver's (these stay flat).
+	if (rsx::prof::enabled())
 	{
 		static u64 s_next_vmm_log = 0;
 		if (const u64 now = get_system_time(); now >= s_next_vmm_log)

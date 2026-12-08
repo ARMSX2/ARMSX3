@@ -52,10 +52,6 @@ namespace vk
 		return s_failed_programs.contains((u64{vp_id} << 32) | fp_id);
 	}
 
-	// Set while link() runs try_link() for a pipeline that must not fail (overlays, compute), which
-	// the test switch below leaves alone
-	static thread_local bool s_link_must_succeed = false;
-
 	// The last failure of program::try_link on this thread, for link() to stop with
 	static thread_local VkResult s_last_link_result = VK_SUCCESS;
 
@@ -226,19 +222,9 @@ namespace vk
 		{
 			ensure(m_handle == VK_NULL_HANDLE);
 
-			// ARMSX3_TEST_SKIP_SHADERS=N: every Nth game shader fails as glslang failing would, to test
-			// the skipped-draw path (driver_env.txt)
-			static const u32 test_skip_every = []() -> u32
+			if (!spirv::compile_glsl_to_spv(m_compiled, m_source, type, ::glsl::glsl_rules_vulkan))
 			{
-				const char* env = std::getenv("ARMSX3_TEST_SKIP_SHADERS");
-				return env ? static_cast<u32>(std::strtoul(env, nullptr, 10)) : 0u;
-			}();
-			static std::atomic<u32> test_count = 0;
-			const bool test_fail = test_skip_every && (test_count.fetch_add(1, std::memory_order_relaxed) + 1) % test_skip_every == 0;
-
-			if (test_fail || !spirv::compile_glsl_to_spv(m_compiled, m_source, type, ::glsl::glsl_rules_vulkan))
-			{
-				rsx_log.error("Failed to compile %s shader%s; the draws that use it are skipped. Its source:", to_string(type), test_fail ? " (ARMSX3_TEST_SKIP_SHADERS)" : "");
+				rsx_log.error("Failed to compile %s shader; the draws that use it are skipped. Its source:", to_string(type));
 				rsx_log.error("%s", m_source);
 				return VK_NULL_HANDLE;
 			}
@@ -347,9 +333,7 @@ namespace vk
 
 		program& program::link(VkPipelineCache pipeline_cache, bool separate_objects)
 		{
-			s_link_must_succeed = true;
 			const bool linked = try_link(pipeline_cache, separate_objects);
-			s_link_must_succeed = false;
 
 			if (!linked)
 			{
@@ -434,29 +418,11 @@ namespace vk
 					: VK_NULL_HANDLE;
 
 			VkResult result;
-			bool test_failure = false;
 			if (is_graphics_pipe)
 			{
 				VkGraphicsPipelineCreateInfo create_info = *p_graphics_info;
 				create_info.layout = m_pipeline_layout;
 				result = vkCreateGraphicsPipelines(m_device, cache, 1, &create_info, nullptr, &m_pipeline);
-
-				// ARMSX3_TEST_SKIP_PIPELINES=N: every Nth graphics pipeline fails as the Qualcomm
-				// driver's do, to test the skipped-draw path and the app's driver notice (driver_env.txt)
-				static const u32 test_skip_every = []() -> u32
-				{
-					const char* env = std::getenv("ARMSX3_TEST_SKIP_PIPELINES");
-					return env ? static_cast<u32>(std::strtoul(env, nullptr, 10)) : 0u;
-				}();
-				static std::atomic<u32> test_count = 0;
-				if (result == VK_SUCCESS && test_skip_every && !s_link_must_succeed &&
-					(test_count.fetch_add(1, std::memory_order_relaxed) + 1) % test_skip_every == 0)
-				{
-					vkDestroyPipeline(m_device, m_pipeline, nullptr);
-					m_pipeline = VK_NULL_HANDLE;
-					result = VK_ERROR_UNKNOWN;
-					test_failure = true;
-				}
 			}
 			else
 			{
@@ -477,13 +443,12 @@ namespace vk
 				}
 
 				const u32 count = g_skipped_pipelines.fetch_add(1, std::memory_order_relaxed) + 1;
-				rsx_log.error("VK: the driver could not create a %s pipeline (VkResult %d, %u so far this session)%s",
-					is_graphics_pipe ? "graphics" : "compute", static_cast<s32>(result), count, test_failure ? " (ARMSX3_TEST_SKIP_PIPELINES)" : "");
+				rsx_log.error("VK: the driver could not create a %s pipeline (VkResult %d, %u so far this session)",
+					is_graphics_pipe ? "graphics" : "compute", static_cast<s32>(result), count);
 
 				// Turnip creates the pipelines Qualcomm's driver fails on (LittleBigPlanet Karting on
 				// an Adreno 735 with driver 512.762)
-				if (is_graphics_pipe && (test_failure ||
-					(g_render_device && g_render_device->gpu().get_driver_vendor() == driver_vendor::ADRENO)))
+				if (is_graphics_pipe && g_render_device && g_render_device->gpu().get_driver_vendor() == driver_vendor::ADRENO)
 				{
 					g_driver_hint_pending.store(true, std::memory_order_relaxed);
 				}
