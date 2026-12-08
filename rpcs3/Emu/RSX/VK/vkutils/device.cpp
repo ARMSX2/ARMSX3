@@ -519,8 +519,11 @@ namespace vk
 		const bool adreno_fp16_ok =
 			fp16_vendor == driver_vendor::TURNIP ||
 			(fp16_vendor == driver_vendor::ADRENO && props.driverVersion >= s_adreno_fp16_min_driver);
+		// MaliSX2 compiles with Mesa's Mali compiler, not Arm's, and advertises shaderFloat16 on
+		// every Mali it drives; games draw with it on several Malis (12-07). Arm's own driver keeps the fp32 path.
+		const bool malisx2_fp16_ok = optional_features_support.malisx2;
 
-		if (!adreno_fp16_ok && is_MOBILE(get_driver_vendor()) && shader_types_support.allow_float16)
+		if (!adreno_fp16_ok && !malisx2_fp16_ok && is_MOBILE(get_driver_vendor()) && shader_types_support.allow_float16)
 		{
 			// Adreno advertises shaderFloat16, but its shader compiler rejects the
 			// SPIR-V RPCS3 generates with native float16_t in it -- every game
@@ -535,6 +538,10 @@ namespace vk
 			// float16 with float32 costs some bandwidth and renders correctly.
 			rsx_log.warning("Mobile GPU: disabling native float16 shader types (driver shader compiler rejects them).");
 			shader_types_support.allow_float16 = false;
+		}
+		else if (malisx2_fp16_ok)
+		{
+			rsx_log.notice("MaliSX2: native float16 shader types %s.", shader_types_support.allow_float16 ? "enabled" : "not advertised");
 		}
 
 		// Not on the Qualcomm proprietary driver: using it leaks driver memory until the
