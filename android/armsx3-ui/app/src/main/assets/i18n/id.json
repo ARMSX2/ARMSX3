@@ -1604,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "Ketinggian VR",
  "renderer.cardboard.vertical.description": "Nilai lebih tinggi menaikkan kedua gambar, nilai lebih rendah menurunkannya, agar sejajar dengan lensa viewer.",
  "pad.stickTravel.label": "Jarak gerak stik",
- "pad.stickTravel.description": "Seberapa jauh ibu jari Anda bergeser dari tengah stik sentuh agar stik miring penuh, untuk semua stik sentuh. Naikkan untuk memberi ruang lebih saat berjalan dan membidik pelan; turunkan agar kecepatan penuh tercapai lebih cepat."
+ "pad.stickTravel.description": "Seberapa jauh ibu jari Anda bergeser dari tengah stik sentuh agar stik miring penuh, untuk semua stik sentuh. Naikkan untuk memberi ruang lebih saat berjalan dan membidik pelan; turunkan agar kecepatan penuh tercapai lebih cepat.",
+ "voiceChat.title": "Obrolan Suara",
+ "net.voiceChat.label": "Obrolan suara",
+ "net.voiceChat.description": "Bicara dengan pemain lain di game online yang punya obrolan suara, melalui RPCN. Memakai mikrofon yang dipilih di pengaturan Audio. Tanpa mikrofon, Anda tetap bisa mendengar yang lain.",
+ "net.voiceChat.micVolume.label": "Volume mikrofon obrolan suara",
+ "net.voiceChat.micVolume.description": "Seberapa keras suara Anda bagi pemain lain.",
+ "voiceChat.muteMic": "Bisukan mikrofon saya",
+ "voiceChat.mutePlayer": "Bisukan %s",
+ "voiceChat.noPlayers": "Belum ada pemain lain di obrolan suara."
 }

@@ -97,6 +97,7 @@ import com.armsx2.ui.common.StatusChip
 import com.armsx2.ui.theme.Success
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -1819,6 +1820,10 @@ private fun OptionsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
     // come out as tofu boxes on device, while "▣" is used by the BIOS/onboarding screens.
     if (!xmb) CompactAction(str("core.settings.title"), "▣", Modifier.fillMaxWidth(), viewModel::openCoreSettings)
     Spacer(Modifier.height(6.dp))
+    if (!xmb) {
+        VoiceChatSection(state, viewModel)
+        Spacer(Modifier.height(6.dp))
+    }
     // In-game access to the manager screens. Memory cards and PNACH are gone
     // (no PS3 equivalent); patches now have their own per-game list above.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1885,6 +1890,68 @@ private fun OptionsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
     // read when the game boots; the core keeps a change to them for the next boot (issue #228).
     Spacer(Modifier.height(6.dp))
     CompactAction(str("backend.applyRestart"), "↻", Modifier.fillMaxWidth(), MainActivityRuntime::restart)
+}
+
+/**
+ * In-game voice chat (upstream #19883): switching it on, our voice's volume, muting our microphone,
+ * and muting each other player. Upstream has this as a page of its RSX home menu, which this app
+ * does not show. The players and the microphone's state are read from the core while it is on screen.
+ */
+@Composable
+private fun VoiceChatSection(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
+    val settings = state.settings
+    val enabled = settings.ps3.voiceChatEnabled
+    var members by remember { mutableStateOf(emptyList<Pair<String, Boolean>>()) }
+    var micMuted by remember { mutableStateOf(false) }
+    LaunchedEffect(enabled) {
+        while (enabled) {
+            members = withContext(Dispatchers.IO) { com.armsx3.Rpcs3Bridge.voiceChatMembers() }
+            micMuted = withContext(Dispatchers.IO) { com.armsx3.Rpcs3Bridge.voiceChatMicMuted() }
+            delay(1000)
+        }
+    }
+    SectionCard(str("voiceChat.title")) {
+        MenuSwitchRow(str("net.voiceChat.label"), enabled, description = str("net.voiceChat.description")) {
+            viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(voiceChatEnabled = it)) }
+        }
+        if (enabled) {
+            com.armsx2.ui.settings.IntSliderRow(
+                label = str("net.voiceChat.micVolume.label"),
+                value = settings.ps3.voiceChatMicVolume.coerceIn(0, 200),
+                min = 0,
+                max = 200,
+                valueFormatter = { "$it%" },
+                onChange = { v -> viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(voiceChatMicVolume = v)) } },
+            )
+            MenuSwitchRow(str("voiceChat.muteMic"), micMuted) {
+                micMuted = com.armsx3.Rpcs3Bridge.voiceChatToggleMic()
+            }
+            if (members.isEmpty()) {
+                if (com.armsx2.ui.xmb.LocalXmbCollector.current == null) {
+                    Text(
+                        str("voiceChat.noPlayers"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(vertical = 6.dp),
+                    )
+                }
+            }
+            members.forEach { (npid, muted) ->
+                MenuSwitchRow(str("voiceChat.mutePlayer").replace("%s", npid), muted) { on ->
+                    com.armsx3.Rpcs3Bridge.voiceChatSetMemberMuted(npid, on)
+                    members = members.map { if (it.first == npid) npid to on else it }
+                }
+            }
+        }
+    }
+}
+
+/** The voice chat section for the in-game XMB, as XmbPauseTab does for the pause menu's tabs. */
+@Composable
+internal fun XmbVoiceChatPane() {
+    val viewModel: EmulationMenuViewModel = viewModel()
+    LaunchedEffect(Unit) { viewModel.load(null) }
+    VoiceChatSection(viewModel.state.value, viewModel)
 }
 
 @Composable

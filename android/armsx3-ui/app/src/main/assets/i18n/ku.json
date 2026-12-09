@@ -1604,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "Bilindahiya VR",
  "renderer.cardboard.vertical.description": "Nirxên bilindtir her du wêneyan bilind dikin, nirxên nizmtir wan nizm dikin, da ku bi lensên temaşeker re li hev bên.",
  "pad.stickTravel.label": "Rêwîtiya stikê",
- "pad.stickTravel.description": "Tilya te çiqas ji navenda stikeke tûchê dûr dikeve da ku bi tevahî bikeve, ji bo hemû stikên tûchê. Bilind bike da ku ji bo meşîn û armanckirina hêdî cih zêdetir bimîne; nizm bike da ku zûtir bigihîje lezê ya tevahî."
+ "pad.stickTravel.description": "Tilya te çiqas ji navenda stikeke tûchê dûr dikeve da ku bi tevahî bikeve, ji bo hemû stikên tûchê. Bilind bike da ku ji bo meşîn û armanckirina hêdî cih zêdetir bimîne; nizm bike da ku zûtir bigihîje lezê ya tevahî.",
+ "voiceChat.title": "Axaftina dengî",
+ "net.voiceChat.label": "Axaftina dengî",
+ "net.voiceChat.description": "Di lîstikên serhêl ên ku axaftina dengî hene de, bi RPCN re bi lîstikvanên din re biaxive. Mîkrofona ku di mîhengên Dengê de hatiye hilbijartin bi kar tîne. Bê mîkrofon jî tu dikarî yên din bibihîzî.",
+ "net.voiceChat.micVolume.label": "Bilindahiya mîkrofona axaftina dengî",
+ "net.voiceChat.micVolume.description": "Dengê te ji bo lîstikvanên din çiqas bilind e.",
+ "voiceChat.muteMic": "Mîkrofona min bêdeng bike",
+ "voiceChat.mutePlayer": "%s bêdeng bike",
+ "voiceChat.noPlayers": "Hê lîstikvanên din di axaftina dengî de tune ne."
 }

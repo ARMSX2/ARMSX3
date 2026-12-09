@@ -161,6 +161,26 @@ fun NetworkTab(state: MutableState<Settings>) {
                 description = str("net.clans.description"),
         ) { apply(s.copy(ps3 = s.ps3.copy(clansEnabled = it))) }
         SettingsDivider()
+        // In-game voice chat (upstream #19883): games' own lobby and match voice, player to player over
+        // RPCN. The microphone is the one Audio settings gives games; without one, others are heard only.
+        ToggleRow(
+                str("net.voiceChat.label"),
+                s.ps3.voiceChatEnabled,
+                description = str("net.voiceChat.description"),
+        ) { apply(s.copy(ps3 = s.ps3.copy(voiceChatEnabled = it))) }
+        if (s.ps3.voiceChatEnabled) {
+            SettingsDivider()
+            IntSliderRow(
+                    label = str("net.voiceChat.micVolume.label"),
+                    value = s.ps3.voiceChatMicVolume.coerceIn(0, 200),
+                    min = 0,
+                    max = 200,
+                    description = str("net.voiceChat.micVolume.description"),
+                    valueFormatter = { "$it%" },
+                    onChange = { apply(s.copy(ps3 = s.ps3.copy(voiceChatMicVolume = it))) },
+            )
+        }
+        SettingsDivider()
         // Emulate USB Keyboard. Previously reachable ONLY from the in-game pause menu, which made
         // the "On-Screen Keyboard (toggle)" hotkey's own message a dead end: it says to turn this
         // on in Network settings, and there was nothing here to turn on. Same field, so the two

@@ -655,6 +655,7 @@ object Rpcs3Settings {
 
     fun setPsnCountry(code: String) = setString("Net@@PSN Country", code)
     fun setClansEnabled(enabled: Boolean) = setBool("Net@@Clans Enabled", enabled)
+    fun setVoiceChatEnabled(enabled: Boolean) = setBool("Net@@Voice Chat Enabled", enabled)
 
     // ---- PS3 advanced (core accuracy) ----------------------------------
 
@@ -711,6 +712,9 @@ object Rpcs3Settings {
 
     /** Which microphones, "@@@" between them: names from MicDevices, or "Default" for Android's pick. */
     fun setMicrophoneDevices(value: String) = setString("$AUDIO@@Microphone Devices", value)
+
+    /** Our voice in in-game voice chat, 0..200 percent. */
+    fun setVoiceChatMicVolume(percent: Int) = setInt("$AUDIO@@Voice Chat Microphone Volume", percent.coerceIn(0, 200))
 
     // ---- Performance overlay (custom colours) ---------------------------
 

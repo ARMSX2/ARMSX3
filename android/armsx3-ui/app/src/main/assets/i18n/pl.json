@@ -1604,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "Wysokość VR",
  "renderer.cardboard.vertical.description": "Wyższe wartości przesuwają oba obrazy w górę, niższe w dół, aby wyrównać je z soczewkami gogli.",
  "pad.stickTravel.label": "Wychylenie drążka",
- "pad.stickTravel.description": "Jak daleko kciuk przesuwa się od środka drążka dotykowego do pełnego wychylenia, dla wszystkich drążków dotykowych. Zwiększ, aby mieć więcej miejsca na chodzenie i powolne celowanie; zmniejsz, aby szybciej osiągać pełną prędkość."
+ "pad.stickTravel.description": "Jak daleko kciuk przesuwa się od środka drążka dotykowego do pełnego wychylenia, dla wszystkich drążków dotykowych. Zwiększ, aby mieć więcej miejsca na chodzenie i powolne celowanie; zmniejsz, aby szybciej osiągać pełną prędkość.",
+ "voiceChat.title": "Czat głosowy",
+ "net.voiceChat.label": "Czat głosowy",
+ "net.voiceChat.description": "Rozmawiaj z innymi graczami w grach online z czatem głosowym, przez RPCN. Używa mikrofonu wybranego w ustawieniach dźwięku. Bez mikrofonu nadal słyszysz innych.",
+ "net.voiceChat.micVolume.label": "Głośność mikrofonu czatu głosowego",
+ "net.voiceChat.micVolume.description": "Jak głośno inni gracze słyszą twój głos.",
+ "voiceChat.muteMic": "Wycisz mój mikrofon",
+ "voiceChat.mutePlayer": "Wycisz %s",
+ "voiceChat.noPlayers": "Na czacie głosowym nie ma jeszcze innych graczy."
 }

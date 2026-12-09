@@ -248,6 +248,10 @@ data class Ps3Settings(
     /** Two-letter country code reported to PSN/RPCN. */
     val psnCountry: String = "us",
     val clansEnabled: Boolean = false,
+    /** In-game voice chat with other players over RPCN, in games that have it. Uses the microphone setting. */
+    val voiceChatEnabled: Boolean = false,
+    /** Our voice's loudness to the other players, 0..200 percent. */
+    val voiceChatMicVolume: Int = 100,
     /**
      * 0 = Accurate, 1 = Approximate, 2 = Relaxed, 3 = Inaccurate.
      *
@@ -1245,6 +1249,8 @@ data class Settings(
         put("PS3/Net", "Derive MAC from PSID", "bool", ps3.deriveMacFromPsid.toString())
         put("PS3/Net", "PSN Country", "string", ps3.psnCountry)
         put("PS3/Net", "Clans Enabled", "bool", ps3.clansEnabled.toString())
+        put("PS3/Net", "Voice Chat Enabled", "bool", ps3.voiceChatEnabled.toString())
+        put("PS3/Audio", "Voice Chat Microphone Volume", "int", ps3.voiceChatMicVolume.coerceIn(0, 200).toString())
         put("PS3/System", "Enter button assignment", "enum", ps3.enterButtonAssign.toString())
         put("PS3/System", "Language", "enum", ps3.consoleLanguage.toString())
         put("PS3/System", "License Area", "enum", ps3.consoleRegion.toString())
@@ -2265,6 +2271,8 @@ data class Settings(
         put("ps3DeriveMacFromPsid", ps3.deriveMacFromPsid)
         put("ps3PsnCountry", ps3.psnCountry)
         put("ps3ClansEnabled", ps3.clansEnabled)
+        put("ps3VoiceChatEnabled", ps3.voiceChatEnabled)
+        put("ps3VoiceChatMicVolume", ps3.voiceChatMicVolume)
         put("ps3EnterButtonAssign", ps3.enterButtonAssign)
         put("ps3ConsoleLanguage", ps3.consoleLanguage)
         put("ps3ConsoleRegion", ps3.consoleRegion)
@@ -2650,6 +2658,8 @@ data class Settings(
                     deriveMacFromPsid = json.optBoolean("ps3DeriveMacFromPsid", def.ps3.deriveMacFromPsid),
                     psnCountry = json.optString("ps3PsnCountry", def.ps3.psnCountry),
                     clansEnabled = json.optBoolean("ps3ClansEnabled", def.ps3.clansEnabled),
+                    voiceChatEnabled = json.optBoolean("ps3VoiceChatEnabled", def.ps3.voiceChatEnabled),
+                    voiceChatMicVolume = json.optInt("ps3VoiceChatMicVolume", def.ps3.voiceChatMicVolume).coerceIn(0, 200),
                     enterButtonAssign = json.optInt("ps3EnterButtonAssign", def.ps3.enterButtonAssign),
                     consoleLanguage = json.optInt("ps3ConsoleLanguage", def.ps3.consoleLanguage),
                     consoleRegion = json.optInt("ps3ConsoleRegion", def.ps3.consoleRegion),
@@ -2999,6 +3009,8 @@ data class Settings(
             if (current.ps3.deriveMacFromPsid != base.ps3.deriveMacFromPsid) j.put("ps3DeriveMacFromPsid", current.ps3.deriveMacFromPsid)
             if (current.ps3.psnCountry != base.ps3.psnCountry) j.put("ps3PsnCountry", current.ps3.psnCountry)
             if (current.ps3.clansEnabled != base.ps3.clansEnabled) j.put("ps3ClansEnabled", current.ps3.clansEnabled)
+            if (current.ps3.voiceChatEnabled != base.ps3.voiceChatEnabled) j.put("ps3VoiceChatEnabled", current.ps3.voiceChatEnabled)
+            if (current.ps3.voiceChatMicVolume != base.ps3.voiceChatMicVolume) j.put("ps3VoiceChatMicVolume", current.ps3.voiceChatMicVolume)
             if (current.ps3.enterButtonAssign != base.ps3.enterButtonAssign) j.put("ps3EnterButtonAssign", current.ps3.enterButtonAssign)
             if (current.ps3.consoleLanguage != base.ps3.consoleLanguage) j.put("ps3ConsoleLanguage", current.ps3.consoleLanguage)
             if (current.ps3.consoleRegion != base.ps3.consoleRegion) j.put("ps3ConsoleRegion", current.ps3.consoleRegion)
@@ -3333,6 +3345,8 @@ data class Settings(
                     deriveMacFromPsid = if (overrides.has("ps3DeriveMacFromPsid")) overrides.getBoolean("ps3DeriveMacFromPsid") else base.ps3.deriveMacFromPsid,
                     psnCountry = if (overrides.has("ps3PsnCountry")) overrides.getString("ps3PsnCountry") else base.ps3.psnCountry,
                     clansEnabled = if (overrides.has("ps3ClansEnabled")) overrides.getBoolean("ps3ClansEnabled") else base.ps3.clansEnabled,
+                    voiceChatEnabled = if (overrides.has("ps3VoiceChatEnabled")) overrides.getBoolean("ps3VoiceChatEnabled") else base.ps3.voiceChatEnabled,
+                    voiceChatMicVolume = if (overrides.has("ps3VoiceChatMicVolume")) overrides.getInt("ps3VoiceChatMicVolume") else base.ps3.voiceChatMicVolume,
                     enterButtonAssign = if (overrides.has("ps3EnterButtonAssign")) overrides.getInt("ps3EnterButtonAssign") else base.ps3.enterButtonAssign,
                     consoleLanguage = if (overrides.has("ps3ConsoleLanguage")) overrides.getInt("ps3ConsoleLanguage") else base.ps3.consoleLanguage,
                     consoleRegion = if (overrides.has("ps3ConsoleRegion")) overrides.getInt("ps3ConsoleRegion") else base.ps3.consoleRegion,

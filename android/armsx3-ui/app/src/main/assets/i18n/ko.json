@@ -1604,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "VR 높이",
  "renderer.cardboard.vertical.description": "값이 높을수록 두 화면이 위로, 낮을수록 아래로 이동합니다. 뷰어의 렌즈에 맞춰 조정하세요.",
  "pad.stickTravel.label": "스틱 이동 거리",
- "pad.stickTravel.description": "모든 터치 스틱에서 완전히 기울이기 위해 엄지손가락이 터치 스틱 중심에서 움직여야 하는 거리입니다. 높이면 걷기와 느린 조준을 위한 여유가 늘고, 낮추면 최고 속도에 더 빨리 도달합니다."
+ "pad.stickTravel.description": "모든 터치 스틱에서 완전히 기울이기 위해 엄지손가락이 터치 스틱 중심에서 움직여야 하는 거리입니다. 높이면 걷기와 느린 조준을 위한 여유가 늘고, 낮추면 최고 속도에 더 빨리 도달합니다.",
+ "voiceChat.title": "음성 채팅",
+ "net.voiceChat.label": "음성 채팅",
+ "net.voiceChat.description": "음성 채팅이 있는 온라인 게임에서 RPCN을 통해 다른 플레이어와 대화합니다. 오디오 설정에서 선택한 마이크를 사용합니다. 마이크가 없어도 다른 사람의 목소리는 들을 수 있습니다.",
+ "net.voiceChat.micVolume.label": "음성 채팅 마이크 볼륨",
+ "net.voiceChat.micVolume.description": "다른 플레이어에게 들리는 내 목소리의 크기입니다.",
+ "voiceChat.muteMic": "내 마이크 음소거",
+ "voiceChat.mutePlayer": "%s 음소거",
+ "voiceChat.noPlayers": "아직 음성 채팅에 다른 플레이어가 없습니다."
 }

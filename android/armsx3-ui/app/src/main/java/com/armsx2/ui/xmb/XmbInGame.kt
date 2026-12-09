@@ -235,6 +235,7 @@ private fun xmbInGameColumns(controller: XmbController, game: GameInfo?): List<X
         // The pause menu's wrench tab: this title's config database entries, each switchable, and the fixes.
         add(xmbPauseNode(com.armsx2.ui.emulation.EmulationMenuTab.Fixes, "tex_security", "\ud83d\udd27"))
         add(xmbPauseNode(com.armsx2.ui.emulation.EmulationMenuTab.Controls, "tex_pd", "\ud83c\udfae"))
+        add(xmbVoiceChatNode())
         add(xmbCoreSettingsNode(InGameOverlay.settingsScope.value, InGameOverlay.currentSerial.value))
         add(xmbTrophiesNode(inGame = true))
         addAll(xmbStateNodes(controller))
@@ -367,6 +368,25 @@ private fun xmbGraphicsNode(): XmbNode {
         host = {
             androidx.compose.runtime.CompositionLocalProvider(LocalXmbCollector provides collector) {
                 com.armsx2.ui.settings.RendererBackendSection(InGameOverlay.settingsState)
+            }
+        },
+    ) { collector.nodes }
+}
+
+/** In-game voice chat (upstream #19883), as the pause menu's Settings tab has it: see XmbVoiceChatPane. */
+@Composable
+private fun xmbVoiceChatNode(): XmbNode {
+    val (on, off) = xmbOnOff()
+    val icon = XmbIcon("xmb_ingame", "tex_friend", "\ud83d\udc65")
+    val collector = remember { XmbCollector(on, off, icon) }
+    return XmbNode.Folder(
+        key = "ingame.voiceChat",
+        title = str("voiceChat.title"),
+        icon = icon,
+        live = true,
+        host = {
+            androidx.compose.runtime.CompositionLocalProvider(LocalXmbCollector provides collector) {
+                com.armsx2.ui.emulation.XmbVoiceChatPane()
             }
         },
     ) { collector.nodes }

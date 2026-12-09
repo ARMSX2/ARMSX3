@@ -1604,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "VR 高度",
  "renderer.cardboard.vertical.description": "數值越高兩個畫面越靠上，越低越靠下，用於對準眼鏡的鏡片。",
  "pad.stickTravel.label": "搖桿行程",
- "pad.stickTravel.description": "拇指從觸控搖桿中心移動多遠即視為完全推到底，適用於所有觸控搖桿。調高可為行走和緩慢瞄準留出更多餘裕；調低可更快達到全速。"
+ "pad.stickTravel.description": "拇指從觸控搖桿中心移動多遠即視為完全推到底，適用於所有觸控搖桿。調高可為行走和緩慢瞄準留出更多餘裕；調低可更快達到全速。",
+ "voiceChat.title": "語音聊天",
+ "net.voiceChat.label": "語音聊天",
+ "net.voiceChat.description": "在支援語音聊天的線上遊戲中，透過 RPCN 與其他玩家交談。使用音訊設定中選擇的麥克風。沒有麥克風時，仍可聽到其他人的聲音。",
+ "net.voiceChat.micVolume.label": "語音聊天麥克風音量",
+ "net.voiceChat.micVolume.description": "其他玩家聽到你聲音的大小。",
+ "voiceChat.muteMic": "將我的麥克風靜音",
+ "voiceChat.mutePlayer": "將 %s 靜音",
+ "voiceChat.noPlayers": "語音聊天中還沒有其他玩家。"
 }

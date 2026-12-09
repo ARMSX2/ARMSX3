@@ -1604,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "Altura VR",
  "renderer.cardboard.vertical.description": "Los valores más altos suben ambas imágenes y los más bajos las bajan, para alinearlas con las lentes del visor.",
  "pad.stickTravel.label": "Recorrido del stick",
- "pad.stickTravel.description": "Cuánto se mueve tu pulgar desde el centro de un stick táctil para la inclinación máxima, en todos los sticks táctiles. Súbelo para dejar más margen al caminar y apuntar despacio; bájalo para llegar antes a la velocidad máxima."
+ "pad.stickTravel.description": "Cuánto se mueve tu pulgar desde el centro de un stick táctil para la inclinación máxima, en todos los sticks táctiles. Súbelo para dejar más margen al caminar y apuntar despacio; bájalo para llegar antes a la velocidad máxima.",
+ "voiceChat.title": "Chat de voz",
+ "net.voiceChat.label": "Chat de voz",
+ "net.voiceChat.description": "Habla con otros jugadores en juegos en línea que tienen chat de voz, a través de RPCN. Usa el micrófono elegido en los ajustes de Audio. Sin micrófono, puedes seguir oyendo a los demás.",
+ "net.voiceChat.micVolume.label": "Volumen del micrófono en el chat de voz",
+ "net.voiceChat.micVolume.description": "Lo fuerte que se oye tu voz para los demás jugadores.",
+ "voiceChat.muteMic": "Silenciar mi micrófono",
+ "voiceChat.mutePlayer": "Silenciar a %s",
+ "voiceChat.noPlayers": "Todavía no hay otros jugadores en el chat de voz."
 }

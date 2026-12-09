@@ -74,7 +74,7 @@ internal val SETTINGS_CATEGORY_FIELDS: Map<SettingsCategory, List<String>> = map
         "dev9Gateway", "dev9HddEnable", "dev9HddFile", "dev9InterceptDhcp", "dev9Mask",
         "dev9ModeDns1", "dev9ModeDns2", "dev9Ps2Ip", "ip", "ps3NetEnabled", "ps3PsnStatus",
         "ps3UpnpEnabled", "ps3IpAddress", "ps3BindAddress", "ps3DnsAddress", "ps3IpSwapList",
-        "ps3DeriveMacFromPsid", "ps3PsnCountry", "ps3ClansEnabled", "url", "usbKeyboard",
+        "ps3DeriveMacFromPsid", "ps3PsnCountry", "ps3ClansEnabled", "ps3VoiceChatEnabled", "ps3VoiceChatMicVolume", "url", "usbKeyboard",
     ),
     // OverlayTab.kt
     SettingsCategory.OnScreen to listOf(

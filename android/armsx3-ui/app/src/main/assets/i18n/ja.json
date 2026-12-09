@@ -1604,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "VR 高さ",
  "renderer.cardboard.vertical.description": "値を上げると両方の映像が上に、下げると下に移動します。ビューアーのレンズに合わせて調整します。",
  "pad.stickTravel.label": "スティックの移動量",
- "pad.stickTravel.description": "フルチルトにするために、タッチスティックの中心から親指をどれだけ動かすかを、すべてのタッチスティックに対して設定します。大きくすると歩行やゆっくりした照準の余裕が増え、小さくすると最高速度にすぐ達します。"
+ "pad.stickTravel.description": "フルチルトにするために、タッチスティックの中心から親指をどれだけ動かすかを、すべてのタッチスティックに対して設定します。大きくすると歩行やゆっくりした照準の余裕が増え、小さくすると最高速度にすぐ達します。",
+ "voiceChat.title": "ボイスチャット",
+ "net.voiceChat.label": "ボイスチャット",
+ "net.voiceChat.description": "ボイスチャットのあるオンラインゲームで、RPCN を通じてほかのプレイヤーと話せます。オーディオ設定で選んだマイクを使います。マイクがなくても、ほかの人の声は聞こえます。",
+ "net.voiceChat.micVolume.label": "ボイスチャットのマイク音量",
+ "net.voiceChat.micVolume.description": "ほかのプレイヤーに届くあなたの声の大きさです。",
+ "voiceChat.muteMic": "自分のマイクをミュート",
+ "voiceChat.mutePlayer": "%s をミュート",
+ "voiceChat.noPlayers": "ボイスチャットにはまだほかのプレイヤーがいません。"
 }

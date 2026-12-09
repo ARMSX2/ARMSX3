@@ -192,6 +192,8 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("net.country.label", true, SettingsCategory.Network),
     SettingsSearchEntry("net.mac.label", true, SettingsCategory.Network),
     SettingsSearchEntry("net.clans.label", true, SettingsCategory.Network),
+    SettingsSearchEntry("net.voiceChat.label", true, SettingsCategory.Network),
+    SettingsSearchEntry("net.voiceChat.micVolume.label", true, SettingsCategory.Network),
     SettingsSearchEntry("network.emulateUsbKeyboard", true, SettingsCategory.Network),
     SettingsSearchEntry("rpcn.title", true, SettingsCategory.Network),
     SettingsSearchEntry("rpcn.avatar.title", true, SettingsCategory.Network),

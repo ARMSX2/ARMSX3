@@ -1604,5 +1604,13 @@
  "renderer.cardboard.vertical.label": "VR-Höhe",
  "renderer.cardboard.vertical.description": "Höhere Werte verschieben beide Bilder nach oben, niedrigere nach unten, um sie an den Linsen der Brille auszurichten.",
  "pad.stickTravel.label": "Stick-Weg",
- "pad.stickTravel.description": "Wie weit sich dein Daumen von der Mitte eines Touch-Sticks bewegt, bis der Stick voll ausgelenkt ist, für alle Touch-Sticks. Höher lässt mehr Spielraum zum Gehen und langsamen Zielen; niedriger erreicht die volle Geschwindigkeit früher."
+ "pad.stickTravel.description": "Wie weit sich dein Daumen von der Mitte eines Touch-Sticks bewegt, bis der Stick voll ausgelenkt ist, für alle Touch-Sticks. Höher lässt mehr Spielraum zum Gehen und langsamen Zielen; niedriger erreicht die volle Geschwindigkeit früher.",
+ "voiceChat.title": "Sprachchat",
+ "net.voiceChat.label": "Sprachchat",
+ "net.voiceChat.description": "Sprich in Onlinespielen mit Sprachchat über RPCN mit anderen Spielern. Nutzt das in den Audio-Einstellungen gewählte Mikrofon. Ohne Mikrofon hörst du die anderen trotzdem.",
+ "net.voiceChat.micVolume.label": "Mikrofonlautstärke im Sprachchat",
+ "net.voiceChat.micVolume.description": "Wie laut deine Stimme bei den anderen Spielern ankommt.",
+ "voiceChat.muteMic": "Mein Mikrofon stummschalten",
+ "voiceChat.mutePlayer": "%s stummschalten",
+ "voiceChat.noPlayers": "Noch keine anderen Spieler im Sprachchat."
 }

@@ -9,6 +9,8 @@
 #include "Crypto/sha1.h"
 #include "Emu/Audio/Cubeb/CubebBackend.h"
 #include "Emu/Cell/Modules/cellAudio.h"
+#include "Emu/Cell/Modules/cellSysutilAvc2.h"
+#include "Emu/Audio/audio_utils.h"
 #include "Emu/RSX/VK/VKFrameGen.h"
 #include "Emu/Audio/Oboe/OboeBackend.h"
 #include "Emu/Audio/Null/NullAudioBackend.h"
@@ -4118,6 +4120,46 @@ extern "C" const char *_armsx3_rpcnGetFriends() {
   result = fmt::format(R"({"signedIn":true,"friends":[%s],"received":[%s],"sent":[%s]})",
                        friends, names(data.requests_received), names(data.requests_sent));
   return result.c_str();
+}
+
+// In-game voice chat (cellSysutilAvc2 over RPCN P2P, upstream #19883 by FlexBy420), for the in-game
+// menus: the other players a game's voice chat has, and muting them or our own microphone. Upstream
+// does this in the RSX home menu, which this app does not show.
+//
+// The players as JSON: [{"npid":"a","muted":false}]. Empty when no game is running or the game has
+// no voice chat going.
+extern "C" const char *_armsx3_voiceChatMembers() {
+  static thread_local std::string result;
+  result = "[";
+
+  if (!Emu.IsStopped()) {
+    for (const auto &member : cellSysutilAvc2GetVoiceChatMembers()) {
+      if (result.size() > 1) result += ",";
+      fmt::append(result, R"({"npid":"%s","muted":%s})", json_escape(member.npid),
+                  member.muted ? "true" : "false");
+    }
+  }
+
+  result += "]";
+  return result.c_str();
+}
+
+extern "C" void _armsx3_voiceChatSetMemberMuted(const char *npid, bool muted) {
+  if (npid && !Emu.IsStopped()) cellSysutilAvc2SetVoiceChatMemberMuting(npid, muted);
+}
+
+// Whether our microphone is muted for voice chat. Lasts while the game runs, as upstream's shortcut.
+extern "C" bool _armsx3_voiceChatMicMuted() {
+  if (Emu.IsStopped()) return false;
+  const auto fxo = g_fxo->try_get<audio::audio_fxo>();
+  return fxo && fxo->voice_chat_mic_muted;
+}
+
+// Flips it, with upstream's "microphone muted/unmuted" message on screen. Returns the new state.
+extern "C" bool _armsx3_voiceChatToggleMic() {
+  if (Emu.IsStopped() || !g_fxo->try_get<audio::audio_fxo>()) return false;
+  audio::toggle_voice_chat_mic_mute();
+  return _armsx3_voiceChatMicMuted();
 }
 
 // Game invites received and not yet used, as JSON: [{"id":1,"from":"a","subject":"...","body":"..."}].

@@ -1605,5 +1605,13 @@
  "renderer.cardboard.vertical.label": "Altura VR",
  "renderer.cardboard.vertical.description": "Valores maiores sobem as duas imagens, valores menores as descem, para alinhá-las às lentes do visor.",
  "pad.stickTravel.label": "Curso do analógico",
- "pad.stickTravel.description": "Quanto o seu polegar se move a partir do centro de um analógico de toque para a inclinação máxima, em todos os analógicos de toque. Aumente para deixar mais espaço para andar e mirar devagar; diminua para chegar mais cedo à velocidade máxima."
+ "pad.stickTravel.description": "Quanto o seu polegar se move a partir do centro de um analógico de toque para a inclinação máxima, em todos os analógicos de toque. Aumente para deixar mais espaço para andar e mirar devagar; diminua para chegar mais cedo à velocidade máxima.",
+ "voiceChat.title": "Chat de voz",
+ "net.voiceChat.label": "Chat de voz",
+ "net.voiceChat.description": "Converse com outros jogadores em jogos online que têm chat de voz, pelo RPCN. Usa o microfone escolhido nas configurações de Áudio. Sem microfone, você ainda ouve os outros.",
+ "net.voiceChat.micVolume.label": "Volume do microfone do chat de voz",
+ "net.voiceChat.micVolume.description": "O quão alta sua voz chega para os outros jogadores.",
+ "voiceChat.muteMic": "Silenciar meu microfone",
+ "voiceChat.mutePlayer": "Silenciar %s",
+ "voiceChat.noPlayers": "Ainda não há outros jogadores no chat de voz."
 }
