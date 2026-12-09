@@ -16,7 +16,7 @@ void main() {
     float absMag = aInfo.x / 10.0 - 10.0;
     float bv = aInfo.y / 255.0 * 2.4 - 0.4;
     float mag = absMag + 5.0 * log2(dist / 10.0) / log2(10.0);
-    float b = pow(10.0, -0.4 * (mag - 9.5)) * 0.03;
+    float b = pow(10.0, -0.4 * (mag - 10.4)) * 0.03;
     // a star close by swells into a disc of glow
     gl_PointSize = clamp(2.0 + 1.6 * log2(1.0 + b * 3.0), 2.0, 26.0) * uScreen.y / 1080.0;
     // fade in from nothing at the edge of the catalogue, so its border never shows

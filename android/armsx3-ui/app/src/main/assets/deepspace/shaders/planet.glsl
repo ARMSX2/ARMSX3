@@ -5,6 +5,10 @@
 // Saturn has its rings, shadowed by the planet and shadowing it; the Sun shines by itself.
 
 uniform float uEmissive, uTilt, uSpin, uBump, uOcean, uBands, uHasRing, uSize;
+// The Sun's own scene: orange first, as it looks from the ground and in filtered images, then
+// its true colour, white, as it is in space (our air scatters the blue out and leaves it yellow)
+uniform float uTrueColour;
+float gSunW = 0.0;
 uniform vec4 uAtmo;
 
 void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
@@ -43,7 +47,10 @@ float sunGlow(vec3 q, vec3 n) {
     return base * (1.0 - 0.6 * hole) + act * (loops * 0.45 + plage * 0.35 + 0.12) + loops * 0.1;
 }
 vec3 sunRamp(float I) {
-    return vec3(0.32, 0.1, 0.015) * I + vec3(0.62, 0.36, 0.06) * I * I + vec3(0.45, 0.45, 0.35) * I * I * I * I;
+    vec3 gold = vec3(0.32, 0.1, 0.015) * I + vec3(0.62, 0.36, 0.06) * I * I + vec3(0.45, 0.45, 0.35) * I * I * I * I;
+    vec3 orange = vec3(0.42, 0.07, 0.005) * I + vec3(0.72, 0.26, 0.02) * I * I + vec3(0.5, 0.4, 0.25) * I * I * I * I;
+    vec3 white = vec3(0.3, 0.29, 0.27) * I + vec3(0.56, 0.55, 0.52) * I * I + vec3(0.4, 0.4, 0.4) * I * I * I * I;
+    return mix(mix(gold, orange, uTrueColour), white, gSunW);
 }
 
 mat3 bodyFrame() {
@@ -67,6 +74,7 @@ vec4 sphereTex(sampler2D s, vec3 n) {
 }
 
 void main() {
+    gSunW = uTrueColour * smoothstep(0.42, 0.62, uPhase);
     Cam c = getCam();
     vec3 d = camRay(c);
     vec3 eye = c.eye;
@@ -98,7 +106,18 @@ void main() {
         vec3 alb = toLinear(sphereTex(uMap, q).rgb);
         if (uEmissive > 0.5) {
             float mu = max(dot(n, -d), 0.0);
-            col = sunRamp(sunGlow(q, q) * (0.85 + 0.3 * pow(1.0 - mu, 3.0))) * 0.5;
+            float I = sunGlow(q, q);
+            if (gSunW > 0.0) {
+                // in white light: the loops fade (they shine in the ultraviolet), the edge darkens,
+                // and a few sunspots show in the belts
+                float spot = smoothstep(0.68, 0.73, fbm3(q * 9.0 + 11.0)) * smoothstep(0.6, 0.2, abs(abs(q.y) - 0.3));
+                float vis = (0.66 + 0.12 * I) * (0.45 + 0.55 * sqrt(mu)) * (1.0 - 0.85 * spot);
+                I = mix(I * (0.85 + 0.3 * pow(1.0 - mu, 3.0)), vis, gSunW);
+            } else I *= 0.85 + 0.3 * pow(1.0 - mu, 3.0);
+            col = sunRamp(I) * 0.5;
+            // the chromosphere's glow carried over the edge, so disc and corona meet without a dark
+            // seam between them
+            col += sunRamp(0.8) * smoothstep(0.96, 1.0, rayR) * 0.14;
         } else {
             vec3 nn = n;
             if (uBump > 0.0) {
@@ -174,11 +193,15 @@ void main() {
         float h = max(rayR - 1.0, 0.0);
         vec3 pc = normalize(eye + d * max(-b, 0.0));
         float ang = atan(pc.y, dot(pc, normalize(cross(vec3(0.0, 1.0, 0.0), d))));
-        float rays = fbm(vec3(ang * 3.0, h * 0.8 - uTime * 0.01, 3.0));
+        // round the limb on a circle, not by angle: an angle wraps at one point and left a seam
+        vec2 ca = vec2(cos(ang), sin(ang));
+        float rays = fbm(vec3(ca * 3.0, h * 0.8 - uTime * 0.01 + 3.0));
         float outside = tHit > 1e8 ? 1.0 : 0.0;
         // streamers and loops standing off the limb; a Gaussian cut, so no haze over the sky
         float corona = exp(-h / 0.22) * exp(-h * h / 0.3) * (0.2 + 1.2 * rays * rays);
-        float arc = sunRidge(vec3(ang * 5.0, h * 9.0 - uTime * 0.01, 7.0), 12.0) * exp(-h / 0.08);
+        // loops low on the limb, rising from it: the Sun fills the screen, so taller ones read as
+        // loose worms floating off it
+        float arc = sunRidge(vec3(ca * 9.0, h * 5.0 - uTime * 0.01 + 7.0), 12.0) * exp(-h / 0.035);
         col += sunRamp(0.8) * exp(-h / 0.02) * 0.08 * (1.0 - cover)
              + sunRamp(0.85) * (corona * 0.22 + arc * 0.35) * outside;
     }

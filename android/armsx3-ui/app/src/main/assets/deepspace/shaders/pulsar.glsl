@@ -63,10 +63,12 @@ void main() {
         // fixed one read as a second beam that had stuck)
         float h = dot(p, spinAxis);
         float rq = length(p - h * spinAxis);
-        float tq = (rq - 1.4) / 0.45, th2 = h / 0.22;
-        float torus = exp(-tq * tq - th2 * th2);
-        float tex = fbm(p * 2.2 + vec3(0.0, uTime * 0.02, 0.0));
-        acc += vec3(0.35, 0.55, 1.0) * torus * tex * tex * 0.07;
+        // as the Crab and Vela show it: thin bright rings of wisps, not a soft cloud
+        float ra = (rq - 1.15) / 0.09, rb = (rq - 1.7) / 0.14, th2 = h / 0.16;
+        float torus = (exp(-ra * ra) + 0.6 * exp(-rb * rb)) * exp(-th2 * th2);
+        float wisp = 1.0 - abs(2.0 * fbm(p * 4.5 + vec3(0.0, uTime * 0.03, 0.0)) - 1.0);
+        wisp = wisp * wisp * wisp * wisp;
+        acc += vec3(0.4, 0.6, 1.0) * torus * (0.1 + 1.4 * wisp) * 0.09;
     }
     acc *= dt * 3.0;
 

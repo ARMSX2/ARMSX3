@@ -37,5 +37,6 @@ void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
 void main() {
     Cam c = getCam();
     vec3 d = camRay(c);
-    frag = present(milkyWay(d) * 1.3, 1.0);
+    // faint: drawn at a quarter of the screen, the band's grain blurs, and bright it read as fog
+    frag = present(milkyWay(d) * 0.45, 1.0);
 }

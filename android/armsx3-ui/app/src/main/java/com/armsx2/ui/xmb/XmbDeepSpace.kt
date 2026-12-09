@@ -199,6 +199,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         private var fpsFrames = 0
         private var fpsSince = 0f
         private var debug = false
+        private var justLoaded = false
 
         fun resize(w: Int, h: Int) { width = w; height = h }
         fun finish() { running = false; LockSupport.unpark(this); runCatching { join(500) } }
@@ -215,7 +216,8 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                     continue
                 }
                 val start = System.nanoTime()
-                val dt = ((start - last) / 1e9f).coerceIn(0f, 0.1f)
+                // after a scene loads, one ordinary step: the load's time is not the fade's
+                val dt = if (justLoaded) { justLoaded = false; 1f / 30f } else ((start - last) / 1e9f).coerceIn(0f, 0.1f)
                 last = start
                 runCatching {
                     tick(dt)
@@ -406,10 +408,33 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                 nextScene("${s.name} failed")
                 return
             }
+            warm(s)
+            justLoaded = true
             val title = s.variants.getOrNull(variant) ?: s.name
             XmbDeepSpacePresets.caption.value = title to s.credit
             Log.i(TAG, "$show: ${s.name}${if (s.variants.isNotEmpty()) " ($title)" else ""} from %.1f s, $reason (loaded in %d ms)".format(time, (System.nanoTime() - t0) / 1_000_000))
             save()
+        }
+
+        /**
+         * The new scene drawn once into a tiny target while the screen is still black: drivers
+         * finish preparing a program on its first draw, which otherwise lands on the fade in.
+         */
+        private var warmTg: Target? = null
+        private fun warm(s: Scene) {
+            val prog = sceneProg ?: return
+            val t = warmTg ?: newTarget(8, 8).also { warmTg = it }
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, t.fbo)
+            GLES30.glViewport(0, 0, t.w, t.h)
+            GLES30.glDisable(GLES30.GL_BLEND)
+            set(prog, s, t.w, t.h)
+            GLES30.glBindVertexArray(quadVao)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            val sp = skyProg; val sk = sky
+            if (sp != null && sk != null) drawPoints(sp, sk, s, t.w, t.h, 0f)
+            val pp = ptsProg; val pt = pts
+            if (pp != null && pt != null) drawPoints(pp, pt, s, t.w, t.h, 0f)
+            GLES30.glFinish()
         }
 
         private fun load(s: Scene) {
@@ -451,7 +476,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         }
 
         private fun releaseScene() {
-            for (p in listOfNotNull(sceneProg, skyProg, ptsProg, linesProg)) GLES30.glDeleteProgram(p.id)
+            // (the programs stay, in progCache)
             sceneProg = null; skyProg = null; ptsProg = null; linesProg = null
             for (p in listOfNotNull(sky, pts)) {
                 GLES30.glDeleteVertexArrays(1, intArrayOf(p.vao), 0)
@@ -812,7 +837,17 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             return s
         }
 
+        // Every program linked, kept for the view's life: a scene shown again switches in at once
+        // (linking is what holds a switch up, 16 to 50 ms a scene)
+        private val progCache = HashMap<String, Prog>()
+
         private fun link(vs: String, fs: String): Prog {
+            val key = vs + "\u0001" + fs
+            progCache[key]?.let { return it }
+            return linkNew(vs, fs).also { progCache[key] = it }
+        }
+
+        private fun linkNew(vs: String, fs: String): Prog {
             val a = compile(GLES30.GL_VERTEX_SHADER, vs)
             val b = runCatching { compile(GLES30.GL_FRAGMENT_SHADER, fs) }.getOrElse { GLES30.glDeleteShader(a); throw it }
             val p = GLES30.glCreateProgram()
@@ -924,11 +959,13 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                 val g = if (i < n * 0.58) 0 else 1
                 val bulge = rnd() < 0.18
                 val r = if (bulge) 0.04 + 0.18 * rnd().pow(1.5) else 0.15 + 1.05 * sqrt(rnd()) * (if (g == 1) 0.85 else 1.0)
-                // discs: some stars along two logarithmic spiral arms, the rest spread between them
+                // discs: most stars along two logarithmic spiral arms, held close to them, the rest
+                // spread between (a spiral's light is mostly in its arms)
                 var a = rnd() * PI * 2
-                if (!bulge && rnd() < 0.4) {
-                    val g1 = (rnd() + rnd() + rnd() - 1.5) * 0.9
-                    a = (if (rnd() < 0.5) 0.0 else PI) + kotlin.math.ln(r / 0.15) / kotlin.math.tan(0.5) + g1
+                val onArm = !bulge && rnd() < 0.72
+                if (onArm) {
+                    val g1 = (rnd() + rnd() + rnd() - 1.5) * 0.32
+                    a = (if (rnd() < 0.5) 0.0 else PI) + kotlin.math.ln(r / 0.15) / kotlin.math.tan(0.62) + g1
                 }
                 val x = r * cos(a)
                 val y = (rnd() - 0.5) * (if (bulge) 0.12 else 0.05)
@@ -945,8 +982,9 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                 rotate(ux, uy, uz, tilts[g], q)
                 pos[i * 3] = (p[0] + cx[g]).toFloat(); pos[i * 3 + 1] = (p[1] + cy[g]).toFloat(); pos[i * 3 + 2] = (p[2] + cz[g]).toFloat()
                 vel[i * 3] = (q[0] + vx[g]).toFloat(); vel[i * 3 + 1] = (q[1] + vy[g]).toFloat(); vel[i * 3 + 2] = (q[2] + vz[g]).toFloat()
-                info.put(if (bulge) 0f else if (rnd() < 0.08) 2f else 1f)
-                info.put(rnd().toFloat())
+                // kind: 0 bulge, 1 between the arms, 2 a star-forming knot, 3 an arm; and how far out
+                info.put(if (bulge) 0f else if (!onArm) 1f else if (rnd() < 0.12) 2f else 3f)
+                info.put((r / 1.2).toFloat())
             }
             info.flip()
             val v = IntArray(1)

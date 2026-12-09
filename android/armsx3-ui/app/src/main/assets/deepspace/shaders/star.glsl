@@ -96,11 +96,13 @@ void main() {
         col += ramp(0.8, K) * chrom * 0.08;
         // corona and streamers: rays that follow the field outward
         float ang = atan(pn.y, dot(pn, normalize(cross(vec3(0.0, 1.0, 0.0), d))));
-        float streak = fbm(vec3(ang * 3.0, h * 0.8 - uTime * 0.01, uSeed));
+        // round the limb on a circle, not by angle: an angle wraps at one point and left a seam
+        vec2 ca = vec2(cos(ang), sin(ang));
+        float streak = fbm(vec3(ca * 3.0, h * 0.8 - uTime * 0.01 + uSeed));
         // its long exponential tail cut off further out, or it hangs over the whole sky as a haze
         float corona = exp(-h / 0.22) * exp(-h * h / 0.3) * (0.2 + 1.2 * streak * streak);
         // loops standing off the limb, the arcades seen side on
-        float arc = ridge(vec3(ang * 5.0, h * 9.0 - uTime * 0.01, uSeed + 3.0), 12.0) * exp(-h / 0.08);
+        float arc = ridge(vec3(ca * 5.0, h * 9.0 - uTime * 0.01 + uSeed + 3.0), 12.0) * exp(-h / 0.08);
         col += ramp(0.85, K) * (corona * 0.22 + arc * 0.35);
         // prominences: loops of plasma off the limb, as glowing arches with fine threads
         {

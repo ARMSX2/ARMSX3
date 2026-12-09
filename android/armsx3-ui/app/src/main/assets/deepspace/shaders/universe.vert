@@ -69,9 +69,10 @@ vec3 flowAt(int l, float s, out vec3 col) {
     for (int j = 0; j < BRANCHES; j++) { float q = dot(normalize(S - gaPos() + 1e-4), branchDir(j)) + (j == 1 ? 0.35 : 0.0); if (q > best) { best = q; jb = j; } }
     float us = clamp(length(S - gaPos()) / LAN_R, 0.0, 1.0);
     vec3 c1 = mix(S, branchAt(jb, us * 0.85), 0.75);
-    vec3 c2 = branchAt(jb, us * 0.35);
-    // each ends somewhere along the trunk, so they meet in a spine, not a point
-    vec3 end = gaPos() + trunkDir() * (hl.z - 0.35) * 45.0;
+    vec3 c2 = branchAt(jb, us * 0.35) + (hash3i(l, 35) - 0.5) * 10.0;
+    // they bundle down their branch and meet in a knot at the Attractor: endpoints spread along a
+    // line instead wove into a flat twisted ribbon there
+    vec3 end = gaPos() + (hash3i(l, 36) - 0.5) * 9.0;
     vec3 p = bez(S, c1, c2, end, s);
     // light flowing along it, toward the Attractor; white where they bundle together
     float pulse = smoothstep(0.7, 1.0, fract(s * 3.0 - uTime * 0.22 + hl.y));

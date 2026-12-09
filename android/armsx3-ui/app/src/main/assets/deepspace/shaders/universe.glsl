@@ -266,6 +266,10 @@ void main() {
         float tca = max(dot(tc, d), 0.0);
         float dd = length(tc - d * tca) / 190.0;
         col += vec3(1.0, 0.55, 0.15) * exp(-dd * dd) * 0.022 * lnl;
+        // the knot where they meet: the Great Attractor
+        vec3 ga = gaPos() - eye;
+        float gd = length(ga - d * max(dot(ga, d), 0.0)) / 14.0;
+        col += vec3(1.0, 0.9, 0.75) * exp(-gd * gd) * 0.35 * lnl;
     }
     frag = present(col * (1.0 + 0.2 * uLevel), sky);
 }
