@@ -10,7 +10,7 @@ out vec3 vCol;
 const int LINES = 1200;
 const int PER_LINE = 80;
 const int LINE_POINTS = LINES * PER_LINE;
-const int WALL_POINTS = 40000;
+const int WALL_POINTS = 80000;
 const float LAN_R = 300.0;
 const int BRANCHES = 4;
 
@@ -87,22 +87,27 @@ void main() {
         p = wc + ax * r.x * 5200.0 + ay * r.y * 2000.0 + az * r.z * 600.0;
         vec3 f = webAt(p, 1300.0);
         float dens = f.x + 0.2 * f.y + 2.0 * f.z;
-        col = mix(vec3(0.85, 0.9, 1.0), vec3(1.0, 0.85, 0.65), h.y);
-        // ragged, not a neat ellipse: big clumps and gaps along it
+        // strung along the filaments, black voids between: off them, nothing
         float clump = smoothstep(0.32, 0.62, fbm3(p / 2600.0 + 5.0));
-        gain = wallLook(P) * (0.3 + 1.7 * smoothstep(0.05, 0.4, dens)) * clump;
-        size = 1.5;
-        bright = 0.6 + 0.4 * h.z;
+        float onFil = smoothstep(0.12, 0.5, dens);
+        gain = wallLook(P) * onFil * clump;
+        // each galaxy, nebula and cluster its own vivid colour: apart along the threads, they do
+        // not add up to white. A small one is a fine sparkle; one in twelve a big bright object
+        col = galPalette(fract(h.y * 7.31 + h.z * 3.7)) * 3.2;
+        size = 2.6;
+        bright = 0.7 + 0.3 * h.z;
+        gain *= 2.0;
+        if (h.z > 0.88) { col = galPalette(fract(h.x * 11.7 + h.y)) * 4.0; size = 8.0 + 18.0 * pow((h.z - 0.88) / 0.12, 2.5); bright = 1.0; }
         if (h.y < 0.005) {
             // a quasar: rare, blue-white, brilliant
             col = vec3(0.65, 0.82, 1.0) * 5.0;
-            gain = wallLook(P) * (0.3 + 0.7 * clump);
+            gain = wallLook(P) * clump * smoothstep(0.05, 0.3, dens);
             size = 4.5;
             bright = 1.0;
         }
     } else {
         vec3 h = hash3i(id, 1), h2 = hash3i(id, 2);
-        col = vec3(1.0, 0.92, 0.82);
+        col = galPalette(h2.x);
         if (h.x < 0.01) {
             // the Local Group's dwarf galaxies, round the Milky Way and Andromeda
             vec3 host = h2.y < 0.5 ? vec3(0.0) : skyDir(10.68, 41.27) * 2.54;
@@ -119,11 +124,13 @@ void main() {
             vec3 f = web(p, D);
             float dens = f.x + 0.15 * f.y + 1.5 * f.z;
             float z = length(p) / 14000.0;
-            col = mix(vec3(0.9, 0.93, 1.0), vec3(1.0, 0.65, 0.42), clamp(z * 0.6, 0.0, 1.0));
-            gain = smoothstep(0.04, 0.3, dens) / (1.0 + z * z) * smoothstep(8.0, 60.0, D) * mix(1.0, 0.6, lanLook(P));
+            col = mix(regionColor(p, D * 0.35, h2.x), vec3(1.0, 0.6, 0.4), clamp(z * 0.3, 0.0, 0.3)) * 2.2;   // the furthest a little reddened
+            gain = smoothstep(0.04, 0.3, dens) / (1.0 + z * z) * smoothstep(8.0, 60.0, D) * mix(1.0, 0.6, lanLook(P)) * mix(1.0, 0.25, wallLook(P));
         }
-        size = 1.0;
-        col *= 0.4 + 0.6 * h2.z;
+        size = 1.5;
+        col *= 0.5 + 0.7 * h2.z;
+        // one in thirty a big bright one, so each colour reads on its own, not lost in the haze
+        if (h2.y > 0.967 && h.x >= 0.01) { col = galPalette(fract(h2.x * 5.3 + 0.37)) * 2.2; size = 2.6 + 2.4 * h.z; bright = 0.9; }
     }
     vec4 clip = project(c, p);
     gl_Position = clip;

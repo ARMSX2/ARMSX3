@@ -26,7 +26,11 @@
      {"at": 0.3, "name": "The Laniakea Supercluster"},
      {"at": 0.53, "name": "The Hercules-Corona Borealis Great Wall"},
      {"at": 0.78, "name": "The Observable Universe"}
-    ]}
+    ]},
+   {"name": "The Laniakea Supercluster", "fs": "universe.glsl", "lib": ["galaxy_lib.glsl"], "scale": 0.6, "seconds": 50, "bloom": 0.9,
+    "textures": {"uCmb": "cmb.webp"}, "points": {"vs": "universe.vert", "count": 240000}, "span": [0.355, 0.465]},
+   {"name": "The Hercules-Corona Borealis Great Wall", "fs": "universe.glsl", "lib": ["galaxy_lib.glsl"], "scale": 0.6, "seconds": 50, "bloom": 0.9,
+    "textures": {"uCmb": "cmb.webp"}, "points": {"vs": "universe.vert", "count": 240000}, "span": [0.58, 0.74]}
   ]
  },
  "solarsystem": {

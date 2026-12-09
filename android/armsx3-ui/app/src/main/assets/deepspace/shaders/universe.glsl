@@ -36,6 +36,34 @@ float lanLook(float P) { return smoothstep(0.29, 0.35, P) * (1.0 - smoothstep(0.
 // How much the camera turns to the Great Wall
 float wallLook(float P) { return smoothstep(0.5, 0.57, P) * (1.0 - smoothstep(0.74, 0.86, P)); }  // after Laniakea: a camera that far off pulls hard
 
+// Galaxies' colours, as deep-field images show them: blue-white star-forming spirals, gold old
+// ellipticals, and, as long exposures render them, violet, magenta and teal ones
+vec3 galPalette(float h) {
+    // pure enough to keep their hue through the tone curve; a bright point fades to white
+    if (h < 0.24) return vec3(0.3, 0.5, 1.0);
+    if (h < 0.42) return vec3(1.0, 0.62, 0.16);
+    if (h < 0.62) return vec3(0.62, 0.18, 1.0);   // violet
+    if (h < 0.75) return vec3(1.0, 0.16, 0.62);   // magenta
+    if (h < 0.87) return vec3(0.1, 0.85, 1.0);    // teal
+    if (h < 0.95) return vec3(1.0, 0.3, 0.12);    // red-orange
+    return vec3(0.9, 0.92, 1.0);
+}
+// A galaxy's colour by where it is: regions of one hue, each galaxy a little off it, so the
+// thousands that overlap keep their region's colour instead of adding up to white
+vec3 regionColor(vec3 x, float s, float h) {
+    float n = noise(x / s + 4.7);
+    return galPalette(fract(n * 2.3 + (h - 0.5) * 0.12));
+}
+// The web's glow: hydrogen and starlight shifting through violet, blue and magenta over its
+// cells, warm where the clusters sit
+vec3 webTint(vec3 x, float s) {
+    vec4 n = noise4(x / (s * 1.1) + 9.3);
+    vec3 t = mix(vec3(0.32, 0.5, 1.0), vec3(0.62, 0.32, 1.0), smoothstep(0.35, 0.65, n.x));
+    t = mix(t, vec3(1.0, 0.32, 0.7), smoothstep(0.55, 0.75, n.y) * 0.8);
+    t = mix(t, vec3(0.2, 0.85, 0.95), smoothstep(0.6, 0.78, n.z) * 0.6);
+    return t;
+}
+
 // The cosmic web as a field: filaments where two smooth noise fields are both near zero,
 // sheets where one is, knots of clusters along the filaments. Three fixed scales (cells of
 // about 100, 1000 and 10000 Mly), each seen while the zoom suits it, so pulling back shows
@@ -67,7 +95,8 @@ vec3 web(vec3 x, float D) {
     float slab = exp(-dot(e, e) * 1.5);
     // (Laniakea is drawn as its flow lines, in the points; the glow steps back while they show)
     float wl = wallLook(uPhase);
-    f *= (mix(1.0, 0.12, wl) + (4.0 + 22.0 * wl) * slab) * mix(1.0, 0.12, lanLook(uPhase));
+    // at the wall the glow is only a faint thread under its galaxies; the voids stay black
+    f *= (mix(1.0, 0.08, wl) + 4.0 * slab) * mix(1.0, 0.3, wl) * mix(1.0, 0.12, lanLook(uPhase));
     // nothing past the edge of what we can see
     f *= smoothstep(CMB_R, CMB_R * 0.85, length(x));
     return f;
@@ -86,7 +115,7 @@ void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
     // for the wall, stand in front of its broad face (from our side, a little above), so its
     // whole length lies across the view rather than end on
     vec3 waz = normalize(wc), wax = normalize(cross(waz, GAL_POLE)), way = cross(wax, waz);
-    vec3 wallEye = wc + (-waz * 0.85 + way * 0.35 + wax * 0.15) * D * 0.3;
+    vec3 wallEye = wc + (-waz * 0.85 + way * 0.35 + wax * 0.15) * D * 0.21;
     vec3 m31 = skyDir(10.68, 41.27) * 2.54;
     float g = lgLook(P);
     // for the Local Group, hang just off our own galaxy's disc and look across to Andromeda
@@ -185,7 +214,7 @@ void main() {
             tf = min(tf, -bb + s);
             const int N = 40;
             float lr = log(tf / tn);
-            float j = dither();
+            float j = fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)) * 52.9829189);
             vec3 glow = vec3(0.0);
             for (int i = 0; i < N; i++) {
                 if (tf <= tn) break;
@@ -193,8 +222,8 @@ void main() {
                 vec3 x = eye + d * tt;
                 vec3 f = web(x, D);
                 float z = length(x) / 14000.0;
-                vec3 tint = mix(vec3(0.55, 0.7, 1.0), vec3(1.0, 0.62, 0.4), clamp(z * 0.6, 0.0, 1.0));
-                glow += (tint * (f.x * 0.9 + f.y * 0.025) + vec3(1.0, 0.85, 0.7) * f.z * 4.0) * tt * lr / float(N) / (1.0 + 0.35 * z * z) * exp(-tt / (1.3 * D));
+                vec3 tint = mix(webTint(x, D), vec3(1.0, 0.5, 0.4), clamp(z * 0.25, 0.0, 0.3)) * 1.5;
+                glow += (tint * (f.x * 0.9 + f.y * 0.025) + vec3(1.0, 0.7, 0.55) * f.z * 4.0) * tt * lr / float(N) / (1.0 + 0.35 * z * z) * exp(-tt / (1.3 * D));
             }
             col += glow / D * 1.1 * webVis * (1.0 + 0.25 * uLevel);
         }

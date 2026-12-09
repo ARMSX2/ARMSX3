@@ -9,9 +9,10 @@
 #define GAL_STEPS 72
 #endif
 
-float galArm(float r, float phi, float shift, vec3 q) {
+// warp: the arms' raggedness, fbm3(q * 2.5), worked out once per step and shared by every arm
+float galArm(float r, float phi, float shift, float warp) {
     float pitch = 0.25;
-    float a = phi - log(max(r, 0.03)) / tan(pitch) + shift + 0.9 * (fbm3(q * 2.5) - 0.5);
+    float a = phi - log(max(r, 0.03)) / tan(pitch) + shift + 0.9 * (warp - 0.5);
     // narrower further out, so the outer arms trail off as threads rather than puffing out
     return pow(max(0.5 + 0.5 * cos(2.0 * a), 0.0), 7.0 + 8.0 * r);
 }
@@ -47,21 +48,28 @@ vec4 galaxyMarch(vec3 ro, vec3 rd, float spin, float jitter, float seed) {
         float hgt = 0.018 + 0.022 * r;
         float disk = exp(-r / 0.24) * exp(-abs(p.y) / hgt) * smoothstep(1.1, 0.45, r);  // old stars: gone well inside the arms, no fog round them
         float thin = exp(-r / 0.4) * exp(-abs(p.y) / (hgt * 0.45)) * smoothstep(1.6, 0.9, r) * smoothstep(0.03, 0.18, r);
-        float arm = galArm(r, phi, 0.0, q);
-        float clumps = fbm(q * 9.0);
+        float warp = fbm3(q * 2.5);
+        float arm = galArm(r, phi, 0.0, warp);
+        float clumps = fbm3(q * 9.0);
         float armDisk = exp(-r / 0.5) * exp(-abs(p.y) / (hgt * 0.5)) * smoothstep(1.45, 0.6, r) * smoothstep(0.05, 0.25, r);
         // young stars gathered into clusters along the arms (knots, with dark gaps between them),
-        // not spread evenly: even light along an arm reads as fog
-        float knots = smoothstep(0.5, 0.8, fbm3(q * 26.0));
-        float young = armDisk * (arm + 0.25 * galArm(r, phi, 1.57, q * 1.3)) * smoothstep(0.35, 0.8, clumps) * (0.2 + 2.6 * knots) * 42.0;
-        float grain = 0.2 + 1.6 * smoothstep(0.45, 0.85, noise(q * 70.0));
-        float hii = armDisk * arm * smoothstep(0.6, 0.78, fbm3(q * 22.0)) * 40.0;
+        // not spread evenly: even light along an arm reads as fog. The pink hydrogen glows in the
+        // brightest of the same knots, as it does round real young clusters. Off the arms' plane
+        // none of it shows, so it is skipped there
+        float young = 0.0, hii = 0.0, grain = 0.0;
+        if (armDisk > 1e-3) {
+            float kn = fbm3(q * 24.0);
+            float knots = smoothstep(0.5, 0.8, kn);
+            young = armDisk * (arm + 0.25 * galArm(r, phi, 1.57, warp)) * smoothstep(0.35, 0.8, clumps) * (0.2 + 2.6 * knots) * 42.0;
+            grain = 0.2 + 1.6 * smoothstep(0.45, 0.85, noise(q * 70.0));
+            hii = armDisk * arm * smoothstep(0.62, 0.8, kn) * 40.0;
+        }
         float bulgeR = length(p * vec3(1.0, 1.7, 1.0));
         // the bulge's outer glow falls off as a Gaussian: an exponential's long tail lit the whole
         // disc as a round fog well past the arms
         float bq = bulgeR / 0.16;
         float bulge = exp(-bulgeR / 0.045) * 3.0 + exp(-bq * bq) * 0.7;
-        float dust = thin * (galArm(r, phi, 0.42, q) * 1.6 + 0.1) * smoothstep(0.3, 0.75, fbm(q * 7.0 + 11.0));
+        float dust = thin > 1e-3 ? thin * (galArm(r, phi, 0.42, warp) * 1.6 + 0.1) * smoothstep(0.3, 0.75, fbm3(q * 7.0 + 11.0)) : 0.0;
         vec3 e = vec3(0.45, 0.62, 1.0) * young * grain
                + vec3(1.0, 0.36, 0.55) * hii
                + vec3(1.0, 0.8, 0.55) * bulge

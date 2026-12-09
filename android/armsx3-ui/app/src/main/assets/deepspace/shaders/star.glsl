@@ -1,8 +1,6 @@
-// A star up close, one of three kinds: a red dwarf (3200 K, its surface churned by big
-// convection cells and dark spots, flaring), a star like the Sun (5800 K, fine granulation,
-// sunspot groups, prominences arching off the limb, the corona's streamers), or a blue giant
-// (25000 K, smooth and blinding, its fast wind a glow round it). The surface darkens to the
-// limb as real ones do, and it turns slowly.
+// A star up close, one of three kinds: a red dwarf (flaring), a star like the Sun, or a blue
+// giant (its fast wind a glow round it), each drawn as the far-ultraviolet observatories show
+// stars: magnetic loops, active regions, filaments and a streaming corona, in its own colour.
 
 void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
     float a = uSeed + uTime * 0.012;
@@ -20,46 +18,43 @@ float kind() { return floor(uVariant + 0.5); }
 
 vec3 rotY(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }
 
-// Convection cells: distance to the nearest and second nearest cell centre (centres drift
-// slowly, so the cells churn). Granules are the cells' bright tops, the lanes where they meet.
-vec2 cells(vec3 p) {
-    vec3 i = floor(p), f = p - i;
-    float d1 = 8.0, d2 = 8.0;
-    for (int z = -1; z <= 1; z++)
-    for (int y = -1; y <= 1; y++)
-    for (int x = -1; x <= 1; x++) {
-        vec3 o = vec3(float(x), float(y), float(z));
-        vec3 h = hash3(i + o + 0.5);
-        vec3 c = o + 0.5 + 0.4 * sin(uTime * 0.12 + 6.2832 * h) - f;
-        float d = dot(c, c);
-        if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
-    }
-    return sqrt(vec2(d1, d2));
+// Seen in far ultraviolet, as the solar observatories see the Sun: not a plain glowing ball but a
+// mottled disc threaded with the magnetic field. Active regions burn bright with arcades of loops;
+// dark filaments lie along the quiet areas, and coronal holes are dark patches. A thread is where
+// a warped noise field crosses its middle value: one minus its distance from it, raised steeply.
+float ridge(vec3 p, float k) { float r = 1.0 - abs(2.0 * noise(p) - 1.0); return pow(r, k); }
+
+// Brightness at the surface point n: x the glow, y how much is in an active region
+vec2 surface(vec3 n, float K) {
+    vec3 q = rotY(n, uTime * 0.01) + uSeed * 1.7;
+    float t = uTime * 0.02;
+    // the quiet disc: a mottled network
+    float base = 0.3 + 0.45 * fbm(q * 7.0 + vec3(0.0, t, 0.0));
+    // active regions: for the Sun in belts either side of the equator, for the others anywhere
+    float belt = K > 0.5 && K < 1.5 ? smoothstep(0.6, 0.2, abs(abs(n.y) - 0.3)) : 1.0;
+    float act = smoothstep(0.5, 0.72, fbm3(q * 1.7 + 3.0)) * belt;
+    // the loops, bent along a slowly churning field
+    vec3 w = q * 3.0 + (fbm4(q * 1.4 + vec3(t, 0.0, -t)).xyz - 0.5) * 2.2;
+    float loops = ridge(w * 2.0, 10.0) + 0.7 * ridge(w * 4.3 + 5.0, 14.0) + 0.4 * ridge(w * 9.0 + 9.0, 18.0);
+    // their footpoints: bright knots
+    float plage = smoothstep(0.62, 0.9, fbm3(q * 14.0 + t));
+    // coronal holes and the dark filaments of the quiet areas
+    float hole = smoothstep(0.62, 0.78, fbm3(q * 1.3 + 21.0)) * (1.0 - act);
+    // (soft and only part dark: hard black threads read as cracks)
+    float fil = smoothstep(0.55, 0.95, ridge(q * 2.6 + (fbm3(q * 2.0 + 40.0) - 0.5) * 1.5, 25.0)) * (1.0 - act);
+    float b = base * (1.0 - 0.6 * hole) * (1.0 - 0.18 * fil)
+            + act * (loops * 0.45 + plage * 0.35 + 0.12)
+            + loops * 0.1;
+    return vec2(b, act);
 }
 
-// The photosphere's brightness: granules, faculae, spots
-float surface(vec3 n, float K) {
-    vec3 q = rotY(n, uTime * 0.01);
-    float cellScale = K < 0.5 ? 16.0 : (K < 1.5 ? 44.0 : 14.0);
-    vec3 w = q * cellScale + vec3(0.0, uTime * 0.05, 0.0);
-    // granules: bright cell tops, domed, with thin dark lanes where the cells meet
-    // warped hard, so the cells are irregular rather than a honeycomb; soft lanes
-    vec2 cl = cells(w + (noise4(w * 0.3).xyz - 0.5) * 1.6 + (noise4(w * 1.3 + 7.0).xyz - 0.5) * 0.35);
-    float lane = smoothstep(0.0, 0.3, cl.y - cl.x);
-    float dome = 1.0 - 0.45 * cl.x;
-    float gran = lane * dome * (0.75 + 0.5 * noise(w * 0.7 + 3.0));
-    float fine = noise(w * 3.1);
-    // gentle contrast: at this distance the granules are a mottling, not a cracked crust
-    float b = (K < 0.5 ? 0.86 : 0.8) + (K < 0.5 ? 0.14 : 0.2) * gran + 0.05 * (fine - 0.5);
-    // a hot giant's surface is all but smooth: only a faint mottling
-    if (K > 1.5) b = 0.96 + 0.04 * noise(q * 14.0 + vec3(0.0, uTime * 0.02, 0.0));
-    // spots: umbra and penumbra, in belts either side of the equator
-    float belt = K < 0.5 ? 1.0 : smoothstep(0.55, 0.2, abs(abs(q.y) - 0.3));
-    float sp = fbm(q * (K < 0.5 ? 2.2 : 3.6) + uSeed) * belt;
-    float pen = smoothstep(0.6, 0.66, sp);
-    float umb = smoothstep(0.66, 0.7, sp);
-    if (K < 1.5) b *= 1.0 - 0.45 * pen - 0.45 * umb;
-    return b;
+// glow to colour: dark at the faint end, full colour through the middle, white where hottest
+vec3 ramp(float I, float K) {
+    vec3 c1, c2, c3;
+    if (K < 0.5)      { c1 = vec3(0.3, 0.03, 0.015); c2 = vec3(0.6, 0.14, 0.03); c3 = vec3(0.45, 0.35, 0.25); }
+    else if (K < 1.5) { c1 = vec3(0.32, 0.1, 0.015); c2 = vec3(0.62, 0.36, 0.06); c3 = vec3(0.45, 0.45, 0.35); }
+    else              { c1 = vec3(0.012, 0.05, 0.32); c2 = vec3(0.04, 0.24, 0.62); c3 = vec3(0.45, 0.55, 0.6); }
+    return c1 * I + c2 * I * I + c3 * I * I * I * I;
 }
 
 void main() {
@@ -83,13 +78,10 @@ void main() {
     if (disc > 0.0) {
         vec3 n = normalize(eye + d * (-b - sqrt(disc)));
         float mu = max(dot(n, -d), 0.0);
-        float limb = 1.0 - ld * (1.0 - pow(mu, 0.6));
-        float s = surface(n, K);
-        // cooler (redder) toward the limb, as the light comes from higher, cooler layers
-        vec3 hot = K > 1.5 ? tint : kelvin(T * 0.68);
-        vec3 tcol = mix(kelvin(T * 0.55), hot, smoothstep(0.0, 0.7, mu));
-        vec3 tc = K > 1.5 ? mix(tcol * tcol, tcol, 0.45) : tcol * tcol;
-        col = tc * s * s * s * limb * (K > 1.5 ? 0.26 : (K < 0.5 ? 0.55 : 0.4));
+        vec2 sf = surface(n, K);
+        // in the ultraviolet the edge brightens a little (more hot corona along the line of sight)
+        float I = sf.x * (0.85 + 0.3 * pow(1.0 - mu, 3.0));
+        col = ramp(I, K) * 0.5;
         float aa = smoothstep(0.0, px * 2.0 * length(eye), 1.0 - rayR);
         col *= aa;
         sky = 1.0 - aa;
@@ -101,16 +93,18 @@ void main() {
         vec3 pc = eye + d * tClose; // the ray's closest point to the star
         vec3 pn = normalize(pc);
         // chromosphere: a thin pink-red rim (H-alpha) on cool and Sun-like stars
-        float chrom = exp(-max(h, 0.0) / 0.012) * (K < 1.5 ? 1.0 : 0.2);
-        col += vec3(1.0, 0.3, 0.25) * chrom * 0.35;
+        float chrom = exp(-max(h, 0.0) / 0.02);
+        col += ramp(0.8, K) * chrom * 0.08;
         // corona and streamers: rays that follow the field outward
         float ang = atan(pn.y, dot(pn, normalize(cross(vec3(0.0, 1.0, 0.0), d))));
         float streak = fbm(vec3(ang * 3.0, h * 0.8 - uTime * 0.01, uSeed));
         // its long exponential tail cut off further out, or it hangs over the whole sky as a haze
-        float corona = exp(-h / (K > 1.5 ? 0.35 : 0.3)) * exp(-h * h / 0.3) * (0.25 + 0.9 * streak * streak);
-        col += mix(tint, vec3(0.85, 0.9, 1.0), 0.5) * corona * (K > 1.5 ? 0.12 : 0.08);
+        float corona = exp(-h / 0.22) * exp(-h * h / 0.3) * (0.2 + 1.2 * streak * streak);
+        // loops standing off the limb, the arcades seen side on
+        float arc = ridge(vec3(ang * 5.0, h * 9.0 - uTime * 0.01, uSeed + 3.0), 12.0) * exp(-h / 0.08);
+        col += ramp(0.85, K) * (corona * 0.22 + arc * 0.35);
         // prominences: loops of plasma off the limb, as glowing arches with fine threads
-        if (K < 1.5) {
+        {
             float lp = 0.0;
             for (int k = 0; k < 5; k++) {
                 vec3 hk = hash3i(k + int(uSeed), 3);
@@ -132,11 +126,11 @@ void main() {
                     lp += exp(-h / 0.02) * exp(-x * x * 8.0) * 0.4;
                 }
             }
-            col += vec3(1.0, 0.28, 0.2) * lp * (K < 0.5 ? 0.25 : 0.4);
+            col += ramp(1.0, K) * lp * 0.35;
         }
         // the blue giant's wind
         // (a Gaussian, not an exponential: a long tail lit the whole sky as fog)
-        if (K > 1.5) col += tint * exp(-h * h / 0.08) * 0.04;
+        if (K > 1.5) col += ramp(0.8, K) * exp(-h * h / 0.08) * 0.05;
     }
 
     // a red dwarf flares now and then

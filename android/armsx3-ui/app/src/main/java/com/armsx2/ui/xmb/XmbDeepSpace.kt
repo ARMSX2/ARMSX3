@@ -114,6 +114,8 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         val solar: Boolean,
         val variants: List<String>,
         val stages: List<Pair<Float, String>>,
+        /** A stretch of another scene's course, played on its own (Laniakea out of the universe's zoom) */
+        val span: Pair<Float, Float>?,
     )
 
     /** A program and what it needs set each frame. */
@@ -187,6 +189,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
 
         // Dynamic resolution: the share of the scene's own scale drawn at, eased down while frames run long
         private var dyn = 1f
+        private val learnedDyn = HashMap<String, Float>()
         private var frameMs = 0f
         private var lastDynChange = 0f
         private var fpsFrames = 0
@@ -261,7 +264,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         private fun pace(cpuMs: Float, gpuMs: Float) {
             val ms = if (timer) gpuMs else cpuMs
             if (ms < 0f) return
-            frameMs += (ms - frameMs) * 0.1f
+            frameMs = if (frameMs <= 0f) ms else frameMs + (ms - frameMs) * 0.2f
             if (debug) {
                 fpsFrames++
                 gpuSum += ms; gpuCount++; gpuMax = max(gpuMax, ms)
@@ -273,9 +276,17 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                     fpsSince = totalTime
                 }
             }
-            if (totalTime - lastDynChange < 2f || sceneTime < 1.5f) return
-            if (frameMs > 28f && dyn > 0.55f) { dyn = max(0.55f, dyn * 0.85f); lastDynChange = totalTime }
-            else if (frameMs < 16f && dyn < 1f) { dyn = min(1f, dyn * 1.1f); lastDynChange = totalTime }
+            // down fast and in proportion (pixels cost by area), so a heavy opening never stutters;
+            // back up slowly. What a scene settled at is where it starts next time
+            if (sceneTime < 0.3f) return
+            // budget: under half the 33 ms frame, so the GPU idles between frames, its clock can drop
+            // and the fan stays quiet; the heavy scenes are soft glows that lose little drawn smaller
+            if (frameMs > 16f && dyn > 0.5f && totalTime - lastDynChange > 0.4f) {
+                dyn = max(0.5f, dyn * min(0.92f, sqrt(13f / frameMs))); lastDynChange = totalTime; frameMs = 0f
+            } else if (frameMs < 9f && dyn < 1f && totalTime - lastDynChange > 2f) {
+                dyn = min(1f, dyn * 1.1f); lastDynChange = totalTime
+            }
+            scenes.getOrNull(current)?.let { learnedDyn[it.name] = dyn }
         }
 
         private fun tick(dt: Float) {
@@ -302,7 +313,8 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
 
         private fun phase(): Float {
             val s = scenes.getOrNull(current) ?: return 0f
-            return (sceneTime / s.seconds).coerceIn(0f, 1f)
+            val f = (sceneTime / s.seconds).coerceIn(0f, 1f)
+            return s.span?.let { it.first + (it.second - it.first) * f } ?: f
         }
 
         private fun save() {
@@ -380,7 +392,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             fade = 0f
             leaving = false
             stage = -1
-            dyn = 1f
+            dyn = learnedDyn[s.name] ?: 1f
             frameMs = 0f
             val t0 = System.nanoTime()
             val ok = runCatching { load(s) }.onFailure { Log.w(TAG, "scene ${s.name} failed to load", it) }.isSuccess
@@ -713,6 +725,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                     solar = o.optBoolean("solar"),
                     variants = strings(o.optJSONArray("variants")),
                     stages = (0 until (st?.length() ?: 0)).map { st!!.getJSONObject(it).let { s -> s.getDouble("at").toFloat() to s.getString("name") } },
+                    span = o.optJSONArray("span")?.let { it.getDouble(0).toFloat() to it.getDouble(1).toFloat() },
                 )
             }
             return out

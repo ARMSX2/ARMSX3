@@ -132,7 +132,9 @@ void main() {
                 float tl = -dot(p, axis) / dot(L, axis);
                 if (tl > 0.0) {
                     float rr = length(p + L * tl);
-                    if (rr > 1.24 && rr < 2.27) col *= 1.0 - 0.85 * textureLod(uRing, vec2((rr - 1.24) / 1.03, 0.5), 0.0).a;
+                    // only where it lies across the face: foreshortened toward the edge it is a thin
+                    // black arc that reads as a seam, not a shadow
+                    if (rr > 1.24 && rr < 2.27) col *= 1.0 - 0.6 * smoothstep(0.2, 0.55, dot(n, -d)) * textureLod(uRing, vec2((rr - 1.24) / 1.03, 0.5), 0.0).a;
                 }
             }
         }
