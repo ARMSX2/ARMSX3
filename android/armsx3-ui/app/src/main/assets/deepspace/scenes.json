@@ -47,6 +47,7 @@
                  "uP3": "planets/mars.webp", "uP4": "planets/jupiter.webp", "uP5": "planets/saturn.webp", "uP6": "planets/uranus.webp",
                  "uP7": "planets/neptune.webp", "uRing": "planets/saturn_ring.webp"}},
    {"name": "The Sun", "credit": "Surface map: Solar System Scope (CC BY 4.0), from NASA mission data",
+    "stageTitles": true, "stages": [{"at": 0.0, "name": "The Sun, as Seen From Earth"}, {"at": 0.5, "name": "The Sun From Space, in Its True Colour"}],
     "fs": "planet.glsl", "scale": 0.8, "seconds": 45, "sky": "sky.bin", "skyGain": 0.4, "bloom": 0.6,
     "textures": {"uMap": "planets/sun.webp"}, "floats": {"uEmissive": 1, "uTilt": 0.13, "uSpin": 0.02, "uSize": 1.0, "uTrueColour": 1}},
    {"name": "Mercury", "credit": "Surface map: Solar System Scope (CC BY 4.0), from NASA mission data",

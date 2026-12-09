@@ -117,6 +117,8 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         val solar: Boolean,
         val variants: List<String>,
         val stages: List<Pair<Float, String>>,
+        /** The caption is the stage's name from the start too, not the scene's (the Sun from Earth, then from space) */
+        val stageTitles: Boolean,
         /** A stretch of another scene's course, played on its own (Laniakea out of the universe's zoom) */
         val span: Pair<Float, Float>?,
     )
@@ -437,7 +439,9 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             listOfNotNull(sceneProg, skyProg, ptsProg, linesProg).forEach { clearUniforms(it) }
             warm(s)
             justLoaded = true
-            val title = s.variants.getOrNull(variant) ?: s.name
+            val title = s.variants.getOrNull(variant)
+                ?: (if (s.stageTitles) phase().let { p -> s.stages.lastOrNull { p >= it.first }?.second } else null)
+                ?: s.name
             XmbDeepSpacePresets.caption.value = title to s.credit
             Log.i(TAG, "$show: ${s.name}${if (s.variants.isNotEmpty()) " ($title)" else ""} from %.1f s, $reason (loaded in %d ms)".format(time, (System.nanoTime() - t0) / 1_000_000))
             save()
@@ -813,6 +817,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                     solar = o.optBoolean("solar"),
                     variants = strings(o.optJSONArray("variants")),
                     stages = (0 until (st?.length() ?: 0)).map { st!!.getJSONObject(it).let { s -> s.getDouble("at").toFloat() to s.getString("name") } },
+                    stageTitles = o.optBoolean("stageTitles"),
                     span = o.optJSONArray("span")?.let { it.getDouble(0).toFloat() to it.getDouble(1).toFloat() },
                 )
             }
