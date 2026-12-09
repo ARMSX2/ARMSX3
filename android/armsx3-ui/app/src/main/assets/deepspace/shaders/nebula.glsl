@@ -2,10 +2,15 @@
 // light strips the hydrogen's electrons, and it glows red (H-alpha) where they come back; close
 // to the stars oxygen glows teal too. The edges facing the stars are bright fronts, eaten into
 // pillars and wisps; cold dust in front shows as dark lanes, reddening what is behind it.
+// Coloured as deep images show Orion's: a magenta-pink heart, white round the stars, and veils of
+// blue-violet starlight scattered off dust at the edges.
+// The second kind (uVariant 1): a planetary nebula, as the Butterfly: a dying star's two lobes of
+// gas blown out either side of a dark dust waist, white and lavender inside, pink walls, and
+// orange filaments fraying off their edges.
 
 void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
     float a = uSeed * 1.7 + uTime * 0.01;
-    float dist = 9.5 - 2.5 * smoothstep(0.0, 1.0, uPhase);
+    float dist = 9.5 - 2.5 * smoothstep(0.0, 1.0, uPhase) + (uVariant > 0.5 ? 2.5 : 0.0);
     float el = 0.25 * sin(uSeed + uTime * 0.007);
     eye = vec3(cos(a) * cos(el), sin(el), sin(a) * cos(el)) * dist;
     target = vec3(0.4 * sin(uTime * 0.011), 0.2 * sin(uTime * 0.009), 0.0);
@@ -30,6 +35,30 @@ void gas(vec3 p, out float dens, out float front, out float dust, out float oiii
     oiii = smoothstep(2.7, 1.7, r);
 }
 
+bool bipolar() { return uVariant > 0.5; }
+const vec3 LOBE = vec3(0.7, 0.62, 0.3);
+
+void lobes(vec3 p, out float dens, out float front, out float dust, out float inner, out float edge) {
+    vec3 ax = normalize(LOBE);
+    vec3 w = p + (fbm4(p * 0.45 + uSeed).xyz - 0.5) * 1.5;
+    float z = dot(w, ax), az = abs(z);
+    float rho = length(w - ax * z);
+    // an hourglass, flaring from the waist and fraying open at the ends
+    float rl = 0.15 + 1.25 * sqrt(min(az, 3.6) / 3.6);
+    float wall = exp(-(rho - rl) * (rho - rl) / 0.06);
+    float fill = smoothstep(rl, rl * 0.35, rho) * 0.12;
+    float lumps = smoothstep(0.3, 0.75, fbm(w * 1.3 + 4.0)) * 1.2 + 0.1;
+    float ends = smoothstep(4.0, 3.0, az);
+    dens = (wall + fill) * lumps * ends;
+    front = wall * smoothstep(0.58, 0.9, ridged(w * 1.7 + 7.0)) * ends;
+    inner = smoothstep(rl * 0.95, rl * 0.3, rho) * ends;
+    edge = smoothstep(0.5, 0.8, fbm(w * 2.3 + 9.0)) * exp(-(rho - rl * 1.25) * (rho - rl * 1.25) / 0.08) * ends;
+    // the waist: a dark torus of dust round the star
+    float pz = dot(p, ax), pr = length(p - ax * pz);
+    dust = exp(-pz * pz / 0.12) * exp(-(pr - 0.55) * (pr - 0.55) / 0.1) * 3.0
+         + max(fbm3(w * 1.6 + 21.0) - 0.62, 0.0) * wall * 2.0;
+}
+
 void main() {
     Cam c = getCam();
     vec3 d = camRay(c);
@@ -49,18 +78,36 @@ void main() {
             vec3 p = ro + d * t;
             t += dt;
             float dens, front, dust, oiii;
+            if (bipolar()) {
+                float inner, edge;
+                lobes(p, dens, front, dust, inner, edge);
+                if (dens + dust > 0.001) {
+                    float d15 = dens * sqrt(dens);
+                    vec3 e = vec3(0.92, 0.86, 1.0) * inner * inner * (d15 * 4.0 + front * 3.0)                // hot inside: white, lavender
+                           + vec3(1.0, 0.28, 0.6) * (d15 * 0.6 + front * 2.4) * (1.0 - inner * 0.7) // pink walls
+                           + vec3(1.0, 0.38, 0.06) * (edge * 2.2 + front * 0.9 * (1.0 - inner))      // orange fraying edges
+                           + vec3(0.2, 0.75, 0.7) * inner * front * 0.6;                // teal where it is hottest
+                    acc += trans * e * dt * 0.12;
+                    trans *= exp(-(vec3(0.9, 1.05, 1.25) * dust * 2.4 + dens * 0.25) * dt);
+                }
+                if (trans.g < 0.01) break;
+                continue;
+            }
             gas(p, dens, front, dust, oiii);
             if (dens + dust > 0.001) {
                 float lit = 1.0 / (1.0 + dot(p, p) * 0.1);
-                vec3 ha = vec3(1.0, 0.16, 0.22);
-                vec3 o3 = vec3(0.15, 0.85, 0.8);
-                vec3 s2 = vec3(1.0, 0.6, 0.25);
+                vec3 ha = vec3(1.0, 0.12, 0.42);   // hydrogen: magenta-pink
+                vec3 o3 = vec3(1.0, 0.82, 0.95);   // round the stars: near white
+                vec3 s2 = vec3(1.0, 0.5, 0.6);
                 float d15 = dens * sqrt(dens) * 1.6;
-                vec3 e = ha * (d15 * 0.6 + front * 5.0) * lit * (1.0 - 0.6 * oiii)
-                       + o3 * oiii * (d15 * 2.6 + front * 0.6) * lit
-                       + s2 * front * 0.6 * (1.0 - oiii) * lit;
-                // starlight scattered off the dust, blue
-                e += vec3(0.35, 0.5, 0.9) * dust * lit * 0.35;
+                float r = length(p);
+                vec3 e = ha * (d15 * 1.0 + front * 6.0) * lit * (1.0 - 0.5 * oiii * oiii * oiii)
+                       + o3 * oiii * oiii * oiii * (d15 * 2.2 + front * 0.8) * lit
+                       + s2 * front * 0.5 * (1.0 - oiii) * lit;
+                // the outer veils: blue-violet starlight scattered off thin gas and dust
+                float veil = smoothstep(2.4, 3.6, r);
+                e = mix(e, vec3(0.42, 0.45, 1.0) * (d15 * 1.4 + front * 2.0) * lit, veil * 0.75);
+                e += vec3(0.4, 0.45, 1.0) * dust * lit * 0.5;
                 acc += trans * e * dt * 0.16;
                 trans *= exp(-(vec3(0.9, 1.05, 1.25) * dust * 2.4 + dens * 0.3) * dt);
             }
@@ -82,5 +129,5 @@ void main() {
     }
     // the cluster sits inside: dimmed by what is in front of it
     vec3 col = acc * (1.0 + 0.2 * uLevel) + stars * trans;
-    frag = present(col * 1.3, dot(trans, vec3(0.3, 0.4, 0.3)));
+    frag = present(col * (bipolar() ? 1.3 : 1.7), dot(trans, vec3(0.3, 0.4, 0.3)));
 }

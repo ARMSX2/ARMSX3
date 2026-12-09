@@ -1,6 +1,10 @@
-// A star up close, one of three kinds: a red dwarf (flaring), a star like the Sun, or a blue
-// giant (its fast wind a glow round it), each drawn as the far-ultraviolet observatories show
-// stars: magnetic loops, active regions and a streaming corona, in its own colour.
+// A star up close, one of every colour, drawn as the far-ultraviolet observatories show stars:
+// magnetic loops, active regions and a streaming corona, in its own colour. The kinds (uVariant):
+// 0 a red dwarf (M, flaring), 1 a star like the Sun (G), 2 a blue giant (B, its wind a glow round
+// it), 3 a blue supergiant (O), 4 a white star (A, like Sirius), 5 a yellow-white star (F, like
+// Procyon), 6 an orange dwarf (K), 7 a red supergiant (giant boiling cells, like Betelgeuse), and
+// white dwarfs whose dense air filters their light: 8 green (sodium and calcium), 9 pink and
+// 10 purple (carbon).
 
 void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
     float a = uSeed + uTime * 0.012;
@@ -15,6 +19,24 @@ void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
 //--main--
 
 float kind() { return floor(uVariant + 0.5); }
+bool isKind(float K, float k) { return abs(K - k) < 0.5; }
+bool whiteDwarf(float K) { return K > 7.5; }
+bool hot(float K) { return isKind(K, 2.0) || isKind(K, 3.0); }
+
+// Each kind's own hue: the ramp runs dark in it, full in it, and white at the hottest
+vec3 hue(float K) {
+    if (isKind(K, 0.0)) return vec3(1.0, 0.2, 0.08);
+    if (isKind(K, 1.0)) return vec3(1.0, 0.58, 0.1);
+    if (isKind(K, 2.0)) return vec3(0.06, 0.38, 1.0);
+    if (isKind(K, 3.0)) return vec3(0.28, 0.26, 1.0);
+    if (isKind(K, 4.0)) return vec3(0.72, 0.84, 1.0);
+    if (isKind(K, 5.0)) return vec3(1.0, 0.86, 0.55);
+    if (isKind(K, 6.0)) return vec3(1.0, 0.4, 0.05);
+    if (isKind(K, 7.0)) return vec3(1.0, 0.13, 0.03);
+    if (isKind(K, 8.0)) return vec3(0.42, 1.0, 0.2);
+    if (isKind(K, 9.0)) return vec3(1.0, 0.38, 0.68);
+    return vec3(0.62, 0.28, 1.0);
+}
 
 vec3 rotY(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }
 
@@ -27,11 +49,13 @@ float ridge(vec3 p, float k) { float r = 1.0 - abs(2.0 * noise(p) - 1.0); return
 // Brightness at the surface point n: x the glow, y how much is in an active region
 vec2 surface(vec3 n, float K) {
     vec3 q = rotY(n, uTime * 0.01) + uSeed * 1.7;
+    // a red supergiant's surface is a few giant boiling cells; a white dwarf's is smooth
+    if (isKind(K, 7.0)) q *= 0.35;
     float t = uTime * 0.02;
     // the quiet disc: a mottled network
     float base = 0.3 + 0.45 * fbm(q * 7.0 + vec3(0.0, t, 0.0));
     // active regions: for the Sun in belts either side of the equator, for the others anywhere
-    float belt = K > 0.5 && K < 1.5 ? smoothstep(0.6, 0.2, abs(abs(n.y) - 0.3)) : 1.0;
+    float belt = isKind(K, 1.0) || isKind(K, 5.0) || isKind(K, 6.0) ? smoothstep(0.6, 0.2, abs(abs(n.y) - 0.3)) : 1.0;
     float act = smoothstep(0.5, 0.72, fbm3(q * 1.7 + 3.0)) * belt;
     // the loops, bent along a slowly churning field
     vec3 w = q * 3.0 + (fbm4(q * 1.4 + vec3(t, 0.0, -t)).xyz - 0.5) * 2.2;
@@ -44,15 +68,15 @@ vec2 surface(vec3 n, float K) {
     float b = base * (1.0 - 0.6 * hole)
             + act * (loops * 0.45 + plage * 0.35 + 0.12)
             + loops * 0.1;
+    // a white dwarf has almost no magnetic weather: an even glow, faintly mottled
+    if (whiteDwarf(K)) b = 0.55 + 0.25 * base + 0.06 * loops;
     return vec2(b, act);
 }
 
 // glow to colour: dark at the faint end, full colour through the middle, white where hottest
 vec3 ramp(float I, float K) {
-    vec3 c1, c2, c3;
-    if (K < 0.5)      { c1 = vec3(0.3, 0.03, 0.015); c2 = vec3(0.6, 0.14, 0.03); c3 = vec3(0.45, 0.35, 0.25); }
-    else if (K < 1.5) { c1 = vec3(0.32, 0.1, 0.015); c2 = vec3(0.62, 0.36, 0.06); c3 = vec3(0.45, 0.45, 0.35); }
-    else              { c1 = vec3(0.012, 0.05, 0.32); c2 = vec3(0.04, 0.24, 0.62); c3 = vec3(0.45, 0.55, 0.6); }
+    vec3 H = hue(K);
+    vec3 c1 = 0.32 * H * H, c2 = 0.62 * H, c3 = mix(H, vec3(1.0), 0.6) * 0.45;
     return c1 * I + c2 * I * I + c3 * I * I * I * I;
 }
 
@@ -62,10 +86,6 @@ void main() {
     vec3 eye = c.eye;
     float px = pixelAngle(c);
     float K = kind();
-    float T = K < 0.5 ? 3200.0 : (K < 1.5 ? 5800.0 : 25000.0);
-    vec3 tint = kelvin(T);
-    // limb darkening: strong in cool stars, weak in hot ones
-    float ld = K < 0.5 ? 0.75 : (K < 1.5 ? 0.62 : 0.35);
 
     float b = dot(eye, d), cs = dot(eye, eye) - 1.0, disc = b * b - cs;
     float dEdge = length(cross(d, -eye)) - 1.0; // distance of the ray from the limb, in radii, roughly
@@ -103,7 +123,7 @@ void main() {
         float corona = exp(-h / 0.22) * exp(-h * h / 0.3) * (0.2 + 1.2 * streak * streak);
         // loops standing off the limb, the arcades seen side on
         float arc = ridge(vec3(ca * 5.0, h * 9.0 - uTime * 0.01 + uSeed + 3.0), 12.0) * exp(-h / 0.08);
-        col += ramp(0.85, K) * (corona * 0.22 + arc * 0.35);
+        col += ramp(0.85, K) * (corona * 0.22 + arc * 0.35) * (whiteDwarf(K) ? 0.15 : 1.0);
         // prominences: loops of plasma off the limb, as glowing arches with fine threads
         {
             float lp = 0.0;
@@ -127,15 +147,18 @@ void main() {
                     lp += exp(-h / 0.02) * exp(-x * x * 8.0) * 0.4;
                 }
             }
-            col += ramp(1.0, K) * lp * 0.35;
+            // (a white dwarf's gravity holds everything down: no prominences; a supergiant's are vast)
+            col += ramp(1.0, K) * lp * (whiteDwarf(K) ? 0.0 : (isKind(K, 7.0) || isKind(K, 3.0) ? 0.5 : 0.35));
         }
         // the blue giant's wind
         // (a Gaussian, not an exponential: a long tail lit the whole sky as fog)
-        if (K > 1.5) col += ramp(0.8, K) * exp(-h * h / 0.08) * 0.05;
+        if (hot(K)) col += ramp(0.8, K) * exp(-h * h / 0.08) * (isKind(K, 3.0) ? 0.08 : 0.05);
+        // a white dwarf's halo: a smooth glow in its colour, no streamers
+        if (whiteDwarf(K)) col += ramp(0.9, K) * exp(-h * h / 0.02) * 0.12;
     }
 
     // a red dwarf flares now and then
-    if (K < 0.5) {
+    if (isKind(K, 0.0)) {
         float f = max(sin(uTime * 0.21 + uSeed), 0.0);
         f = pow(f, 30.0);
         col += vec3(0.8, 0.85, 1.0) * f * exp(-max(rayR - 1.0, 0.0) * 8.0) * 0.6;

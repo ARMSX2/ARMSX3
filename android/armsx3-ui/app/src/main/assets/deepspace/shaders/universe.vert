@@ -156,12 +156,15 @@ void main() {
         float tw = 0.8 + 0.2 * sin(uTime * (0.7 + 1.5 * h2.z) + 6.2832 * h.z);
         if (h.x < 0.5) {
             // the band
-            float sb = h.y * 2.0 - 1.0;
-            float rr = pow(h2.x, 1.15), an = 6.2832 * h2.y;
+            // its stars stream slowly along it, the band turning about its spine as they go
+            float sb = fract(h.y + uTime * 0.005) * 2.0 - 1.0;
+            float rr = pow(h2.x, 1.15), an = 6.2832 * h2.y + uTime * 0.06 * (1.2 - rr);
             float sig = 850.0 * (0.6 + 0.8 * noise(vec3(sb * 3.0, 1.0, 2.0)));
             p = hcbSpine(sb) + (ay * cos(an) + az * sin(an)) * rr * sig;
             col = mix(vec3(1.0, 0.7, 0.34) * 2.6, vec3(0.35, 0.52, 1.0) * 1.7, smoothstep(0.15, 0.7, rr)) * tw;
             col *= smoothstep(1.0, 0.8, abs(sb));
+            // and light runs along it in slow waves
+            col *= 0.55 + 0.9 * smoothstep(0.6, 1.0, fract(sb * 2.2 - uTime * 0.09 + 0.25 * h2.x));
             size = 2.2;
             bright = 0.75;
             // a few big soft ones near the spine: the warm glow of its heart
@@ -171,11 +174,16 @@ void main() {
             int kk = int(h.y * 22.0);
             vec3 hk = hash3i(kk, 54);
             vec3 kc = hcbSpine(hk.x * 1.8 - 0.9) + (ay * (hk.y - 0.5) + az * (hk.z - 0.5)) * 300.0;
-            float pulse = 0.8 + 0.3 * sin(uTime * 0.5 + float(kk) * 1.7);
+            float pulse = 0.7 + 0.5 * sin(uTime * 0.5 + float(kk) * 1.7);
             if (h.x < 0.72) {
                 // a knot: a cluster, gold
                 float rr = pow(h2.x, 2.0);
-                p = kc + normalize(hash3i(id, 55) - 0.5 + 1e-4) * rr * 260.0;
+                // its galaxies swarm round it
+                vec3 o = normalize(hash3i(id, 55) - 0.5 + 1e-4) * rr * 260.0;
+                vec3 sa = normalize(hk - 0.5 + 1e-4);
+                float oa = uTime * (0.15 + 0.3 * (1.0 - rr));
+                o = o * cos(oa) + cross(sa, o) * sin(oa) + sa * dot(sa, o) * (1.0 - cos(oa));
+                p = kc + o;
                 col = vec3(1.0, 0.7, 0.3) * (2.6 - 1.8 * rr) * pulse * tw;
                 size = 2.4;
                 bright = 0.8;
@@ -186,15 +194,16 @@ void main() {
                 int wi = int(h2.y * 150.0);
                 vec3 hw = hash3i(wi, 56);
                 vec3 base = hcbSpine(hw.x * 2.0 - 1.0);
-                float u = h2.x;
+                // gas flowing out along the wisp as it unrolls
+                float u = fract(h2.x + uTime * 0.015 * (0.6 + hw.x));
                 float an = 6.2832 * hw.y;
                 vec3 d1 = ay * cos(an) + az * sin(an);
                 float curl = (2.5 + 4.0 * hw.z) * (hw.y > 0.5 ? 1.0 : -1.0) + 0.5 * sin(uTime * 0.12 + float(wi));
                 float R = 600.0 + 1200.0 * hw.z;
-                float a = u * curl;
+                float a = u * curl + 0.6 * sin(uTime * 0.07 + float(wi) * 2.3);
                 p = base + (d1 * sin(a) + ax * (1.0 - cos(a)) * 0.6) * R * (0.4 + 0.6 * u);
                 p += (hash3i(id, 57) - 0.5) * 10.0;
-                col = vec3(1.0, 0.46, 0.14) * (3.2 - 2.4 * u) * tw;
+                col = vec3(1.0, 0.46, 0.14) * (3.2 - 2.4 * u) * tw * smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.85, u);
                 size = 1.7;
                 bright = 0.6;
             }

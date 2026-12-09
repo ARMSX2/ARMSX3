@@ -408,6 +408,9 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                 nextScene("${s.name} failed")
                 return
             }
+            // a program kept from an earlier scene keeps that scene's values: back to zero first,
+            // or what one scene sets (the Sun's glow, say) carries into the next to use it
+            listOfNotNull(sceneProg, skyProg, ptsProg, linesProg).forEach { clearUniforms(it) }
             warm(s)
             justLoaded = true
             val title = s.variants.getOrNull(variant) ?: s.name
@@ -420,6 +423,25 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
          * The new scene drawn once into a tiny target while the screen is still black: drivers
          * finish preparing a program on its first draw, which otherwise lands on the fade in.
          */
+        private fun clearUniforms(p: Prog) {
+            GLES30.glUseProgram(p.id)
+            val count = IntArray(1)
+            GLES30.glGetProgramiv(p.id, GLES30.GL_ACTIVE_UNIFORMS, count, 0)
+            val size = IntArray(1)
+            val type = IntArray(1)
+            for (i in 0 until count[0]) {
+                val name = GLES30.glGetActiveUniform(p.id, i, size, 0, type, 0)
+                val loc = GLES30.glGetUniformLocation(p.id, name)
+                if (loc < 0) continue
+                when (type[0]) {
+                    GLES30.GL_FLOAT -> GLES30.glUniform1fv(loc, size[0], FloatArray(size[0]), 0)
+                    GLES30.GL_FLOAT_VEC2 -> GLES30.glUniform2fv(loc, size[0], FloatArray(size[0] * 2), 0)
+                    GLES30.GL_FLOAT_VEC3 -> GLES30.glUniform3fv(loc, size[0], FloatArray(size[0] * 3), 0)
+                    GLES30.GL_FLOAT_VEC4 -> GLES30.glUniform4fv(loc, size[0], FloatArray(size[0] * 4), 0)
+                }
+            }
+        }
+
         private var warmTg: Target? = null
         private fun warm(s: Scene) {
             val prog = sceneProg ?: return

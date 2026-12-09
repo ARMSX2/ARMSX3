@@ -65,7 +65,7 @@ void main() {
         if (dd > 0.0) {
             float s = sqrt(dd);
             float t0 = max(-b - s, 0.0), t1 = -b + s;
-            const int N = 80;
+            const int N = 64;
             float dt = (t1 - t0) / float(N);
             float t = t0 + dt * dither();
             vec3 acc = vec3(0.0);
@@ -74,32 +74,39 @@ void main() {
                 t += dt;
                 float r = length(p);
                 vec3 n = p / max(r, 1e-3);
-                float lump = 1.0 + 0.28 * (noise(n * 1.6 + uSeed * 3.0) - 0.5);
+                float lump = 1.0 + 0.4 * (noise(n * 1.6 + uSeed * 3.0) - 0.5);
                 float x = r / (shellR * lump);
                 // fingers and knots: ridged noise on the sphere, stretched outward
                 vec3 q = p / shellR;
                 float fingers = ridged(q * 3.2 + n * 1.5 + uSeed);
                 float kn = noise(q * 9.0 + uSeed);
-                float knots = smoothstep(0.45, 0.85, fingers) * (0.15 + 2.0 * kn * kn * kn);
+                // thin bright filaments, as the X-ray images show it, not soft clouds
+                float fil = smoothstep(0.68, 0.97, fingers);
+                float knots = fil * fil * (0.2 + 2.6 * kn * kn * kn);
                 float sx = (x - 1.0) / (x < 1.0 ? 0.12 : 0.05);
                 float shell = exp(-sx * sx);
                 float inner = smoothstep(1.0, 0.3, x) * 0.35;
                 float ej = (shell + inner * 0.4) * knots;
-                vec4 mixn = noise4(n * 3.0 + 9.0);
-                vec3 oxy = vec3(0.25, 1.0, 0.7);
-                vec3 sul = vec3(1.0, 0.25, 0.22);
-                vec3 iron = vec3(0.7, 0.35, 1.0);
-                vec3 e = mix(sul, oxy, smoothstep(0.4, 0.62, mixn.x));
-                e = mix(e, iron, smoothstep(0.6, 0.8, mixn.y) * 0.6);
+                // each element where the mixing left it, in Cas A's colours: silicon and sulphur
+                // orange-gold, calcium and oxygen yellow-green, iron magenta, the rest violet
+                vec4 mixn = noise4(n * 2.4 + q * 0.8 + 9.0);
+                vec3 e = vec3(0.55, 0.28, 1.0);
+                e = mix(e, vec3(1.0, 0.42, 0.08), smoothstep(0.36, 0.48, mixn.x));
+                e = mix(e, vec3(0.78, 1.0, 0.3), smoothstep(0.5, 0.62, mixn.y));
+                e = mix(e, vec3(1.0, 0.15, 0.85), smoothstep(0.6, 0.72, mixn.z));
                 // hot and blue-white while young, its colours as it cools
                 e = mix(vec3(0.85, 0.9, 1.0) * 2.0, e, smoothstep(0.15, 0.45, P));
                 // the forward shock: a thin, faint blue skin
-                float sk = (r / lump - shockR) / (0.02 * shockR);
-                float wisp = ridge(n * 11.0 + 5.0);
-                float shock = exp(-sk * sk) * wisp * wisp * wisp * wisp;
+                float sk = (r / lump - shockR) / (0.03 * shockR);
+                // the forward shock: electric blue filaments
+                float wisp = ridge(n * 9.0 + 5.0) * 0.7 + 0.3 * ridge(n * 23.0 + 2.0);
+                float shock = exp(-sk * sk) * pow(wisp, 6.0);
                 // the pulsar wind nebula, late
                 float pwn = exp(-r * r / 0.35) * smoothstep(0.35, 0.7, P) * (0.4 + fbm3(p * 4.0));
-                acc += e * ej * 0.35 + vec3(0.4, 0.6, 1.0) * shock * 0.18 + vec3(0.35, 0.55, 1.0) * pwn * 0.12;
+                // a dim violet haze inside, the hot gas between the filaments
+                float haze = smoothstep(1.05, 0.5, x) * 0.05 * (0.5 + kn);
+                acc += e * ej * 0.8 + vec3(0.15, 0.5, 1.0) * shock * 0.2 + vec3(0.35, 0.55, 1.0) * pwn * 0.12
+                     + vec3(0.3, 0.16, 0.5) * haze * 0.5 * smoothstep(0.2, 0.4, P);
             }
             col += acc * dt * (3.2 / shellR) * (1.0 + 0.25 * uLevel) * mix(4.0, 1.0, smoothstep(0.15, 0.4, P));
         }
