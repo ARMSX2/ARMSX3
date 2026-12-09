@@ -161,7 +161,7 @@ void main() {
     if (isKind(K, 0.0)) {
         float f = max(sin(uTime * 0.21 + uSeed), 0.0);
         f = pow(f, 30.0);
-        col += vec3(0.8, 0.85, 1.0) * f * exp(-max(rayR - 1.0, 0.0) * 8.0) * 0.6;
+        col += vec3(1.0, 0.6, 0.45) * f * exp(-max(rayR - 1.0, 0.0) * 8.0) * 0.05;
     }
     frag = present(col * (1.0 + 0.15 * uLevel), sky);
 }
