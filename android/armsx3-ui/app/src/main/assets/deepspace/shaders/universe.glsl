@@ -6,6 +6,9 @@
 // cosmic microwave background (Planck's map), the oldest light, 46 billion light years out.
 // Units: millions of light years (Mly). The frame is the real sky's (y to the celestial pole).
 
+// the Milky Way fills the screen only for the opening seconds: fewer steps keep it inside the frame budget
+#define GAL_STEPS 48
+
 vec3 skyDir(float raDeg, float decDeg) {
     float ra = radians(raDeg), dec = radians(decDeg);
     return vec3(cos(dec) * cos(ra), sin(dec), cos(dec) * sin(ra));
@@ -17,7 +20,7 @@ vec3 wallCentre() { return skyDir(245.0, 30.0) * 10500.0; }
 float zoomDist(float P) {
     // each stage gets a slow drift to look at, then a quick move out to the next
     const float K[9] = float[9](0.0, 0.11, 0.16, 0.27, 0.33, 0.47, 0.55, 0.77, 1.0);
-    const float L[9] = float[9](0.11, 0.6, 3.0, 3.6, 380.0, 650.0, 24000.0, 30000.0, 165000.0);
+    const float L[9] = float[9](0.11, 0.6, 3.0, 3.6, 300.0, 430.0, 24000.0, 30000.0, 165000.0);
     float l = log(L[8]);
     for (int i = 0; i < 8; i++) {
         if (P < K[i + 1]) { l = mix(log(L[i]), log(L[i + 1]), smoothstep(K[i], K[i + 1], P)); break; }
@@ -26,8 +29,12 @@ float zoomDist(float P) {
 }
 // How much the camera turns to Andromeda, half way across the Local Group
 float lgLook(float P) { return smoothstep(0.12, 0.17, P) * (1.0 - smoothstep(0.27, 0.32, P)); }
+// Laniakea: the Great Attractor its galaxies stream toward, and the middle of its basin
+vec3 gaPos() { return skyDir(243.0, -60.0) * 220.0; }
+vec3 lanCentre() { return gaPos() * 0.7; }
+float lanLook(float P) { return smoothstep(0.29, 0.35, P) * (1.0 - smoothstep(0.47, 0.53, P)); }
 // How much the camera turns to the Great Wall
-float wallLook(float P) { return smoothstep(0.42, 0.55, P) * (1.0 - smoothstep(0.74, 0.86, P)); }
+float wallLook(float P) { return smoothstep(0.5, 0.57, P) * (1.0 - smoothstep(0.74, 0.86, P)); }  // after Laniakea: a camera that far off pulls hard
 
 // The cosmic web as a field: filaments where two smooth noise fields are both near zero,
 // sheets where one is, knots of clusters along the filaments. Three fixed scales (cells of
@@ -58,11 +65,9 @@ vec3 web(vec3 x, float D) {
     vec3 r = x - wc;
     vec3 e = vec3(dot(r, ax) / 5200.0, dot(r, ay) / 2000.0, dot(r, az) / 900.0);
     float slab = exp(-dot(e, e) * 1.5);
-    // Laniakea, crowding toward the Great Attractor
-    vec3 ga = skyDir(243.0, -60.0) * 220.0;
-    float lan = exp(-dot(x - ga, x - ga) / (300.0 * 300.0));
+    // (Laniakea is drawn as its flow lines, in the points; the glow steps back while they show)
     float wl = wallLook(uPhase);
-    f *= mix(1.0, 0.12, wl) + (4.0 + 22.0 * wl) * slab + 2.0 * lan;
+    f *= (mix(1.0, 0.12, wl) + (4.0 + 22.0 * wl) * slab) * mix(1.0, 0.12, lanLook(uPhase));
     // nothing past the edge of what we can see
     f *= smoothstep(CMB_R, CMB_R * 0.85, length(x));
     return f;
@@ -78,17 +83,20 @@ void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
     vec3 dir = normalize(GAL_POLE * 0.75 + (e1 * cos(a) + e3 * sin(a)) * 0.66);
     float w = wallLook(P);
     vec3 wc = wallCentre();
-    // for the wall, stand off to its side, so it is seen across
-    vec3 side = normalize(cross(normalize(wc), GAL_POLE));
-    vec3 wallEye = wc + (side * 0.8 + GAL_POLE * 0.25 - normalize(wc) * 0.35) * D * 0.45;
+    // for the wall, stand in front of its broad face (from our side, a little above), so its
+    // whole length lies across the view rather than end on
+    vec3 waz = normalize(wc), wax = normalize(cross(waz, GAL_POLE)), way = cross(wax, waz);
+    vec3 wallEye = wc + (-waz * 0.85 + way * 0.35 + wax * 0.15) * D * 0.3;
     vec3 m31 = skyDir(10.68, 41.27) * 2.54;
     float g = lgLook(P);
     // for the Local Group, hang just off our own galaxy's disc and look across to Andromeda
     float lp = smoothstep(0.12, 0.32, P);
     vec3 toM = normalize(m31), sideM = normalize(cross(toM, GAL_POLE));
     vec3 lgEye = (-toM * 0.22 + sideM * (0.2 + 0.12 * lp) + GAL_POLE * (0.1 + 0.05 * lp)) * (1.0 + 0.4 * lp);
-    eye = mix(mix(dir * D, lgEye, g), wallEye, w);
-    target = mix(m31 * g, wc, w);
+    // for Laniakea, centred on its basin rather than on home
+    float ll = lanLook(P);
+    eye = mix(mix(dir * D + lanCentre() * ll, lgEye, g), wallEye, w);
+    target = mix(m31 * g + lanCentre() * ll, wc, w);
     up = GAL_POLE;
     fovy = 55.0;
 }

@@ -18,8 +18,16 @@ const float PI = 3.14159265;
 
 // ---- noise: a texture lookup each, so whole clouds cost little ----
 
-float noise(vec3 p) { return texture(uNoise, p * (1.0 / 32.0)).r; }
-vec4 noise4(vec3 p) { return texture(uNoise, p * (1.0 / 32.0)); }
+// Sampled with a smooth curve between texels rather than straight lines: plain linear filtering
+// leaves faceted, blocky shapes wherever a scene sharpens the noise's contrast.
+vec3 noiseUv(vec3 p) {
+    vec3 q = p * 2.0;               // two texels a unit
+    vec3 i = floor(q), f = q - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return (i + f + 0.5) * (1.0 / 64.0);
+}
+float noise(vec3 p) { return texture(uNoise, noiseUv(p)).r; }
+vec4 noise4(vec3 p) { return texture(uNoise, noiseUv(p)); }
 
 const mat3 OCT = mat3(0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64) * 2.03;
 

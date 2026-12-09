@@ -879,7 +879,13 @@ internal class XmbGaiaView(context: Context) : TextureView(context), TextureView
             if (eglContext == EGL14.EGL_NO_CONTEXT) return false
             eglSurface = EGL14.eglCreateWindowSurface(eglDisplay, cfg[0], surfaceTexture, intArrayOf(EGL14.EGL_NONE), 0)
             if (eglSurface == EGL14.EGL_NO_SURFACE) return false
-            return EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+            if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return false
+            // black at once, before the globe loads: an opaque view with nothing queued yet shows
+            // whatever its buffer held (a green flash when switching visualizers quickly)
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+            return true
         }
 
         private fun teardown() {

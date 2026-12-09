@@ -4,10 +4,16 @@
 // blue with young stars, pink with the hydrogen they light, dark lanes of dust along their inner
 // edges, round a yellow core of old stars.
 
+// steps through the disk; a scene that only passes by can ask for fewer
+#ifndef GAL_STEPS
+#define GAL_STEPS 72
+#endif
+
 float galArm(float r, float phi, float shift, vec3 q) {
     float pitch = 0.25;
     float a = phi - log(max(r, 0.03)) / tan(pitch) + shift + 0.9 * (fbm3(q * 2.5) - 0.5);
-    return pow(max(0.5 + 0.5 * cos(2.0 * a), 0.0), 7.0);
+    // narrower further out, so the outer arms trail off as threads rather than puffing out
+    return pow(max(0.5 + 0.5 * cos(2.0 * a), 0.0), 7.0 + 8.0 * r);
 }
 
 // rgb: light toward the eye; a: how much of what is behind shows through
@@ -26,7 +32,7 @@ vec4 galaxyMarch(vec3 ro, vec3 rd, float spin, float jitter, float seed) {
     t0 = max(t0, (-B - s) / A);
     t1 = min(t1, (-B + s) / A);
     if (t1 <= t0) return vec4(0.0, 0.0, 0.0, 1.0);
-    const int N = 72;
+    const int N = GAL_STEPS;
     float dt = (t1 - t0) / float(N);
     vec3 acc = vec3(0.0);
     vec3 trans = vec3(1.0);
@@ -39,21 +45,27 @@ vec4 galaxyMarch(vec3 ro, vec3 rd, float spin, float jitter, float seed) {
         // where the gas is: the pattern turns, the noise keeps to the gas
         vec3 q = vec3(r * cos(phi), p.y, r * sin(phi)) + seed;
         float hgt = 0.018 + 0.022 * r;
-        float disk = exp(-r / 0.34) * exp(-abs(p.y) / hgt) * smoothstep(1.7, 1.0, r);
+        float disk = exp(-r / 0.24) * exp(-abs(p.y) / hgt) * smoothstep(1.1, 0.45, r);  // old stars: gone well inside the arms, no fog round them
         float thin = exp(-r / 0.4) * exp(-abs(p.y) / (hgt * 0.45)) * smoothstep(1.6, 0.9, r) * smoothstep(0.03, 0.18, r);
         float arm = galArm(r, phi, 0.0, q);
         float clumps = fbm(q * 9.0);
-        float armDisk = exp(-r / 0.6) * exp(-abs(p.y) / (hgt * 0.5)) * smoothstep(1.7, 1.1, r) * smoothstep(0.05, 0.25, r);
-        float young = armDisk * (arm + 0.25 * galArm(r, phi, 1.57, q * 1.3)) * smoothstep(0.25, 0.85, clumps) * 30.0;
-        float grain = 0.35 + 1.3 * smoothstep(0.35, 0.8, noise(q * 70.0));
+        float armDisk = exp(-r / 0.5) * exp(-abs(p.y) / (hgt * 0.5)) * smoothstep(1.45, 0.6, r) * smoothstep(0.05, 0.25, r);
+        // young stars gathered into clusters along the arms (knots, with dark gaps between them),
+        // not spread evenly: even light along an arm reads as fog
+        float knots = smoothstep(0.5, 0.8, fbm3(q * 26.0));
+        float young = armDisk * (arm + 0.25 * galArm(r, phi, 1.57, q * 1.3)) * smoothstep(0.35, 0.8, clumps) * (0.2 + 2.6 * knots) * 42.0;
+        float grain = 0.2 + 1.6 * smoothstep(0.45, 0.85, noise(q * 70.0));
         float hii = armDisk * arm * smoothstep(0.6, 0.78, fbm3(q * 22.0)) * 40.0;
         float bulgeR = length(p * vec3(1.0, 1.7, 1.0));
-        float bulge = exp(-bulgeR / 0.045) * 3.0 + exp(-bulgeR / 0.14) * 0.6;
+        // the bulge's outer glow falls off as a Gaussian: an exponential's long tail lit the whole
+        // disc as a round fog well past the arms
+        float bq = bulgeR / 0.16;
+        float bulge = exp(-bulgeR / 0.045) * 3.0 + exp(-bq * bq) * 0.7;
         float dust = thin * (galArm(r, phi, 0.42, q) * 1.6 + 0.1) * smoothstep(0.3, 0.75, fbm(q * 7.0 + 11.0));
         vec3 e = vec3(0.45, 0.62, 1.0) * young * grain
                + vec3(1.0, 0.36, 0.55) * hii
                + vec3(1.0, 0.8, 0.55) * bulge
-               + vec3(1.0, 0.82, 0.6) * disk * (0.25 + 0.4 * clumps);
+               + vec3(1.0, 0.82, 0.6) * disk * (0.2 + 0.35 * clumps);
         acc += trans * e * dt * 1.2;
         trans *= exp(-dust * dt * vec3(520.0, 600.0, 700.0));
         if (trans.g < 0.01) break;

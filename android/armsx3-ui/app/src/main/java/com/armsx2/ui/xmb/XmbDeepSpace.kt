@@ -212,10 +212,13 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                 last = start
                 runCatching {
                     tick(dt)
+                    gpuBegin()
                     draw()
+                    opaque()
+                    gpuEnd()
                 }.onFailure { Log.w(TAG, "frame failed", it) }
                 if (!EGL14.eglSwapBuffers(eglDisplay, eglSurface)) running = false
-                pace((System.nanoTime() - start) / 1e6f)
+                pace((System.nanoTime() - start) / 1e6f, gpuRead())
                 // 30 frames a second: these are slow skies, and the heavy scenes keep the phone cool.
                 val left = 33L - (System.nanoTime() - start) / 1_000_000L
                 if (left > 1) runCatching { sleep(left) }
@@ -225,20 +228,54 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             teardown()
         }
 
-        /** Draw at fewer pixels while frames run past the 30 fps budget; back up when there is room. */
-        private fun pace(ms: Float) {
+        // The GPU's own time for each frame, read back a few frames later (EXT_disjoint_timer_query):
+        // the CPU only queues the work, so its clock says nothing about how heavy a scene is.
+        private var timer = false
+        private val queries = IntArray(4)
+        private var qHead = 0
+        private var qPending = 0
+        private var gpuMax = 0f
+        private var gpuSum = 0f
+        private var gpuCount = 0
+
+        private fun gpuBegin() { if (timer && qPending < queries.size) GLES30.glBeginQuery(TIME_ELAPSED, queries[(qHead + qPending) % queries.size]) }
+        private fun gpuEnd() { if (timer && qPending < queries.size) { GLES30.glEndQuery(TIME_ELAPSED); qPending++ } }
+
+        /** The oldest finished frame's GPU time in ms, or -1 when none has finished. */
+        private fun gpuRead(): Float {
+            if (!timer || qPending == 0) return -1f
+            val r = IntArray(1)
+            val q = queries[qHead]
+            GLES30.glGetQueryObjectuiv(q, GLES30.GL_QUERY_RESULT_AVAILABLE, r, 0)
+            if (r[0] == 0) return -1f
+            GLES30.glGetQueryObjectuiv(q, GLES30.GL_QUERY_RESULT, r, 0)
+            qHead = (qHead + 1) % queries.size
+            qPending--
+            val d = IntArray(1)
+            GLES30.glGetIntegerv(GPU_DISJOINT, d, 0)
+            if (d[0] != 0) return -1f
+            return (r[0].toLong() and 0xffffffffL) / 1e6f
+        }
+
+        /** Draw at fewer pixels while the GPU runs past the 30 fps budget; back up when there is room. */
+        private fun pace(cpuMs: Float, gpuMs: Float) {
+            val ms = if (timer) gpuMs else cpuMs
+            if (ms < 0f) return
             frameMs += (ms - frameMs) * 0.1f
             if (debug) {
                 fpsFrames++
-                if (totalTime - fpsSince > 10f) {
-                    Log.i(TAG, "frame %.1f ms, %.1f fps, resolution x%.2f".format(frameMs, fpsFrames / (totalTime - fpsSince), dyn))
-                    fpsFrames = 0
+                gpuSum += ms; gpuCount++; gpuMax = max(gpuMax, ms)
+                if (totalTime - fpsSince > 3f) {
+                    Log.i(TAG, "%s %.1f s (phase %.2f): %s avg %.1f ms, max %.1f ms, %.1f fps, resolution x%.2f".format(
+                        scenes.getOrNull(current)?.name, sceneTime, phase(), if (timer) "gpu" else "cpu",
+                        gpuSum / gpuCount, gpuMax, fpsFrames / (totalTime - fpsSince), dyn))
+                    fpsFrames = 0; gpuSum = 0f; gpuCount = 0; gpuMax = 0f
                     fpsSince = totalTime
                 }
             }
             if (totalTime - lastDynChange < 2f || sceneTime < 1.5f) return
-            if (frameMs > 31f && dyn > 0.55f) { dyn = max(0.55f, dyn * 0.85f); lastDynChange = totalTime }
-            else if (frameMs < 18f && dyn < 1f) { dyn = min(1f, dyn * 1.1f); lastDynChange = totalTime }
+            if (frameMs > 28f && dyn > 0.55f) { dyn = max(0.55f, dyn * 0.85f); lastDynChange = totalTime }
+            else if (frameMs < 16f && dyn < 1f) { dyn = min(1f, dyn * 1.1f); lastDynChange = totalTime }
         }
 
         private fun tick(dt: Float) {
@@ -247,9 +284,11 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             if (current < 0) { firstScene(); return }
             sceneTime += dt
             val s = scenes[current]
-            if (XmbDeepSpacePresets.flicks.getAndSet(0) != 0 && !leaving) { leaving = true; leaveReason = "flick" }
+            if (XmbDeepSpacePresets.flicks.getAndSet(0) != 0) { leaving = true; leaveReason = "flick" }
             if (!leaving && !hold && sceneTime > s.seconds) { leaving = true; leaveReason = "timer" }
-            fade = if (leaving) fade - dt / FADE_SECONDS else min(1f, fade + dt / FADE_SECONDS)
+            // a flick goes at once, as Gaia's does; a scene that has run its course fades out slowly
+            val out = if (leaveReason == "flick") FLICK_FADE_SECONDS else FADE_SECONDS
+            fade = if (leaving) fade - dt / out else min(1f, fade + dt / FADE_SECONDS)
             if (leaving && fade <= 0f) { nextScene(leaveReason); return }
             // a stage of the scene reached: its name in the caption
             val p = phase()
@@ -343,6 +382,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             stage = -1
             dyn = 1f
             frameMs = 0f
+            val t0 = System.nanoTime()
             val ok = runCatching { load(s) }.onFailure { Log.w(TAG, "scene ${s.name} failed to load", it) }.isSuccess
             if (!ok) {
                 broken += i
@@ -352,7 +392,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             }
             val title = s.variants.getOrNull(variant) ?: s.name
             XmbDeepSpacePresets.caption.value = title to s.credit
-            Log.i(TAG, "$show: ${s.name}${if (s.variants.isNotEmpty()) " ($title)" else ""} from %.1f s, $reason".format(time))
+            Log.i(TAG, "$show: ${s.name}${if (s.variants.isNotEmpty()) " ($title)" else ""} from %.1f s, $reason (loaded in %d ms)".format(time, (System.nanoTime() - t0) / 1_000_000))
             save()
         }
 
@@ -447,6 +487,18 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             GLES30.glBindVertexArray(src.vao)
             GLES30.glDrawArrays(GLES30.GL_POINTS, 0, src.n)
             GLES30.glDisable(GLES30.GL_BLEND)
+        }
+
+        /**
+         * Alpha to 1 across the screen: the view is opaque on screen, but screenshots and screen
+         * recordings take the buffer's alpha, and the composite leaves it below 1 (black there).
+         */
+        private fun opaque() {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glColorMask(false, false, false, true)
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            GLES30.glColorMask(true, true, true, true)
         }
 
         private fun draw() {
@@ -575,6 +627,8 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         }
 
         private fun initGl() {
+            timer = GLES30.glGetString(GLES30.GL_EXTENSIONS)?.contains("GL_EXT_disjoint_timer_query") == true
+            if (timer) GLES30.glGenQueries(queries.size, queries, 0)
             scenes = parseScenes(text("scenes.json"))
             common = text("shaders/common.glsl")
             fsPre = text("shaders/fs.glsl")
@@ -773,7 +827,13 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             if (eglContext == EGL14.EGL_NO_CONTEXT) return false
             eglSurface = EGL14.eglCreateWindowSurface(eglDisplay, cfg[0], surfaceTexture, intArrayOf(EGL14.EGL_NONE), 0)
             if (eglSurface == EGL14.EGL_NO_SURFACE) return false
-            return EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+            if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) return false
+            // black at once, before the scene loads: an opaque view with nothing queued yet shows
+            // whatever its buffer held (a green flash when switching visualizers quickly)
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+            return true
         }
 
         private fun teardown() {
@@ -929,8 +989,11 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
     companion object {
         private const val TAG = "XmbDeepSpace"
         private const val FADE_SECONDS = 1.6f
+        private const val FLICK_FADE_SECONDS = 0.2f
         private const val MAX_SIDE = 1600
         private const val V = "#version 300 es\n"
+        private const val TIME_ELAPSED = 0x88BF // GL_TIME_ELAPSED_EXT
+        private const val GPU_DISJOINT = 0x8FBB // GL_GPU_DISJOINT_EXT
         private val OWN_SAMPLERS = setOf("uScene", "uBloom", "uSrc")
         /** The camera the passes without one of their own are given. */
         private const val STUB = "void camera(out vec3 e, out vec3 t, out vec3 u, out float f) { e = vec3(0.0); t = vec3(0.0, 0.0, 1.0); u = vec3(0.0, 1.0, 0.0); f = 60.0; }\n"

@@ -20,17 +20,39 @@ float kind() { return floor(uVariant + 0.5); }
 
 vec3 rotY(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }
 
+// Convection cells: distance to the nearest and second nearest cell centre (centres drift
+// slowly, so the cells churn). Granules are the cells' bright tops, the lanes where they meet.
+vec2 cells(vec3 p) {
+    vec3 i = floor(p), f = p - i;
+    float d1 = 8.0, d2 = 8.0;
+    for (int z = -1; z <= 1; z++)
+    for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+        vec3 o = vec3(float(x), float(y), float(z));
+        vec3 h = hash3(i + o + 0.5);
+        vec3 c = o + 0.5 + 0.4 * sin(uTime * 0.12 + 6.2832 * h) - f;
+        float d = dot(c, c);
+        if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+    }
+    return sqrt(vec2(d1, d2));
+}
+
 // The photosphere's brightness: granules, faculae, spots
 float surface(vec3 n, float K) {
     vec3 q = rotY(n, uTime * 0.01);
-    float cellScale = K < 0.5 ? 9.0 : (K < 1.5 ? 44.0 : 14.0);
+    float cellScale = K < 0.5 ? 16.0 : (K < 1.5 ? 44.0 : 14.0);
     vec3 w = q * cellScale + vec3(0.0, uTime * 0.05, 0.0);
-    // granules: bright cell middles, dark lanes
-    float g = noise(w + (noise4(w * 0.5).xyz - 0.5) * 1.5);
-    float gran = smoothstep(0.2, 0.75, g);
-    float fine = noise(w * 2.7);
-    float b = 0.72 + 0.28 * gran + 0.08 * (fine - 0.5);
-    if (K > 1.5) b = 0.9 + 0.1 * gran;
+    // granules: bright cell tops, domed, with thin dark lanes where the cells meet
+    // warped hard, so the cells are irregular rather than a honeycomb; soft lanes
+    vec2 cl = cells(w + (noise4(w * 0.3).xyz - 0.5) * 1.6 + (noise4(w * 1.3 + 7.0).xyz - 0.5) * 0.35);
+    float lane = smoothstep(0.0, 0.3, cl.y - cl.x);
+    float dome = 1.0 - 0.45 * cl.x;
+    float gran = lane * dome * (0.75 + 0.5 * noise(w * 0.7 + 3.0));
+    float fine = noise(w * 3.1);
+    // gentle contrast: at this distance the granules are a mottling, not a cracked crust
+    float b = (K < 0.5 ? 0.86 : 0.8) + (K < 0.5 ? 0.14 : 0.2) * gran + 0.05 * (fine - 0.5);
+    // a hot giant's surface is all but smooth: only a faint mottling
+    if (K > 1.5) b = 0.96 + 0.04 * noise(q * 14.0 + vec3(0.0, uTime * 0.02, 0.0));
     // spots: umbra and penumbra, in belts either side of the equator
     float belt = K < 0.5 ? 1.0 : smoothstep(0.55, 0.2, abs(abs(q.y) - 0.3));
     float sp = fbm(q * (K < 0.5 ? 2.2 : 3.6) + uSeed) * belt;
@@ -84,7 +106,8 @@ void main() {
         // corona and streamers: rays that follow the field outward
         float ang = atan(pn.y, dot(pn, normalize(cross(vec3(0.0, 1.0, 0.0), d))));
         float streak = fbm(vec3(ang * 3.0, h * 0.8 - uTime * 0.01, uSeed));
-        float corona = exp(-h / (K > 1.5 ? 0.35 : 0.3)) * (0.25 + 0.9 * streak * streak);
+        // its long exponential tail cut off further out, or it hangs over the whole sky as a haze
+        float corona = exp(-h / (K > 1.5 ? 0.35 : 0.3)) * exp(-h * h / 0.3) * (0.25 + 0.9 * streak * streak);
         col += mix(tint, vec3(0.85, 0.9, 1.0), 0.5) * corona * (K > 1.5 ? 0.12 : 0.08);
         // prominences: loops of plasma off the limb, as glowing arches with fine threads
         if (K < 1.5) {
@@ -112,7 +135,8 @@ void main() {
             col += vec3(1.0, 0.28, 0.2) * lp * (K < 0.5 ? 0.25 : 0.4);
         }
         // the blue giant's wind
-        if (K > 1.5) col += tint * exp(-h / 1.0) * 0.04;
+        // (a Gaussian, not an exponential: a long tail lit the whole sky as fog)
+        if (K > 1.5) col += tint * exp(-h * h / 0.08) * 0.04;
     }
 
     // a red dwarf flares now and then

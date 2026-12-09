@@ -56,6 +56,14 @@ void main() {
     vec3 L = normalize(vec3(cos(la), 0.15, sin(la)));
     mat3 B = bodyFrame();
     vec3 axis = B * vec3(0.0, 1.0, 0.0);
+    // Saturn: the Sun well off the ring plane (it reaches 27 degrees over Saturn's year) and on the
+    // camera's side of it, so we see the rings' lit face and their shadow falls on the far
+    // hemisphere, not as a thin line or stripes across the side we look at
+    if (uHasRing > 0.5) {
+        // eased through the plane, where the rings are edge-on, so the light never jumps
+        float camSide = clamp(dot(normalize(eye), axis) * 8.0, -1.0, 1.0);
+        L = normalize(L - axis * dot(L, axis) + axis * 0.45 * camSide);
+    }
 
     vec3 col = vec3(0.0);
     float cover = 0.0;

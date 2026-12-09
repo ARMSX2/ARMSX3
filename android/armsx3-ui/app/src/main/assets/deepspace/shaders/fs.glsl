@@ -40,26 +40,33 @@ vec3 shaderStars(vec3 d, float px) {
 }
 
 // The Milky Way's glow across the real sky: its band, the bright clouds toward the centre in
-// Sagittarius, and the dark rift of dust along it. Faint, as it is to the eye.
+// Sagittarius, and the dark rift of dust along it. Faint, as it is to the eye, and grainy, as
+// unresolved stars are: big soft cloud shapes alone read as fog, not starlight.
 vec3 milkyWay(vec3 d) {
     float lat = dot(d, GAL_POLE);
     float toward = dot(d, GAL_CENTRE);
-    float band = exp(-lat * lat / 0.018);
+    float band = exp(-lat * lat / 0.012);
     float core = exp(-(1.0 - toward) * 3.0);
-    float bulge = exp(-dot(d - GAL_CENTRE, d - GAL_CENTRE) * 9.0);
-    float clouds = fbm(d * 6.0);
-    float fine = fbm3(d * 22.0);
-    float rift = smoothstep(0.42, 0.7, fbm(d * 9.0 + 4.0)) * exp(-lat * lat / 0.0025) * (0.4 + 0.6 * core);
-    float glow = band * (0.25 + 0.75 * core) * (0.35 + 0.9 * clouds * clouds) * (0.7 + 0.5 * fine) + bulge * 0.6;
-    glow *= 1.0 - 0.85 * rift;
-    vec3 tint = mix(vec3(0.62, 0.68, 0.85), vec3(1.0, 0.82, 0.62), core);
-    return tint * glow * 0.05;
+    float bulge = exp(-dot(d - GAL_CENTRE, d - GAL_CENTRE) * 12.0);
+    float clouds = fbm(d * 7.0);
+    // star clouds: fine grain with contrast, so the band is speckled light rather than haze
+    float grain = fbm3(d * 38.0);
+    grain = 0.25 + 1.6 * grain * grain * grain;
+    float rift = smoothstep(0.48, 0.62, fbm(d * 9.0 + 4.0)) * exp(-lat * lat / 0.0025) * (0.4 + 0.6 * core);
+    float glow = band * (0.2 + 0.8 * core) * (0.55 + 0.6 * clouds) * grain + bulge * 0.35 * grain;
+    glow *= 1.0 - 0.9 * rift;
+    vec3 tint = mix(vec3(0.78, 0.82, 0.95), vec3(1.0, 0.88, 0.72), core * core);
+    return tint * glow * 0.045;
 }
 
 // Filmic tone mapping (ACES, as Narkowicz fits it): rich colour, soft highlights. The alpha is
 // how much of the sky behind (the star pass) shows through.
 vec4 present(vec3 c, float sky) {
     c = max(c, 0.0);
+    // a toe: the faintest light pulled down to black. Gamma lifts a glow of a few tenths of a
+    // percent to a visible grey, and every soft tail (coronas, halos, glows) read as fog on an
+    // OLED in the dark; anything brighter than a few percent is all but untouched.
+    c = c * c / (c + 0.006);
     c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
     return vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), clamp(sky, 0.0, 1.0));
 }

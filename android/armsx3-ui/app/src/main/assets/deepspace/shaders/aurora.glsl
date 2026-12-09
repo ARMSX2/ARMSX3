@@ -78,11 +78,17 @@ vec3 land(vec3 p, float dist) {
     float e = 0.02;
     vec3 n = normalize(vec3(terrain(p.xz - vec2(e, 0.0)) - terrain(p.xz + vec2(e, 0.0)), 2.0 * e,
                             terrain(p.xz - vec2(0.0, e)) - terrain(p.xz + vec2(0.0, e))));
-    float snow = smoothstep(0.5, 0.8, p.y + 0.4 * (noise(vec3(p.xz * 3.0, 1.0)) - 0.5)) * smoothstep(0.45, 0.8, n.y);
-    vec3 alb = mix(vec3(0.008, 0.012, 0.01), vec3(0.8, 0.85, 0.9), snow);
+    // snow from well down the slopes, patchy, off the steepest rock: the lower slopes dusted
+    // rather than a solid dark band under the peaks
+    float patchy = noise(vec3(p.xz * 3.0, 1.0)) - 0.5 + 0.5 * (noise(vec3(p.xz * 11.0, 2.0)) - 0.5);
+    float snow = smoothstep(0.08, 0.5, p.y + 0.45 * patchy) * smoothstep(0.4, 0.75, n.y);
+    vec3 alb = mix(vec3(0.05, 0.06, 0.06), vec3(0.8, 0.85, 0.9), snow);
     // lit by the aurora, high and ahead, and the faint sky
     float lit = max(dot(n, normalize(vec3(0.0, 0.7, 1.0))), 0.0) * 0.8 + 0.25;
     vec3 c = alb * vec3(0.04, 0.16, 0.09) * lit * (0.8 + 0.3 * uLevel);
+    // a low mist along the mountains' feet, lit faintly green, so the slopes fade into the shore
+    float mist = exp(-max(p.y, 0.0) / 0.12) * 0.75;
+    c = mix(c, vec3(0.006, 0.022, 0.018) * (0.8 + 0.3 * uLevel), mist);
     return mix(c, vec3(0.004, 0.012, 0.012), 1.0 - exp(-dist * 0.025));
 }
 

@@ -16,6 +16,6 @@ void main() {
     Cam c = getCam();
     vec3 d = camRay(c);
     vec4 g = galaxyMarch(c.eye, d, -uTime * 0.01, dither(), uSeed);
-    vec3 col = g.rgb * (1.0 + 0.2 * uLevel);
+    vec3 col = g.rgb * 1.7 * (1.0 + 0.2 * uLevel);
     frag = present(col, g.a);
 }
