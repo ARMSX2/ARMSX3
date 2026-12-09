@@ -4,6 +4,7 @@
 
 #include "rpcs3_ios_abi.h"
 #include "ios/core/ios_stderr_witness.h"
+#include "ios/core/ios_free_space.h"
 
 #include "callbacks.h"
 #include "diag_log.h"

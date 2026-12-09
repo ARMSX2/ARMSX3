@@ -28,12 +28,14 @@ typedef NS_ENUM(NSInteger, Rpcs3PadButton) {
 	Rpcs3PadButtonPS = 16
 };
 
-// Volume 0-200 %, ResolutionScale 25-800 in steps of 25, FrameLimit 0 Auto, 1 Display rate, 30, 50 or 60, PerfOverlay 0/1.
+// Volume 0-200 %, ResolutionScale 25-800 in steps of 25, FrameLimit 0 Auto, 1 Display rate, 30, 50 or 60, PerfOverlay 0/1,
+// ZeroFG 0 off or the multiplier 2, 3 or 4.
 typedef NS_ENUM(NSInteger, Rpcs3LiveSetting) {
 	Rpcs3LiveSettingVolume = 300,
 	Rpcs3LiveSettingResolutionScale = 301,
 	Rpcs3LiveSettingFrameLimit = 302,
-	Rpcs3LiveSettingPerfOverlay = 303
+	Rpcs3LiveSettingPerfOverlay = 303,
+	Rpcs3LiveSettingZeroFG = 304
 };
 
 // One library title, as the ABI's library scan reported it. One type flows from the list to the boot.
@@ -380,6 +382,9 @@ typedef NS_ENUM(NSInteger, Rpcs3LiveSetting) {
 
 // 0, -27, -28 (Stop, save and load refuse), -29 or -30 (offers only). Any thread, so a stuck bridge queue cannot hide it.
 + (NSInteger)haltStatus;
+
+// YES once after the guest chose Exit game; reading clears it. Any thread, no queue hop.
++ (BOOL)takeGameExit;
 
 // Any thread, never blocks.
 + (uint64_t)stderrWitnessDropped;

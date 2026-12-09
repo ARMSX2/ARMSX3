@@ -130,7 +130,8 @@ enum
 	RPCS3_IOS_LIVE_VOLUME = 300, // 0-200 per cent
 	RPCS3_IOS_LIVE_RESOLUTION_SCALE = 301, // 25-800 per cent, in steps of 25
 	RPCS3_IOS_LIVE_FRAME_LIMIT = 302, // 0 auto, 1 display rate, 30, 50 or 60
-	RPCS3_IOS_LIVE_PERF_OVERLAY = 303 // 0 off, 1 on
+	RPCS3_IOS_LIVE_PERF_OVERLAY = 303, // 0 off, 1 on
+	RPCS3_IOS_LIVE_ZEROFG = 304 // ZeroFG frame generation: 0 off, 2 x2, 3 x3, 4 x4
 };
 
 // Bit i of a mask is button i, in ARMSX2's order so its controller view maps one to one.
@@ -175,6 +176,9 @@ Rpcs3IOS_Status Rpcs3IOS_TakeJitSecondPassOffer(int32_t* out_trigger);
 
 // Starts that pass once StikDebug was asked to attach (`opened` 0 if iOS refused); WRONG_STATE when none can start.
 Rpcs3IOS_Status Rpcs3IOS_StartJitSecondPass(int32_t trigger, int32_t opened);
+
+// Writes 1 once if the guest asked to exit the game (the home menu's Exit game), else 0; reading clears it. Any thread.
+Rpcs3IOS_Status Rpcs3IOS_TakeGameExit(int32_t* out_requested);
 
 Rpcs3IOS_Status Rpcs3IOS_Stop(void);
 

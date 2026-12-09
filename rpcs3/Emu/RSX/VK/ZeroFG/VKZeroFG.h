@@ -60,6 +60,10 @@ namespace VKZeroFG
 		VkQueue queue = VK_NULL_HANDLE;
 		u32 queue_family = 0;
 		u32 api_version = 0;
+#ifdef __APPLE__
+		// MoltenVK gives two devices one Metal queue per family, so ZeroFG's device avoids this one too.
+		u32 transfer_queue_family = 0;
+#endif
 	};
 
 	/// Called once from GSDeviceVK after its device and swap chain came up, on the GS thread

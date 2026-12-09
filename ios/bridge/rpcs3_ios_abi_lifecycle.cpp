@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 #include "rpcs3_ios_abi_internal.h"
+#include "game_exit.h"
 
 using namespace armsx3::bridge::abi_internal;
 
@@ -149,6 +150,9 @@ namespace armsx3::bridge::abi_internal
 		}
 
 		const std::string content{content_path};
+
+		// An exit left unread by the last game must not close this one.
+		armsx3::bridge::g_game_exit_requested.store(false);
 
 		if (content.empty() || !fs::exists(content))
 		{
@@ -475,6 +479,18 @@ Rpcs3IOS_Status Rpcs3IOS_GetHaltStatus(int32_t* out_status)
 		*out_status = offer_reason();
 	}
 
+	return RPCS3_IOS_STATUS_OK;
+}
+
+// No main-thread refusal, like the halt status: the app polls it from the main thread.
+Rpcs3IOS_Status Rpcs3IOS_TakeGameExit(int32_t* out_requested)
+{
+	if (out_requested == nullptr)
+	{
+		return RPCS3_IOS_STATUS_NULL_ARGUMENT;
+	}
+
+	*out_requested = armsx3::bridge::g_game_exit_requested.exchange(false) ? 1 : 0;
 	return RPCS3_IOS_STATUS_OK;
 }
 

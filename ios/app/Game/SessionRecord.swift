@@ -80,7 +80,8 @@ import GameController
         let (vblanks, flips, status) = await withCheckedContinuation { continuation in
             Rpcs3Bridge.frameCounters { vblanks, flips, status in continuation.resume(returning: (vblanks, flips, status)) }
         }
-        guard status == 0 else { return }
+        // A stopped core reads zero counters, which are not a frame sample.
+        guard status == 0, vblanks != 0 || flips != 0 else { return }
         if windowed {
             let delta = flips >= guestFlips ? flips - guestFlips : 0
             fpsWindow = (Double(delta) / Self.updateSeconds * 10).rounded() / 10

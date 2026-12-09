@@ -5,6 +5,7 @@
 #include "Emu/Io/mouse_config.h"
 #include "Emu/Io/pad_config.h"
 #include "util/logs.hpp"
+#include "../../bridge/ios_dispatcher.h"
 #include "../../core/ios_stderr_witness.h"
 
 #include <chrono>
@@ -34,18 +35,17 @@ void qt_events_aware_op(int repeat_duration_ms, std::function<bool()> wrapped_op
 		return;
 	}
 
-	// On the main thread waiting would deadlock, since the Kill it waits for is posted to the main queue, so skip and say so.
-	if (pthread_main_np() != 0)
-	{
-		armsx3_stderr_witness_printf(
-			"ARMSX3: qt_events_aware_op called on the main thread; the wrapped operation was "
-			"NOT run on this thread.\n");
-		return;
-	}
+	// The Kill and the end of a stop are posted to the main thread, so a wait there runs them, as Qt's event loop does.
+	const bool on_main_thread = pthread_main_np() != 0;
 
 	// A `repeat_duration_ms` of 0 is legal and common; it yields rather than pinning a core.
 	while (!wrapped_op())
 	{
+		if (on_main_thread)
+		{
+			armsx3::bridge::ios_dispatcher::run_posted();
+		}
+
 		if (repeat_duration_ms > 0)
 		{
 			std::this_thread::sleep_for(std::chrono::milliseconds(repeat_duration_ms));

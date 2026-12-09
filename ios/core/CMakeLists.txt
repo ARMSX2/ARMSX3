@@ -10,6 +10,7 @@ target_sources(rpcs3_emu PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/ios_jit_dual_map_readback.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ios_jit_pool_full.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ios_stderr_witness.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ios_free_space.cpp
 )
 
 target_include_directories(rpcs3_emu PRIVATE
@@ -87,10 +88,68 @@ set_property(SOURCE "${CMAKE_SOURCE_DIR}/rpcs3/Emu/Cell/SPUCommonRecompiler.cpp"
 # The remote play counters and Cardboard VR flag VKPresent.cpp reads, zero and off.
 target_sources(rpcs3_emu PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ios_remote_play_globals.cpp)
 
-# ZeroFG's adapter, which the Vulkan renderer calls with no #ifdef of its own. Built without the engine
-# (no ARMSX3_HAS_ZEROFG), every entry point is a no-op stub, as on any build that leaves ZeroFG out.
+# ZeroFG's adapter, which the Vulkan renderer calls with no #ifdef of its own. On macOS it is built
+# without the engine (no ARMSX3_HAS_ZEROFG), so every entry point is a no-op stub.
 set(_armsx3_zerofg_adapter "${CMAKE_SOURCE_DIR}/rpcs3/Emu/RSX/VK/ZeroFG/VKZeroFG.cpp")
 target_sources(rpcs3_emu PRIVATE "${_armsx3_zerofg_adapter}")
 set_source_files_properties("${_armsx3_zerofg_adapter}"
     TARGET_DIRECTORY rpcs3_emu
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+
+# On iOS, ZeroFG frame generation, built as android/CMakeLists.txt builds it: the pinned engine and
+# the repository's portable host kit, which runs the presenter on ZeroFG's own device B. The kit is
+# Android-only upstream, so zerofg-apple.patch is applied to a copy of it: on MoltenVK the frames
+# cross to device B as Metal textures and every wait is a Metal shared event.
+if(IOS)
+    target_sources(rpcs3_emu PRIVATE "${CMAKE_SOURCE_DIR}/rpcs3/Emu/RSX/VK/ZeroFG/VKZeroFGLog.cpp")
+
+    include(FetchContent)
+    # Fetched only: the patched copy below is what gets built.
+    FetchContent_Declare(armsx3_zerofg
+        GIT_REPOSITORY https://github.com/hy300leosquizz-ctrl/ZeroFG.git
+        # The commit android/CMakeLists.txt pins (ZeroFG 1.2.2). Move both together.
+        GIT_TAG 7f7774937d338f91ffb383de3efecf30456e181b
+        SOURCE_SUBDIR fetch-only)
+    FetchContent_MakeAvailable(armsx3_zerofg)
+    set(_armsx3_zerofg_patch "${CMAKE_CURRENT_SOURCE_DIR}/zerofg-apple.patch")
+    file(SHA256 "${_armsx3_zerofg_patch}" _armsx3_zerofg_patch_hash)
+    set(_armsx3_zerofg_root "${CMAKE_BINARY_DIR}/zerofg-apple")
+    if(NOT EXISTS "${_armsx3_zerofg_root}/.patched-${_armsx3_zerofg_patch_hash}")
+        file(REMOVE_RECURSE "${_armsx3_zerofg_root}")
+        file(COPY "${armsx3_zerofg_SOURCE_DIR}/" DESTINATION "${_armsx3_zerofg_root}" PATTERN ".git" EXCLUDE)
+        execute_process(
+            COMMAND patch -s -N -F 0 -p1 -d "${_armsx3_zerofg_root}" -i "${_armsx3_zerofg_patch}"
+            RESULT_VARIABLE _armsx3_zerofg_patch_rc)
+        if(NOT _armsx3_zerofg_patch_rc EQUAL 0)
+            message(FATAL_ERROR "ios/core/zerofg-apple.patch no longer applies to the pinned ZeroFG "
+                "(patch exit ${_armsx3_zerofg_patch_rc}). Refresh the patch for the new commit.")
+        endif()
+        file(TOUCH "${_armsx3_zerofg_root}/.patched-${_armsx3_zerofg_patch_hash}")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_armsx3_zerofg_patch}")
+
+    set(ZEROFG_VULKAN_HEADERS_DIR "${ARMSX3_MOLTENVK_INCLUDE_DIR}" CACHE PATH "" FORCE)
+    set(ZEROFG_HOST_VULKAN_HEADERS_DIR "${ARMSX3_MOLTENVK_INCLUDE_DIR}" CACHE PATH "" FORCE)
+    # The SPIR-V the release ships, not whatever glslang this machine happens to have.
+    set(ZEROFG_PREBUILT_SHADERS ON CACHE STRING "" FORCE)
+    add_subdirectory("${_armsx3_zerofg_root}" "${CMAKE_BINARY_DIR}/zerofg")
+
+    FetchContent_Declare(armsx3_zerofg_fmt
+        GIT_REPOSITORY https://github.com/fmtlib/fmt.git
+        # {fmt} 11.1.4, the commit android/CMakeLists.txt pins.
+        GIT_TAG 123913715afeb8a437e6388b4473fcc4753e1c9a)
+    set(FMT_INSTALL OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(armsx3_zerofg_fmt)
+    set(ZEROFG_HOST_FMT_TARGET "fmt::fmt-header-only" CACHE STRING "" FORCE)
+    add_subdirectory("${_armsx3_zerofg_root}/host/portable" "${CMAKE_BINARY_DIR}/zerofg_host")
+
+    # Only the adapter sees the kit's and the engine's headers, and only it is told ZeroFG is in, so no
+    # other translation unit's command line changes.
+    set_source_files_properties("${_armsx3_zerofg_adapter}"
+        TARGET_DIRECTORY rpcs3_emu
+        PROPERTIES
+            INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:zerofg_host,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:zerofg,INTERFACE_INCLUDE_DIRECTORIES>;$<TARGET_PROPERTY:fmt-header-only,INTERFACE_INCLUDE_DIRECTORIES>"
+            COMPILE_DEFINITIONS "ARMSX3_HAS_ZEROFG=1;FMT_HEADER_ONLY=1"
+            COMPILE_OPTIONS "-Wno-error;-Wno-old-style-cast")
+    target_link_libraries(rpcs3_emu PRIVATE "$<LINK_ONLY:zerofg>" "$<LINK_ONLY:zerofg_host>")
+endif()

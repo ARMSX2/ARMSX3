@@ -11,6 +11,9 @@
 #include "Emu/RSX/VK/ZeroFG/VKZeroFG.h"
 
 #include <atomic>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <mutex>
 
 namespace VKZeroFG
@@ -96,7 +99,10 @@ struct ImDrawVert
 };
 using ImDrawIdx = u16;
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+#else
 #include <android/native_window.h>
+#endif
 #else
 #define ZEROFG_WITH_HOST_KIT 0
 #endif
@@ -128,6 +134,10 @@ namespace vk
 {
 	void acquire_global_submit_lock();
 	void release_global_submit_lock();
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	extern bool (*g_gpu_work_refused)();
+	void wait_while_gpu_work_refused();
+#endif
 }
 
 namespace VKZeroFG
@@ -145,6 +155,65 @@ namespace VKZeroFG
 
 		// See Unavailable(). Set where ZeroFG gives up for the session, cleared when a device is made.
 		std::atomic<bool> s_unavailable{false};
+
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+		// Metal loses a device that is sent work while the app is not active. The presenter's and the handoff's
+		// submits and presents wait at the renderer's gate (vk::wait_while_gpu_work_refused), and a presenter that
+		// was held there reconnects on the next frame, as an out-of-date surface does on Android.
+		std::atomic<bool> s_held_while_inactive{false};
+		PFN_vkGetDeviceProcAddr s_device_proc_addr = nullptr;
+		PFN_vkQueueSubmit s_queue_submit = nullptr;
+		PFN_vkQueuePresentKHR s_queue_present = nullptr;
+
+		void HoldWhileGpuWorkRefused()
+		{
+			if (vk::g_gpu_work_refused && vk::g_gpu_work_refused())
+			{
+				s_held_while_inactive.store(true, std::memory_order_relaxed);
+				vk::wait_while_gpu_work_refused();
+			}
+		}
+
+		VKAPI_ATTR VkResult VKAPI_CALL HeldQueueSubmit(VkQueue queue, u32 count, const VkSubmitInfo* submits, VkFence fence)
+		{
+			HoldWhileGpuWorkRefused();
+			return s_queue_submit(queue, count, submits, fence);
+		}
+
+		VKAPI_ATTR VkResult VKAPI_CALL HeldQueuePresent(VkQueue queue, const VkPresentInfoKHR* info)
+		{
+			HoldWhileGpuWorkRefused();
+			return s_queue_present(queue, info);
+		}
+
+		VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL HeldDeviceProcAddr(VkDevice device, const char* name)
+		{
+			const PFN_vkVoidFunction function = s_device_proc_addr(device, name);
+			if (function && !std::strcmp(name, "vkQueueSubmit"))
+			{
+				s_queue_submit = reinterpret_cast<PFN_vkQueueSubmit>(function);
+				return reinterpret_cast<PFN_vkVoidFunction>(&HeldQueueSubmit);
+			}
+			if (function && !std::strcmp(name, "vkQueuePresentKHR"))
+			{
+				s_queue_present = reinterpret_cast<PFN_vkQueuePresentKHR>(function);
+				return reinterpret_cast<PFN_vkVoidFunction>(&HeldQueuePresent);
+			}
+			return function;
+		}
+
+		// What the kit wraps devices A and B through: their functions as the driver's, but for the two above.
+		VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL HeldInstanceProcAddr(VkInstance instance, const char* name)
+		{
+			const PFN_vkVoidFunction function = vkGetInstanceProcAddr(instance, name);
+			if (function && !std::strcmp(name, "vkGetDeviceProcAddr"))
+			{
+				s_device_proc_addr = reinterpret_cast<PFN_vkGetDeviceProcAddr>(function);
+				return reinterpret_cast<PFN_vkVoidFunction>(&HeldDeviceProcAddr);
+			}
+			return function;
+		}
+#endif
 
 		// The size the engine is first sized for at startup, to prove it builds on this driver
 		// before any game frame: a PS2 frame, which the engine's 64-cell grid does not divide, so
@@ -509,7 +578,12 @@ namespace VKZeroFG
 			std::unique_ptr<PostContext> post;
 			// Device B's surface on the game's window while the presenter is connected to it.
 			VkSurfaceKHR surface = VK_NULL_HANDLE;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			// The game's view, which the surface was made from.
+			void* window = nullptr;
+#else
 			ANativeWindow* window = nullptr;
+#endif
 			// The GS device dropped its swap chain for the presenter on this connection.
 			bool released_by_a = false;
 			// The presenter gave the window back after a failure. A presenter that failed stays off the
@@ -537,6 +611,12 @@ namespace VKZeroFG
 			bool handoff_qualified = false;
 			bool multiplier_logged = false;
 			std::string status;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			// The GS device's queue families. Device B takes another: MoltenVK gives two devices the same
+			// Metal queue for the same family, and B's waits on A would then block A's own work.
+			u32 source_queue_family = 0;
+			u32 source_transfer_queue_family = 0;
+#endif
 		};
 
 		std::mutex s_mutex;
@@ -678,6 +758,10 @@ namespace VKZeroFG
 			}
 			s.instance = source.instance;
 			s.physical_device = source.physical_device;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			s.source_queue_family = source.queue_family;
+			s.source_transfer_queue_family = source.transfer_queue_family;
+#endif
 
 			InstanceFunctions& f = s.ifn;
 #define ZEROFG_INSTANCE_PROC(member, name) f.member = InstanceProc<PFN_##name>(s.instance, #name)
@@ -752,9 +836,16 @@ namespace VKZeroFG
 			// Required: presenting on the game's surface, and receiving the game's frames as
 			// AHardwareBuffers with sync files.
 			std::vector<const char*> enabled_extensions;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			// On MoltenVK the frames come as Metal textures and the waits are Metal shared events.
+			if (HasExtension(extensions, "VK_KHR_portability_subset"))
+				enabled_extensions.push_back("VK_KHR_portability_subset");
+			for (const char* name : {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_METAL_OBJECTS_EXTENSION_NAME})
+#else
 			for (const char* name : {VK_KHR_SWAPCHAIN_EXTENSION_NAME,
 					 VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME,
 					 VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME})
+#endif
 			{
 				if (!HasExtension(extensions, name))
 				{
@@ -802,6 +893,10 @@ namespace VKZeroFG
 			for (u32 i = 0; i < family_count; i++)
 			{
 				constexpr VkQueueFlags wanted = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+				if (i == s.source_queue_family || i == s.source_transfer_queue_family)
+					continue;
+#endif
 				if ((families[i].queueFlags & wanted) == wanted && families[i].queueCount > 0)
 				{
 					family = i;
@@ -1034,7 +1129,11 @@ namespace VKZeroFG
 			}
 			zerofg_host::SetLogSink(KitLog);
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			s.kit_instance_b = VulkanInstance::Wrap(s.instance, HeldInstanceProcAddr, VK_API_VERSION_1_3, false);
+#else
 			s.kit_instance_b = VulkanInstance::Wrap(s.instance, vkGetInstanceProcAddr, VK_API_VERSION_1_3, false);
+#endif
 			VulkanDevice::Description b;
 			b.instance = s.kit_instance_b.get();
 			b.physical_device = s.physical_device;
@@ -1047,15 +1146,24 @@ namespace VKZeroFG
 			b.properties.maxFramebufferWidth = s.limits.maxFramebufferWidth;
 			b.properties.maxFramebufferHeight = s.limits.maxFramebufferHeight;
 			b.extensions.ext_KHR_swapchain = true;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			b.extensions.ext_EXT_metal_objects = true;
+#else
 			b.extensions.ext_ANDROID_external_memory_android_hardware_buffer = true;
 			b.extensions.ext_KHR_external_semaphore_fd = true;
+#endif
 			b.extensions.ext_GOOGLE_display_timing = s.display_timing;
 			if (s.kit_instance_b)
 				s.kit_device_b = VulkanDevice::Wrap(b);
 
 			// The GS instance is 1.1; synchronization2 is the extension GSDeviceVK enabled for this.
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			s.kit_instance_a =
+				VulkanInstance::Wrap(source.instance, HeldInstanceProcAddr, VK_API_VERSION_1_1, false);
+#else
 			s.kit_instance_a =
 				VulkanInstance::Wrap(source.instance, vkGetInstanceProcAddr, VK_API_VERSION_1_1, false);
+#endif
 			VulkanDevice::Description a;
 			a.instance = s.kit_instance_a.get();
 			a.physical_device = source.physical_device;
@@ -1064,8 +1172,12 @@ namespace VKZeroFG
 			a.queues = {source.queue};
 			a.properties.synchronization2 = true;
 			a.extensions.ext_KHR_swapchain = true;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			a.extensions.ext_EXT_metal_objects = true;
+#else
 			a.extensions.ext_ANDROID_external_memory_android_hardware_buffer = true;
 			a.extensions.ext_KHR_external_semaphore_fd = true;
+#endif
 			if (s.kit_instance_a)
 				s.kit_device_a = VulkanDevice::Wrap(a);
 
@@ -1291,6 +1403,15 @@ namespace VKZeroFG
 			submit.pCommandBuffers = &entry.buffer;
 			submit.signalSemaphoreCount = planes.external_release != VK_NULL_HANDLE ? 1 : 0;
 			submit.pSignalSemaphores = &planes.external_release;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			// Both are timelines on MoltenVK: a release signaled without its value never frees the slot.
+			VkTimelineSemaphoreSubmitInfo planes_timeline = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
+			planes_timeline.waitSemaphoreValueCount = 1;
+			planes_timeline.pWaitSemaphoreValues = &planes.external_wait_value;
+			planes_timeline.signalSemaphoreValueCount = submit.signalSemaphoreCount;
+			planes_timeline.pSignalSemaphoreValues = &planes.external_release_value;
+			submit.pNext = &planes_timeline;
+#endif
 			VkResult result;
 			{
 				const VulkanDevice::Queue::Acquisition queue = s.kit_device_b->AcquireQueue(
@@ -1583,7 +1704,12 @@ namespace VKZeroFG
 				command.completion.RecreateSyncFd(device, "ZeroFG Generation sync_fd");
 			const bool signal_sync_fd = command.completion.can_signal_sync_fd();
 			const VkSemaphore signal_semaphores[2] = {timeline, command.completion.sync_semaphore()};
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			// Its completion semaphore is a timeline on MoltenVK (zerofg_completion_owner.h).
+			const uint64_t signal_values[2] = {signal_value, command.completion.sync_signal_value()};
+#else
 			const uint64_t signal_values[2] = {signal_value, 0};
+#endif
 			const VkPipelineStageFlags wait_stages[2] = {
 				VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT};
 			VkTimelineSemaphoreSubmitInfo timeline_submit = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
@@ -2158,9 +2284,14 @@ namespace VKZeroFG
 				VkCommandBufferAllocateInfo allocate = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
 				allocate.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 				allocate.commandBufferCount = 1;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+				// No sync file on MoltenVK: the Post's timeline is its completion, and this stays unsignaled.
+				VkSemaphoreCreateInfo semaphore_info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+#else
 				VkExportSemaphoreCreateInfo export_info = {VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO};
 				export_info.handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
 				VkSemaphoreCreateInfo semaphore_info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, &export_info};
+#endif
 				VkDescriptorSetAllocateInfo set_info = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
 				set_info.descriptorPool = context.descriptor_pool;
 				set_info.descriptorSetCount = 1;
@@ -2744,7 +2875,11 @@ namespace VKZeroFG
 			VkTimelineSemaphoreSubmitInfo timeline_submit = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO};
 			timeline_submit.waitSemaphoreValueCount = request.candidate_wait_semaphore != VK_NULL_HANDLE ? 1 : 0;
 			timeline_submit.pWaitSemaphoreValues = wait_values;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			timeline_submit.signalSemaphoreValueCount = 1;
+#else
 			timeline_submit.signalSemaphoreValueCount = 2;
+#endif
 			timeline_submit.pSignalSemaphoreValues = signal_values;
 			const VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
 			const VkSemaphore signal_semaphores[2] = {timeline, job.acquire_semaphore};
@@ -2754,7 +2889,11 @@ namespace VKZeroFG
 			submit.pWaitDstStageMask = &wait_stage;
 			submit.commandBufferCount = 1;
 			submit.pCommandBuffers = &job.buffer;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			submit.signalSemaphoreCount = 1;
+#else
 			submit.signalSemaphoreCount = 2;
+#endif
 			submit.pSignalSemaphores = signal_semaphores;
 			result.input_has_wait = request.candidate_wait_semaphore != VK_NULL_HANDLE;
 			if (!result.input_has_wait)
@@ -2794,6 +2933,11 @@ namespace VKZeroFG
 			result.completion_per_slot = true;
 			result.completion_owner_stats = context.owner_stats;
 			result.submit_time_ns = NowNs();
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+			// The timeline point above is the completion the presenter observes (zerofg-apple.patch).
+			result.acquire_fence_exported = true;
+			return true;
+#else
 			VkSemaphoreGetFdInfoKHR fd_info = {VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR};
 			fd_info.semaphore = job.acquire_semaphore;
 			fd_info.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
@@ -2804,6 +2948,7 @@ namespace VKZeroFG
 				return fail_vk(Stage::kAcquireFenceExport, export_result);
 			result.acquire_fence_exported = true;
 			return true;
+#endif
 		}
 
 		void ReleasePost(uint32_t index)
@@ -3218,8 +3363,15 @@ namespace VKZeroFG
 			INFO_LOG("ZeroFG: engine switched to {} ({}).", ModeName(s.engine_mode), backend);
 		}
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+		s_held_while_inactive.store(false, std::memory_order_relaxed);
+#endif
 		// Device B borrows the GS device's surface (same instance).
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+		void* const window = output.window;
+#else
 		ANativeWindow* const window = static_cast<ANativeWindow*>(output.window);
+#endif
 		s.surface = output.surface;
 		// A new connection may generate at a new size (the window may have changed), for frames of either kind.
 		s.generation_extent = {};
@@ -3319,6 +3471,9 @@ namespace VKZeroFG
 		const State& s = s_state;
 		return s.presenter && s.surface != VK_NULL_HANDLE &&
 			   (s.presenter->main_surface_reconnect_requested() ||
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+				   s_held_while_inactive.load(std::memory_order_relaxed) ||
+#endif
 				   (s.released_by_a && !s.presenter->owns_final_output()));
 	}
 
@@ -3329,8 +3484,17 @@ namespace VKZeroFG
 		// The surface went out of date under device B while the presenter still held the output: the
 		// presenter's own "not an MSA failure, reconnect". The app going to the background and back
 		// does this, and counted as a failure it turned ZeroFG off for the session the fourth time.
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+		// Held while the app was not active: a reconnect too, with a fresh sequence, never a failure, and not
+		// counted against the rebuilds, since each one is a trip to the background.
+		const bool held = s_held_while_inactive.exchange(false, std::memory_order_relaxed);
+		const bool outdated = s.presenter &&
+			(held || (s.presenter->main_surface_reconnect_requested() && s.presenter->owns_final_output() &&
+				++s.surface_rebuilds <= MAX_SURFACE_REBUILDS));
+#else
 		const bool outdated = s.presenter && s.presenter->main_surface_reconnect_requested() &&
 			s.presenter->owns_final_output() && ++s.surface_rebuilds <= MAX_SURFACE_REBUILDS;
+#endif
 		DisconnectSurfaceLocked();
 		// The presenter that handed the window back refuses it from now on: a new one takes the next
 		// connection, until the device has failed open too often.
