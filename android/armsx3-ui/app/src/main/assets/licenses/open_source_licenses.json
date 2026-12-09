@@ -1049,27 +1049,17 @@
   {
    "name": "Solar System Scope planet maps",
    "license": "CC-BY-4.0",
-   "notice": "The Deep Space visualizer's planet, Moon and Sun surfaces, resized. Solar System Scope, based on NASA mission data. https://www.solarsystemscope.com/textures/ License: https://creativecommons.org/licenses/by/4.0/"
-  },
-  {
-   "name": "ESA/Hubble and ESA/Webb images",
-   "license": "CC-BY-4.0",
-   "notice": "The Deep Space visualizer's photographs, resized; each one's credit shows with it. https://esahubble.org https://esawebb.org License: https://creativecommons.org/licenses/by/4.0/"
+   "notice": "The Solar System visualizer's planet, Moon and Sun surfaces, resized. Solar System Scope, based on NASA mission data. https://www.solarsystemscope.com/textures/ License: https://creativecommons.org/licenses/by/4.0/"
   },
   {
    "name": "Planck cosmic microwave background map",
    "license": "CC-BY-4.0",
-   "notice": "ESA and the Planck Collaboration (SMICA map), resized. License: https://creativecommons.org/licenses/by/4.0/"
+   "notice": "The Deep Space visualizer's microwave sky: ESA and the Planck Collaboration (SMICA map), resized. License: https://creativecommons.org/licenses/by/4.0/"
   },
   {
    "name": "HYG star database",
    "license": "CC-BY-SA-4.0",
-   "notice": "Star positions, brightness and colour for the Deep Space visualizer, from HYG v4.0 by David Nash (astronexus), cut to the stars within 62 parsecs and repacked. https://github.com/astronexus/HYG-Database License: https://creativecommons.org/licenses/by-sa/4.0/"
-  },
-  {
-   "name": "Sloan Digital Sky Survey",
-   "license": "SDSS data policy",
-   "notice": "Galaxy positions for the Deep Space visualizer, from SDSS DR18 spectroscopy. Funding for the Sloan Digital Sky Survey V has been provided by the Alfred P. Sloan Foundation, the Heising-Simons Foundation, the National Science Foundation, and the Participating Institutions. https://www.sdss.org"
+   "notice": "Star positions, brightness and colour for the Deep Space and Solar System visualizers, from HYG v4.0 by David Nash (astronexus): the night sky, and every star within 62 parsecs, repacked. https://github.com/astronexus/HYG-Database License: https://creativecommons.org/licenses/by-sa/4.0/"
   }
  ]
 }

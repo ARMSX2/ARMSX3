@@ -1,6 +1,7 @@
 package com.armsx2.ui.xmb
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.SurfaceTexture
 import android.opengl.EGL14
 import android.opengl.EGLConfig
@@ -10,39 +11,57 @@ import android.opengl.EGLSurface
 import android.opengl.GLES30
 import android.util.Log
 import android.view.TextureView
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.locks.LockSupport
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.locks.LockSupport
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
- * Deep Space: an ARMSX3 visualizer of its own (not the console's, so kept apart from Gaia, which is).
+ * Deep Space and Solar System: ARMSX3 visualizers of its own (not the console's, so kept apart from
+ * Gaia, which is).
  *
- * Each scene is drawn by the GPU from physics and noise, with nothing painted: a black hole bending
- * the light around it, auroras over a frozen lake, a spiral galaxy, a nebula, a pulsar, a supernova
- * and a star's surface. Scenes built on real data (planets, the solar system, the stars around us,
- * Hubble and Webb photographs, the observable universe) come from [XmbDeepSpaceData] and appear
- * when their files are in the APK.
+ * Every scene is drawn by the GPU from physics, real data and noise: a black hole bending the light
+ * round it, a spiral galaxy, two galaxies meeting, a nebula, a pulsar, a supernova, stars, a
+ * wormhole, a flight through the real stars round the Sun and a zoom out to the edge of the
+ * observable universe; and in Solar System the planets where they are today, each world up close,
+ * and the northern lights. What each scene is lives in assets/deepspace: scenes.json lists them,
+ * shaders/ holds their GLSL, and the data and maps sit beside it.
  *
- * A scene plays for [SCENE_SECONDS], then fades to the next in a shuffled order; the right stick or
- * a swipe moves on at once. The music drives each scene a little (the disk's glow, the auroras'
- * brightness, the pulsar's beams), never its speed, and nothing flashes: the supernova's light rises
- * and falls over seconds.
+ * A scene plays for its own length, then fades to the next (Deep Space shuffled, Solar System in
+ * order out from the Sun); the right stick or a swipe moves on at once. The music drives each scene
+ * a little, never its speed, and nothing flashes.
+ *
+ * The scene is drawn at a share of the screen's pixels that drops when the phone cannot keep up,
+ * lit with a glow (bloom), and put over the real sky, which is drawn at full resolution so its stars
+ * never flicker. Where each show was is kept, so leaving Now Playing and coming back picks the scene
+ * up where it was. `adb shell setprop debug.armsx3.space "<scene>[@seconds]"` shows one scene (by
+ * name, or part of it) and holds it, logging the frame time, for looking at it on a phone.
  */
 internal object XmbDeepSpacePresets {
-    /** The scene showing, for the caption; -1 before the first. */
-    @Volatile var scene = -1
     val flicks = AtomicInteger(0)
     fun flick() { flicks.set(1) }
 
-    /** The showing scene's name and, for a photograph or data, whose it is. */
+    /** The showing scene's name (or its variant's, or the stage it has reached) and whose data it is. */
     val caption = androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null)
+
+    /** Where a show was, so a new view (Now Playing left and opened again) carries on from there. */
+    class Saved(val order: IntArray, val orderPos: Int, val scene: Int, val time: Float, val seed: Float, val variant: Int)
+    val saved = java.util.concurrent.ConcurrentHashMap<String, Saved>()
 }
 
-internal class XmbDeepSpaceView(context: Context, private val drive: () -> Float) :
+internal class XmbDeepSpaceView(context: Context, private val show: String, private val drive: () -> Float) :
     TextureView(context), TextureView.SurfaceTextureListener {
     private var thread: RenderThread? = null
 
@@ -52,7 +71,7 @@ internal class XmbDeepSpaceView(context: Context, private val drive: () -> Float
     }
 
     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-        thread = RenderThread(context.applicationContext, st, w, h, drive).also {
+        thread = RenderThread(context.applicationContext, show, st, w, h, drive).also {
             it.paused = windowVisibility != VISIBLE
             it.start()
         }
@@ -73,28 +92,44 @@ internal class XmbDeepSpaceView(context: Context, private val drive: () -> Float
 
     override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
 
-    /**
-     * A scene: its shader, the share of the screen's pixels it draws at, and what the caption says.
-     * [setup] runs as it comes in (on the GL thread: textures and uniforms for this visit) and may
-     * change the caption; a [custom] scene draws itself instead of the full-screen shader.
-     */
+    /** A scene as scenes.json gives it. */
     class Scene(
         val name: String,
         val credit: String,
-        val fragment: String,
+        val fs: String,
+        val libs: List<String>,
         val scale: Float,
-        val setup: (RenderThread.() -> Unit)? = null,
-        val custom: (() -> Custom)? = null,
+        val seconds: Float,
+        val bloom: Float,
+        val sky: String?,
+        val skyGain: Float,
+        val pointsVs: String?,
+        val pointsFile: String?,
+        val pointsCount: Int,
+        val pointsSim: Boolean,
+        val pointsInScene: Boolean,
+        val textures: Map<String, String>,
+        val floats: Map<String, Float>,
+        val vec4s: Map<String, FloatArray>,
+        val solar: Boolean,
+        val variants: List<String>,
+        val stages: List<Pair<Float, String>>,
     )
 
-    /** A scene that draws itself (points, several passes) into the bound target. */
-    interface Custom {
-        fun draw(th: RenderThread, w: Int, h: Int, time: Float, phase: Float, level: Float, seed: Float)
-        fun release()
+    /** A program and what it needs set each frame. */
+    class Prog(val id: Int, val blankSamplers: List<String>) {
+        private val locations = HashMap<String, Int>()
+        fun u(name: String): Int = locations.getOrPut(name) { GLES30.glGetUniformLocation(id, name) }
     }
+
+    class Target(val tex: Int, val fbo: Int, val w: Int, val h: Int)
+
+    /** Points: a vertex array, how many, and the buffers behind it. */
+    class Points(val vao: Int, val n: Int, val buffers: IntArray)
 
     class RenderThread(
         private val context: Context,
+        private val show: String,
         private val surfaceTexture: SurfaceTexture,
         @Volatile private var width: Int,
         @Volatile private var height: Int,
@@ -109,33 +144,54 @@ internal class XmbDeepSpaceView(context: Context, private val drive: () -> Float
         private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
 
         private var scenes: List<Scene> = emptyList()
-        private val programs = HashMap<Int, Int>()
-        private var outProg = 0
+        private var ordered = false
+        private val broken = HashSet<Int>()
+        private var common = ""
+        private var fsPre = ""
+        private var quadVs = ""
+        private var pointsFs = ""
+
+        private var outProg: Prog? = null
+        private var downProg: Prog? = null
+        private var upProg: Prog? = null
         private var quadVao = 0
-        private var fbo = 0
-        private var fboTex = 0
-        private var fboW = 0
-        private var fboH = 0
+        private var noiseTex = 0
+        private var blankTex = 0
+        private var target: Target? = null
+        private val levels = ArrayList<Target>()
+
+        // This visit's scene and what it loaded
+        private var sceneProg: Prog? = null
+        private var skyProg: Prog? = null
+        private var ptsProg: Prog? = null
+        private var sky: Points? = null
+        private var pts: Points? = null
+        private var sim: Collision? = null
+        private val textures = LinkedHashMap<String, Int>()
+        private val vec4s = HashMap<String, FloatArray>()
 
         private var order = IntArray(0)
         private var orderPos = -1
         private var current = -1
+        private var variant = 0
+        private var stage = -1
         private var sceneTime = 0f
         private var totalTime = 0f
         private var seed = 0f
         private var fade = 0f
         private var leaving = false
+        private var leaveReason = ""
         private var level = 0f
+        private var hold = false
+        private var lastSave = 0f
 
-        /** Textures a data scene loaded, by sampler name, deleted when the scene changes. */
-        val textures = LinkedHashMap<String, Int>()
-        /** Uniforms a data scene sets for this visit: floats, and vec4 arrays. */
-        val floats = HashMap<String, Float>()
-        val vec4s = HashMap<String, FloatArray>()
-        /** What the caption says for this visit, when [setup] picks something (a planet, a photo). */
-        var captionName: String? = null
-        var captionCredit: String? = null
-        private var custom: Custom? = null
+        // Dynamic resolution: the share of the scene's own scale drawn at, eased down while frames run long
+        private var dyn = 1f
+        private var frameMs = 0f
+        private var lastDynChange = 0f
+        private var fpsFrames = 0
+        private var fpsSince = 0f
+        private var debug = false
 
         fun resize(w: Int, h: Int) { width = w; height = h }
         fun finish() { running = false; LockSupport.unpark(this); runCatching { join(500) } }
@@ -159,139 +215,353 @@ internal class XmbDeepSpaceView(context: Context, private val drive: () -> Float
                     draw()
                 }.onFailure { Log.w(TAG, "frame failed", it) }
                 if (!EGL14.eglSwapBuffers(eglDisplay, eglSurface)) running = false
+                pace((System.nanoTime() - start) / 1e6f)
                 // 30 frames a second: these are slow skies, and the heavy scenes keep the phone cool.
                 val left = 33L - (System.nanoTime() - start) / 1_000_000L
                 if (left > 1) runCatching { sleep(left) }
             }
+            save()
+            releaseScene()
             teardown()
+        }
+
+        /** Draw at fewer pixels while frames run past the 30 fps budget; back up when there is room. */
+        private fun pace(ms: Float) {
+            frameMs += (ms - frameMs) * 0.1f
+            if (debug) {
+                fpsFrames++
+                if (totalTime - fpsSince > 10f) {
+                    Log.i(TAG, "frame %.1f ms, %.1f fps, resolution x%.2f".format(frameMs, fpsFrames / (totalTime - fpsSince), dyn))
+                    fpsFrames = 0
+                    fpsSince = totalTime
+                }
+            }
+            if (totalTime - lastDynChange < 2f || sceneTime < 1.5f) return
+            if (frameMs > 31f && dyn > 0.55f) { dyn = max(0.55f, dyn * 0.85f); lastDynChange = totalTime }
+            else if (frameMs < 18f && dyn < 1f) { dyn = min(1f, dyn * 1.1f); lastDynChange = totalTime }
         }
 
         private fun tick(dt: Float) {
             totalTime += dt
             level += (drive().coerceIn(0f, 1f) - level) * min(1f, dt * 6f)
-            if (current < 0) { nextScene(); return }
+            if (current < 0) { firstScene(); return }
             sceneTime += dt
-            if (XmbDeepSpacePresets.flicks.getAndSet(0) != 0 && !leaving) leaving = true
-            if (!leaving && sceneTime > SCENE_SECONDS) leaving = true
+            val s = scenes[current]
+            if (XmbDeepSpacePresets.flicks.getAndSet(0) != 0 && !leaving) { leaving = true; leaveReason = "flick" }
+            if (!leaving && !hold && sceneTime > s.seconds) { leaving = true; leaveReason = "timer" }
             fade = if (leaving) fade - dt / FADE_SECONDS else min(1f, fade + dt / FADE_SECONDS)
-            if (leaving && fade <= 0f) nextScene()
+            if (leaving && fade <= 0f) { nextScene(leaveReason); return }
+            // a stage of the scene reached: its name in the caption
+            val p = phase()
+            val st = s.stages.indexOfLast { p >= it.first }
+            if (st != stage) {
+                if (stage >= 0 && st > 0) XmbDeepSpacePresets.caption.value = s.stages[st].second to s.credit
+                stage = st
+            }
+            if (totalTime - lastSave > 2f) save()
         }
 
-        private fun nextScene() {
+        private fun phase(): Float {
+            val s = scenes.getOrNull(current) ?: return 0f
+            return (sceneTime / s.seconds).coerceIn(0f, 1f)
+        }
+
+        private fun save() {
+            if (current < 0) return
+            lastSave = totalTime
+            XmbDeepSpacePresets.saved[show] = XmbDeepSpacePresets.Saved(order, orderPos, current, sceneTime, seed, variant)
+        }
+
+        /** The first scene: the debug prop's, else where this show was, else the next in order. */
+        private fun firstScene() {
             if (scenes.isEmpty()) return
-            orderPos++
-            if (orderPos >= order.size || order.isEmpty()) {
-                // A fresh shuffle each round, never starting on the scene just shown.
-                val list = scenes.indices.shuffled().toMutableList()
-                if (list.size > 1 && list.first() == current) list.add(list.removeAt(0))
-                order = list.toIntArray()
-                orderPos = 0
+            val prop = systemProp("debug.armsx3.space").trim()
+            if (prop.isNotEmpty()) {
+                debug = true
+                val name = prop.substringBefore('@').lowercase()
+                val at = prop.substringAfter('@', "0").toFloatOrNull() ?: 0f
+                val i = scenes.indexOfFirst { it.name.lowercase() == name }.takeIf { it >= 0 }
+                    ?: scenes.indexOfFirst { it.name.lowercase().contains(name) || it.variants.any { v -> v.lowercase().contains(name) } }
+                if (i >= 0) {
+                    hold = true
+                    order = IntArray(scenes.size) { it }
+                    orderPos = i
+                    val v = scenes[i].variants.indexOfFirst { it.lowercase().contains(name) }
+                    enter(i, at, (Math.random() * 100.0).toFloat(), max(v, 0), "debug.armsx3.space")
+                    return
+                }
+                Log.w(TAG, "debug.armsx3.space: no scene '$prop' in $show")
             }
-            current = order[orderPos]
-            sceneTime = 0f
+            val saved = XmbDeepSpacePresets.saved[show]
+            if (saved != null && saved.scene in scenes.indices && saved.order.size == scenes.size) {
+                order = saved.order
+                orderPos = saved.orderPos
+                enter(saved.scene, saved.time, saved.seed, saved.variant, "resumed")
+                return
+            }
+            nextScene("first")
+        }
+
+        private fun nextScene(reason: String) {
+            if (scenes.isEmpty()) return
+            val last = current
+            var tries = 0
+            do {
+                orderPos++
+                if (orderPos >= order.size || order.isEmpty()) {
+                    order = if (ordered) IntArray(scenes.size) { it } else {
+                        // a fresh shuffle each round, never starting on the scene just shown
+                        val list = scenes.indices.shuffled().toMutableList()
+                        if (list.size > 1 && list.first() == last) list.add(list.removeAt(0))
+                        list.toIntArray()
+                    }
+                    orderPos = 0
+                }
+            } while (order[orderPos] in broken && ++tries < scenes.size * 2)
+            val i = order[orderPos]
+            if (i in broken) { releaseScene(); current = -1; return }
+            val s = scenes[i]
+            // a variant other than the one shown last time, when there are several
+            val before = if (i == last) variant else -1
+            var v = 0
+            if (s.variants.size > 1) {
+                v = (Math.random() * s.variants.size).toInt()
+                if (v == before) v = (v + 1) % s.variants.size
+            }
+            enter(i, 0f, (Math.random() * 100.0).toFloat(), v, reason)
+        }
+
+        private fun enter(i: Int, time: Float, seed: Float, variant: Int, reason: String) {
+            val s = scenes[i]
+            releaseScene()
+            current = i
+            sceneTime = time
+            this.seed = seed
+            this.variant = variant
             fade = 0f
             leaving = false
-            seed = (Math.random() * 1000.0).toFloat()
-            textures.values.forEach { GLES30.glDeleteTextures(1, intArrayOf(it), 0) }
-            textures.clear()
-            floats.clear()
-            vec4s.clear()
-            custom?.release()
-            custom = null
-            captionName = null
-            captionCredit = null
-            val s = scenes[current]
-            runCatching {
-                s.setup?.invoke(this)
-                custom = s.custom?.invoke()
-            }.onFailure { Log.w(TAG, "scene ${s.name} setup failed", it) }
-            XmbDeepSpacePresets.scene = current
-            XmbDeepSpacePresets.caption.value = (captionName ?: s.name) to (captionCredit ?: s.credit)
-            Log.i(TAG, "scene ${s.name}")
+            stage = -1
+            dyn = 1f
+            frameMs = 0f
+            val ok = runCatching { load(s) }.onFailure { Log.w(TAG, "scene ${s.name} failed to load", it) }.isSuccess
+            if (!ok) {
+                broken += i
+                releaseScene()
+                nextScene("${s.name} failed")
+                return
+            }
+            val title = s.variants.getOrNull(variant) ?: s.name
+            XmbDeepSpacePresets.caption.value = title to s.credit
+            Log.i(TAG, "$show: ${s.name}${if (s.variants.isNotEmpty()) " ($title)" else ""} from %.1f s, $reason".format(time))
+            save()
         }
 
-        private fun program(i: Int): Int = programs.getOrPut(i) {
-            runCatching { link(VERTEX, COMMON + scenes[i].fragment) }
-                .onFailure { Log.w(TAG, "scene ${scenes[i].name} failed to build", it) }
-                .getOrDefault(0)
+        private fun load(s: Scene) {
+            val src = text("shaders/${s.fs}")
+            val cut = src.indexOf("//--main--")
+            val camPart = if (cut >= 0) src.substring(0, cut) else ""
+            val mainPart = if (cut >= 0) src.substring(cut) else src
+            val libs = s.libs.joinToString("\n") { text("shaders/$it") } + "\n"
+            sceneProg = link(quadVs, V + common + fsPre + camPart + libs + mainPart)
+            if (s.sky != null) {
+                skyProg = link(V + common + camPart + text("shaders/sky.vert"), pointsFs)
+                sky = pointsFromFile(s.sky, true)
+            }
+            if (s.pointsVs != null) {
+                ptsProg = link(V + common + camPart + text("shaders/${s.pointsVs}"), pointsFs)
+                pts = when {
+                    s.pointsFile != null -> pointsFromFile(s.pointsFile, false)
+                    s.pointsSim -> Collision(seed).also { sim = it }.points
+                    else -> {
+                        val v = IntArray(1)
+                        GLES30.glGenVertexArrays(1, v, 0)
+                        Points(v[0], s.pointsCount, IntArray(0))
+                    }
+                }
+            }
+            for ((name, path) in s.textures) {
+                // the solar system shows all nine maps at once, each small: half their size is plenty
+                val t = loadTexture(path, repeat = !path.contains("ring"), sample = if (s.solar) 2 else 1)
+                if (t != 0) textures[name] = t else Log.w(TAG, "no texture $path")
+            }
+            vec4s.clear()
+            vec4s.putAll(s.vec4s)
+            if (s.solar) solarUniforms(vec4s)
+        }
+
+        private fun releaseScene() {
+            for (p in listOfNotNull(sceneProg, skyProg, ptsProg)) GLES30.glDeleteProgram(p.id)
+            sceneProg = null; skyProg = null; ptsProg = null
+            for (p in listOfNotNull(sky, pts)) {
+                GLES30.glDeleteVertexArrays(1, intArrayOf(p.vao), 0)
+                if (p.buffers.isNotEmpty()) GLES30.glDeleteBuffers(p.buffers.size, p.buffers, 0)
+            }
+            sky = null; pts = null; sim = null
+            textures.values.forEach { GLES30.glDeleteTextures(1, intArrayOf(it), 0) }
+            textures.clear()
+        }
+
+        /** The uniforms every pass shares; and every 2D sampler the scene does not fill reads black. */
+        private fun set(p: Prog, s: Scene, w: Int, h: Int) {
+            GLES30.glUseProgram(p.id)
+            GLES30.glUniform2f(p.u("uRes"), w.toFloat(), h.toFloat())
+            GLES30.glUniform2f(p.u("uScreen"), width.toFloat(), height.toFloat())
+            GLES30.glUniform1f(p.u("uTime"), sceneTime)
+            GLES30.glUniform1f(p.u("uPhase"), phase())
+            GLES30.glUniform1f(p.u("uSeed"), seed)
+            GLES30.glUniform1f(p.u("uVariant"), variant.toFloat())
+            GLES30.glUniform1f(p.u("uLevel"), level)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, noiseTex)
+            GLES30.glUniform1i(p.u("uNoise"), 0)
+            for ((n, v) in s.floats) GLES30.glUniform1f(p.u(n), v)
+            for ((n, v) in vec4s) GLES30.glUniform4fv(p.u(n), v.size / 4, v, 0)
+            var unit = 1
+            for ((n, t) in textures) {
+                val loc = p.u(n)
+                if (loc >= 0) {
+                    GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t)
+                    GLES30.glUniform1i(loc, unit)
+                }
+                unit++
+            }
+            for (n in p.blankSamplers) {
+                if (n in textures) continue
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE15)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, blankTex)
+                GLES30.glUniform1i(p.u(n), 15)
+            }
+        }
+
+        private fun drawPoints(p: Prog, src: Points, s: Scene, w: Int, h: Int, gain: Float) {
+            set(p, s, w, h)
+            GLES30.glUniform1f(p.u("uFade"), smooth(fade))
+            GLES30.glUniform1f(p.u("uGain"), gain)
+            sim?.let {
+                GLES30.glUniform4f(p.u("uCore0"), it.cx[0].toFloat(), it.cy[0].toFloat(), it.cz[0].toFloat(), it.cm[0].toFloat())
+                GLES30.glUniform4f(p.u("uCore1"), it.cx[1].toFloat(), it.cy[1].toFloat(), it.cz[1].toFloat(), it.cm[1].toFloat())
+            }
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+            GLES30.glBindVertexArray(src.vao)
+            GLES30.glDrawArrays(GLES30.GL_POINTS, 0, src.n)
+            GLES30.glDisable(GLES30.GL_BLEND)
         }
 
         private fun draw() {
             val w = width
             val h = height
-            val i = current
-            if (i < 0 || w <= 0 || h <= 0) {
+            val s = scenes.getOrNull(current)
+            val prog = sceneProg
+            if (s == null || prog == null || w <= 0 || h <= 0) {
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
                 GLES30.glClearColor(0f, 0f, 0f, 1f)
                 GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
                 return
             }
-            val scene = scenes[i]
-            // The scene at a share of the screen's pixels, the long side at most MAX_SIDE
+            sim?.advance(0.5f * sceneTime)
+            // the scene at a share of the screen's pixels, the long side at most MAX_SIDE
             val cap = MAX_SIDE.toFloat() / max(w, h)
-            val k = min(scene.scale, cap).coerceAtLeast(0.2f)
-            val sw = (w * k).roundToInt().coerceAtLeast(16)
-            val sh = (h * k).roundToInt().coerceAtLeast(16)
-            target(sw, sh)
+            val k = (min(s.scale, cap) * dyn).coerceAtLeast(0.15f)
+            val tg = targets((w * k).roundToInt().coerceAtLeast(16), (h * k).roundToInt().coerceAtLeast(16))
 
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
-            GLES30.glViewport(0, 0, sw, sh)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, tg.fbo)
+            GLES30.glViewport(0, 0, tg.w, tg.h)
             GLES30.glDisable(GLES30.GL_BLEND)
-            val own = custom
-            val prog = if (own != null) 0 else program(i)
-            if (own != null) {
-                GLES30.glClearColor(0f, 0f, 0f, 1f)
-                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-                own.draw(this, sw, sh, sceneTime, (sceneTime / SCENE_SECONDS).coerceIn(0f, 1f), level, seed)
-                GLES30.glDisable(GLES30.GL_BLEND)
-            } else if (prog != 0) {
+            set(prog, s, tg.w, tg.h)
+            GLES30.glBindVertexArray(quadVao)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            val pp = ptsProg
+            val pt = pts
+            if (pp != null && pt != null && s.pointsInScene) drawPoints(pp, pt, s, tg.w, tg.h, 1f)
+
+            // the glow: halved five times, the first step keeping only what is bright, then spread back up
+            if (s.bloom > 0f) {
+                val down = downProg!!
+                val up = upProg!!
+                var src = tg
+                GLES30.glUseProgram(down.id)
                 GLES30.glBindVertexArray(quadVao)
-                GLES30.glUseProgram(prog)
-                GLES30.glUniform2f(u(prog, "uRes"), sw.toFloat(), sh.toFloat())
-                GLES30.glUniform1f(u(prog, "uTime"), sceneTime)
-                GLES30.glUniform1f(u(prog, "uPhase"), (sceneTime / SCENE_SECONDS).coerceIn(0f, 1f))
-                GLES30.glUniform1f(u(prog, "uSeed"), seed)
-                GLES30.glUniform1f(u(prog, "uLevel"), level)
-                var unit = 0
-                for ((name, tex) in textures) {
-                    GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
-                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
-                    GLES30.glUniform1i(u(prog, name), unit)
-                    unit++
+                for ((li, d) in levels.withIndex()) {
+                    GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, d.fbo)
+                    GLES30.glViewport(0, 0, d.w, d.h)
+                    GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, src.tex)
+                    GLES30.glUniform1i(down.u("uSrc"), 0)
+                    GLES30.glUniform2f(down.u("uTexel"), 1f / src.w, 1f / src.h)
+                    GLES30.glUniform1f(down.u("uThreshold"), if (li == 0) 0.55f else 0f)
+                    GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+                    src = d
                 }
-                for ((name, v) in floats) GLES30.glUniform1f(u(prog, name), v)
-                for ((name, v) in vec4s) GLES30.glUniform4fv(u(prog, name), v.size / 4, v, 0)
-                GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
-            } else {
-                GLES30.glClearColor(0f, 0f, 0f, 1f)
-                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+                GLES30.glEnable(GLES30.GL_BLEND)
+                GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+                GLES30.glUseProgram(up.id)
+                for (li in levels.size - 1 downTo 1) {
+                    val a = levels[li]
+                    val d = levels[li - 1]
+                    GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, d.fbo)
+                    GLES30.glViewport(0, 0, d.w, d.h)
+                    GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, a.tex)
+                    GLES30.glUniform1i(up.u("uSrc"), 0)
+                    GLES30.glUniform2f(up.u("uTexel"), 1f / a.w, 1f / a.h)
+                    GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+                }
+                GLES30.glDisable(GLES30.GL_BLEND)
             }
 
+            // the screen: the real sky and any far points at full resolution, the scene over them
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
             GLES30.glViewport(0, 0, w, h)
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            val sp = skyProg
+            val sk = sky
+            if (sp != null && sk != null) drawPoints(sp, sk, s, w, h, s.skyGain)
+            if (pp != null && pt != null && !s.pointsInScene) drawPoints(pp, pt, s, w, h, 1f)
+            val out = outProg!!
+            set(out, s, w, h)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tg.tex)
+            GLES30.glUniform1i(out.u("uScene"), 1)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, levels[0].tex)
+            GLES30.glUniform1i(out.u("uBloom"), 2)
+            GLES30.glUniform1f(out.u("uBloomGain"), s.bloom)
+            GLES30.glUniform1f(out.u("uFade"), smooth(fade))
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_SRC_ALPHA)
             GLES30.glBindVertexArray(quadVao)
-            GLES30.glUseProgram(outProg)
-            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fboTex)
-            GLES30.glUniform1i(u(outProg, "uTex"), 0)
-            GLES30.glUniform1f(u(outProg, "uFade"), smooth(fade))
-            GLES30.glUniform2f(u(outProg, "uRes"), w.toFloat(), h.toFloat())
-            GLES30.glUniform1f(u(outProg, "uTime"), totalTime)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            GLES30.glDisable(GLES30.GL_BLEND)
         }
 
         private fun smooth(x: Float): Float { val c = x.coerceIn(0f, 1f); return c * c * (3f - 2f * c) }
 
-        private fun target(w: Int, h: Int) {
-            if (fbo != 0 && fboW == w && fboH == h) return
-            if (fbo != 0) {
-                GLES30.glDeleteFramebuffers(1, intArrayOf(fbo), 0)
-                GLES30.glDeleteTextures(1, intArrayOf(fboTex), 0)
+        /** The scene's target and the glow's five smaller levels, remade when the size changes. */
+        private fun targets(w: Int, h: Int): Target {
+            target?.let { if (it.w == w && it.h == h) return it }
+            (listOfNotNull(target) + levels).forEach {
+                GLES30.glDeleteFramebuffers(1, intArrayOf(it.fbo), 0)
+                GLES30.glDeleteTextures(1, intArrayOf(it.tex), 0)
             }
+            levels.clear()
+            val t = newTarget(w, h)
+            target = t
+            var lw = w
+            var lh = h
+            repeat(5) {
+                lw = max(1, lw shr 1); lh = max(1, lh shr 1)
+                levels += newTarget(lw, lh)
+            }
+            return t
+        }
+
+        private fun newTarget(w: Int, h: Int): Target {
             val t = IntArray(1)
             GLES30.glGenTextures(1, t, 0)
-            fboTex = t[0]
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fboTex)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t[0])
             GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -299,40 +569,150 @@ internal class XmbDeepSpaceView(context: Context, private val drive: () -> Float
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
             val f = IntArray(1)
             GLES30.glGenFramebuffers(1, f, 0)
-            fbo = f[0]
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
-            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, fboTex, 0)
-            fboW = w
-            fboH = h
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, f[0])
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, t[0], 0)
+            return Target(t[0], f[0], w, h)
         }
 
         private fun initGl() {
-            scenes = XmbDeepSpaceScenes.shaderScenes + XmbDeepSpaceData.scenes(context)
-            outProg = link(VERTEX, OUTPUT)
+            scenes = parseScenes(text("scenes.json"))
+            common = text("shaders/common.glsl")
+            fsPre = text("shaders/fs.glsl")
+            quadVs = V + text("shaders/quad.vert")
+            pointsFs = V + common + STUB + text("shaders/points.frag")
+            fun pipe(f: String) = link(quadVs, V + common + STUB + text("shaders/$f"))
+            outProg = pipe("output.frag")
+            downProg = pipe("down.frag")
+            upProg = pipe("up.frag")
             val v = IntArray(1)
             GLES30.glGenVertexArrays(1, v, 0)
             quadVao = v[0]
+            makeNoise(pipe("noise_gen.frag"))
+            val b = IntArray(1)
+            GLES30.glGenTextures(1, b, 0)
+            blankTex = b[0]
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, blankTex)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, 1, 1, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, ByteBuffer.allocateDirect(4))
+            Log.i(TAG, "$show: ${scenes.size} scenes")
         }
 
-        fun u(prog: Int, name: String) = GLES30.glGetUniformLocation(prog, name)
+        /** The smooth noise every scene reads, 64 texels a side, made once on the GPU a slice at a time. */
+        private fun makeNoise(gen: Prog) {
+            val t = IntArray(1)
+            GLES30.glGenTextures(1, t, 0)
+            noiseTex = t[0]
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, noiseTex)
+            GLES30.glTexImage3D(GLES30.GL_TEXTURE_3D, 0, GLES30.GL_RGBA8, 64, 64, 64, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+            val f = IntArray(1)
+            GLES30.glGenFramebuffers(1, f, 0)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, f[0])
+            GLES30.glViewport(0, 0, 64, 64)
+            GLES30.glUseProgram(gen.id)
+            GLES30.glBindVertexArray(quadVao)
+            for (z in 0 until 64) {
+                GLES30.glFramebufferTextureLayer(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, noiseTex, 0, z)
+                GLES30.glUniform1f(gen.u("uSlice"), (z + 0.5f) / 64f)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            }
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glDeleteFramebuffers(1, f, 0)
+            GLES30.glDeleteProgram(gen.id)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, noiseTex)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_REPEAT)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_R, GLES30.GL_REPEAT)
+        }
 
-        /** An image from the APK's assets as a texture, or 0 when it cannot be read. */
-        fun loadTexture(path: String, repeat: Boolean): Int {
-            val bmp = runCatching { context.assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull() ?: return 0
+        private fun parseScenes(json: String): List<Scene> {
+            val root = org.json.JSONObject(json).getJSONObject(show)
+            ordered = root.optString("order") == "sequence"
+            val arr = root.getJSONArray("scenes")
+            val out = ArrayList<Scene>()
+            fun strings(a: org.json.JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val pts = o.optJSONObject("points")
+                val tex = o.optJSONObject("textures")
+                val fl = o.optJSONObject("floats")
+                val v4 = o.optJSONObject("vec4s")
+                val st = o.optJSONArray("stages")
+                out += Scene(
+                    name = o.getString("name"),
+                    credit = o.optString("credit"),
+                    fs = o.getString("fs"),
+                    libs = strings(o.optJSONArray("lib")),
+                    scale = o.optDouble("scale", 0.7).toFloat(),
+                    seconds = o.optDouble("seconds", 60.0).toFloat(),
+                    bloom = o.optDouble("bloom", 0.0).toFloat(),
+                    sky = o.optString("sky").ifEmpty { null },
+                    skyGain = o.optDouble("skyGain", 1.0).toFloat(),
+                    pointsVs = pts?.optString("vs")?.ifEmpty { null },
+                    pointsFile = pts?.optString("file")?.ifEmpty { null },
+                    pointsCount = pts?.optInt("count", 0) ?: 0,
+                    pointsSim = pts?.has("sim") == true,
+                    pointsInScene = pts?.optString("target") == "scene",
+                    textures = tex?.keys()?.asSequence()?.associateWith { tex.getString(it) } ?: emptyMap(),
+                    floats = fl?.keys()?.asSequence()?.associateWith { fl.getDouble(it).toFloat() } ?: emptyMap(),
+                    vec4s = v4?.keys()?.asSequence()?.associateWith { k -> v4.getJSONArray(k).let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } } } ?: emptyMap(),
+                    solar = o.optBoolean("solar"),
+                    variants = strings(o.optJSONArray("variants")),
+                    stages = (0 until (st?.length() ?: 0)).map { st!!.getJSONObject(it).let { s -> s.getDouble("at").toFloat() to s.getString("name") } },
+                )
+            }
+            return out
+        }
+
+        /** Stars from a file: a count, then for each three shorts of position and two bytes (brightness, colour). */
+        private fun pointsFromFile(path: String, normalized: Boolean): Points {
+            val raw = context.assets.open("deepspace/$path").use { it.readBytes() }
+            val n = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).getInt(4)
+            val data = ByteBuffer.allocateDirect(n * 8).order(ByteOrder.nativeOrder())
+            data.put(raw, 8, n * 8).flip()
+            val v = IntArray(1)
+            GLES30.glGenVertexArrays(1, v, 0)
+            GLES30.glBindVertexArray(v[0])
+            val b = IntArray(1)
+            GLES30.glGenBuffers(1, b, 0)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, b[0])
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, n * 8, data, GLES30.GL_STATIC_DRAW)
+            GLES30.glEnableVertexAttribArray(0)
+            GLES30.glVertexAttribPointer(0, 3, GLES30.GL_SHORT, normalized, 8, 0)
+            GLES30.glEnableVertexAttribArray(1)
+            GLES30.glVertexAttribPointer(1, 2, GLES30.GL_UNSIGNED_BYTE, false, 8, 6)
+            GLES30.glBindVertexArray(0)
+            return Points(v[0], n, b)
+        }
+
+        /** An image from the assets as a mipmapped texture, its alpha left as it is; 0 when it cannot be read. */
+        private fun loadTexture(path: String, repeat: Boolean, sample: Int): Int {
+            val opts = BitmapFactory.Options().apply {
+                inPremultiplied = false
+                inSampleSize = sample
+                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+            }
+            val bmp = runCatching { context.assets.open("deepspace/$path").use { BitmapFactory.decodeStream(it, null, opts) } }.getOrNull() ?: return 0
+            val buf = ByteBuffer.allocateDirect(bmp.byteCount).order(ByteOrder.nativeOrder())
+            bmp.copyPixelsToBuffer(buf)
+            buf.flip()
+            val w = bmp.width
+            val h = bmp.height
+            bmp.recycle()
             val t = IntArray(1)
             GLES30.glGenTextures(1, t, 0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t[0])
-            android.opengl.GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0)
-            bmp.recycle()
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf)
+            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, if (repeat) GLES30.GL_REPEAT else GLES30.GL_CLAMP_TO_EDGE)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
             return t[0]
         }
 
-        /** A whole file from the APK's assets, or null. */
-        fun readAsset(path: String): ByteArray? = runCatching { context.assets.open(path).use { it.readBytes() } }.getOrNull()
+        private fun text(path: String): String = context.assets.open("deepspace/$path").use { it.readBytes().toString(Charsets.UTF_8) }
 
         private fun compile(type: Int, src: String): Int {
             val s = GLES30.glCreateShader(type)
@@ -348,10 +728,10 @@ internal class XmbDeepSpaceView(context: Context, private val drive: () -> Float
             return s
         }
 
-        fun link(vs: String, fs: String): Int {
-            val p = GLES30.glCreateProgram()
+        private fun link(vs: String, fs: String): Prog {
             val a = compile(GLES30.GL_VERTEX_SHADER, vs)
-            val b = compile(GLES30.GL_FRAGMENT_SHADER, fs)
+            val b = runCatching { compile(GLES30.GL_FRAGMENT_SHADER, fs) }.getOrElse { GLES30.glDeleteShader(a); throw it }
+            val p = GLES30.glCreateProgram()
             GLES30.glAttachShader(p, a)
             GLES30.glAttachShader(p, b)
             GLES30.glLinkProgram(p)
@@ -364,7 +744,17 @@ internal class XmbDeepSpaceView(context: Context, private val drive: () -> Float
                 GLES30.glDeleteProgram(p)
                 throw IllegalStateException("link: $log")
             }
-            return p
+            // its 2D samplers, so those a scene leaves empty can be pointed at a black texel
+            val count = IntArray(1)
+            GLES30.glGetProgramiv(p, GLES30.GL_ACTIVE_UNIFORMS, count, 0)
+            val samplers = ArrayList<String>()
+            val size = IntArray(1)
+            val type = IntArray(1)
+            for (i in 0 until count[0]) {
+                val name = GLES30.glGetActiveUniform(p, i, size, 0, type, 0)
+                if (type[0] == GLES30.GL_SAMPLER_2D && name !in OWN_SAMPLERS) samplers += name.substringBefore('[')
+            }
+            return Prog(p, samplers)
         }
 
         private fun initEgl(): Boolean {
@@ -397,634 +787,226 @@ internal class XmbDeepSpaceView(context: Context, private val drive: () -> Float
         }
     }
 
+    /**
+     * Two galaxies meeting, as Toomre and Toomre first showed it: two cores pulling on each other and
+     * eighty thousand stars that feel only the cores. Their discs turn the same way as the orbit, so
+     * the close pass pulls out long tidal tails and a bridge, as in the Antennae and the Mice.
+     */
+    class Collision(seed: Float) {
+        private val n = 80000
+        private val pos = FloatArray(n * 3)
+        private val vel = FloatArray(n * 3)
+        val cx = DoubleArray(2)
+        val cy = DoubleArray(2)
+        val cz = DoubleArray(2)
+        val cm = doubleArrayOf(1.0, 0.75)
+        private val vx = DoubleArray(2)
+        private val vy = DoubleArray(2)
+        private val vz = DoubleArray(2)
+        private var simT = 0f
+        private var uploaded = false
+        private val upload: java.nio.FloatBuffer = ByteBuffer.allocateDirect(n * 12).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        private val posBuf: Int
+        val points: Points
+
+        init {
+            var s = (seed * 1000f).toInt() + 1
+            // mulberry32
+            fun rnd(): Double {
+                s += 0x6D2B79F5
+                var z = s
+                z = (z xor (z ushr 15)) * (z or 1)
+                z = z xor (z + (z xor (z ushr 7)) * (z or 61))
+                return ((z xor (z ushr 14)).toLong() and 0xffffffffL) / 4294967296.0
+            }
+            val d = doubleArrayOf(6.0, 1.0, 2.4)
+            val m = cm[0] + cm[1]
+            cx[0] = -d[0] * cm[1] / m; cy[0] = -d[1] * cm[1] / m; cz[0] = -d[2] * cm[1] / m
+            cx[1] = d[0] * cm[0] / m; cy[1] = d[1] * cm[0] / m; cz[1] = d[2] * cm[0] / m
+            // a close pass, about one disc across, a third of the way in
+            vx[0] = 0.11; vy[0] = 0.012; vz[0] = -0.08
+            vx[1] = -vx[0] * cm[0] / cm[1]; vy[1] = -vy[0] * cm[0] / cm[1]; vz[1] = -vz[0] * cm[0] / cm[1]
+            val tilts = arrayOf(doubleArrayOf(0.35, 0.2), doubleArrayOf(0.75, -0.5))
+            val info = ByteBuffer.allocateDirect(n * 8).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            val p = DoubleArray(3)
+            val q = DoubleArray(3)
+            for (i in 0 until n) {
+                val g = if (i < n * 0.58) 0 else 1
+                val bulge = rnd() < 0.18
+                val r = if (bulge) 0.04 + 0.18 * rnd().pow(1.5) else 0.15 + 1.05 * sqrt(rnd()) * (if (g == 1) 0.85 else 1.0)
+                // discs: some stars along two logarithmic spiral arms, the rest spread between them
+                var a = rnd() * PI * 2
+                if (!bulge && rnd() < 0.4) {
+                    val g1 = (rnd() + rnd() + rnd() - 1.5) * 0.9
+                    a = (if (rnd() < 0.5) 0.0 else PI) + kotlin.math.ln(r / 0.15) / kotlin.math.tan(0.5) + g1
+                }
+                val x = r * cos(a)
+                val y = (rnd() - 0.5) * (if (bulge) 0.12 else 0.05)
+                val z = r * sin(a)
+                val vc = sqrt(cm[g] / sqrt(r * r + 0.01))
+                // turning the same way as the orbit; a little random motion on top, as real stars
+                // have, so the tails come out as soft streams and not sharp shells
+                val sd = 0.1 * vc
+                var ux = sin(a) * vc + (rnd() + rnd() - 1) * sd
+                var uy = (rnd() + rnd() - 1) * sd * 0.5
+                var uz = -cos(a) * vc + (rnd() + rnd() - 1) * sd
+                if (bulge) { ux *= 0.6; uz *= 0.6; uy = (rnd() - 0.5) * 0.3 }
+                rotate(x, y, z, tilts[g], p)
+                rotate(ux, uy, uz, tilts[g], q)
+                pos[i * 3] = (p[0] + cx[g]).toFloat(); pos[i * 3 + 1] = (p[1] + cy[g]).toFloat(); pos[i * 3 + 2] = (p[2] + cz[g]).toFloat()
+                vel[i * 3] = (q[0] + vx[g]).toFloat(); vel[i * 3 + 1] = (q[1] + vy[g]).toFloat(); vel[i * 3 + 2] = (q[2] + vz[g]).toFloat()
+                info.put(if (bulge) 0f else if (rnd() < 0.08) 2f else 1f)
+                info.put(rnd().toFloat())
+            }
+            info.flip()
+            val v = IntArray(1)
+            GLES30.glGenVertexArrays(1, v, 0)
+            GLES30.glBindVertexArray(v[0])
+            val b = IntArray(2)
+            GLES30.glGenBuffers(2, b, 0)
+            posBuf = b[0]
+            upload.put(pos).flip()
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, b[0])
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, n * 12, upload, GLES30.GL_DYNAMIC_DRAW)
+            GLES30.glEnableVertexAttribArray(0)
+            GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 12, 0)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, b[1])
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, n * 8, info, GLES30.GL_STATIC_DRAW)
+            GLES30.glEnableVertexAttribArray(1)
+            GLES30.glVertexAttribPointer(1, 2, GLES30.GL_FLOAT, false, 8, 0)
+            GLES30.glBindVertexArray(0)
+            points = Points(v[0], n, b)
+        }
+
+        /** A disc's tilt: about x by t[0], then about y by t[1]. */
+        private fun rotate(x: Double, y: Double, z: Double, t: DoubleArray, o: DoubleArray) {
+            val y1 = y * cos(t[0]) - z * sin(t[0])
+            val z1 = y * sin(t[0]) + z * cos(t[0])
+            o[0] = x * cos(t[1]) + z1 * sin(t[1]); o[1] = y1; o[2] = -x * sin(t[1]) + z1 * cos(t[1])
+        }
+
+        private fun step(dt: Double) {
+            for (k in 0..1) {
+                val o = 1 - k
+                val dx = cx[o] - cx[k]; val dy = cy[o] - cy[k]; val dz = cz[o] - cz[k]
+                val r2 = dx * dx + dy * dy + dz * dz + 0.05
+                val f = cm[o] / (r2 * sqrt(r2))
+                vx[k] += dx * f * dt; vy[k] += dy * f * dt; vz[k] += dz * f * dt
+            }
+            for (k in 0..1) { cx[k] += vx[k] * dt; cy[k] += vy[k] * dt; cz[k] += vz[k] * dt }
+            val c0x = cx[0].toFloat(); val c0y = cy[0].toFloat(); val c0z = cz[0].toFloat(); val m0 = cm[0].toFloat()
+            val c1x = cx[1].toFloat(); val c1y = cy[1].toFloat(); val c1z = cz[1].toFloat(); val m1 = cm[1].toFloat()
+            val t = dt.toFloat()
+            for (i in 0 until n) {
+                val j = i * 3
+                val px = pos[j]; val py = pos[j + 1]; val pz = pos[j + 2]
+                var dx = c0x - px; var dy = c0y - py; var dz = c0z - pz
+                var r2 = dx * dx + dy * dy + dz * dz + 0.01f
+                var f = m0 / (r2 * sqrt(r2))
+                var ax = dx * f; var ay = dy * f; var az = dz * f
+                dx = c1x - px; dy = c1y - py; dz = c1z - pz
+                r2 = dx * dx + dy * dy + dz * dz + 0.01f
+                f = m1 / (r2 * sqrt(r2))
+                ax += dx * f; ay += dy * f; az += dz * f
+                vel[j] += ax * t; vel[j + 1] += ay * t; vel[j + 2] += az * t
+                pos[j] = px + vel[j] * t; pos[j + 1] = py + vel[j + 1] * t; pos[j + 2] = pz + vel[j + 2] * t
+            }
+        }
+
+        /** On to the given time (catching up a few hundred steps a frame at most), then to the GPU. */
+        fun advance(target: Float) {
+            if (simT >= target && uploaded) return
+            var steps = 0
+            while (simT < target && steps++ < 300) { step(0.02); simT += 0.02f }
+            upload.clear()
+            upload.put(pos).flip()
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, posBuf)
+            GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, n * 12, upload)
+            uploaded = true
+        }
+    }
+
     companion object {
         private const val TAG = "XmbDeepSpace"
-        const val SCENE_SECONDS = 48f
         private const val FADE_SECONDS = 1.6f
-        private const val MAX_SIDE = 1280
+        private const val MAX_SIDE = 1600
+        private const val V = "#version 300 es\n"
+        private val OWN_SAMPLERS = setOf("uScene", "uBloom", "uSrc")
+        /** The camera the passes without one of their own are given. */
+        private const val STUB = "void camera(out vec3 e, out vec3 t, out vec3 u, out float f) { e = vec3(0.0); t = vec3(0.0, 0.0, 1.0); u = vec3(0.0, 1.0, 0.0); f = 60.0; }\n"
 
-        private const val VERTEX = """#version 300 es
-out vec2 vUv;
-void main() {
-    vec2 p = vec2(float((gl_VertexID & 1) * 2 - 1), float((gl_VertexID >> 1) * 2 - 1));
-    vUv = p * 0.5 + 0.5;
-    gl_Position = vec4(p, 0.0, 1.0);
-}
-"""
+        private fun systemProp(key: String): String = runCatching {
+            Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, key) as String
+        }.getOrDefault("")
 
-        /** The scene scaled up to the screen, faded, with a little noise so its gradients do not band. */
-        private const val OUTPUT = """#version 300 es
-precision highp float;
-in vec2 vUv;
-out vec4 frag;
-uniform sampler2D uTex;
-uniform float uFade;
-uniform vec2 uRes;
-uniform float uTime;
-void main() {
-    vec3 c = texture(uTex, vUv).rgb * uFade;
-    float n = fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453);
-    c += (n - 0.5) / 255.0;
-    frag = vec4(c, 1.0);
-}
-"""
-
-        /** What every scene's shader starts with: its inputs, noise, a star field and the camera. */
-        const val COMMON = """#version 300 es
-precision highp float;
-in vec2 vUv;
-out vec4 frag;
-uniform vec2 uRes;
-uniform float uTime;
-uniform float uPhase;
-uniform float uSeed;
-uniform float uLevel;
-
-const float PI = 3.14159265;
-
-float hash1(vec3 p) {
-    p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
-    p *= 17.0;
-    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-vec3 hash3(vec3 p) { return vec3(hash1(p), hash1(p + 19.19), hash1(p + 47.47)); }
-
-float noise(vec3 x) {
-    vec3 i = floor(x);
-    vec3 f = fract(x);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(hash1(i), hash1(i + vec3(1.0, 0.0, 0.0)), f.x),
-                   mix(hash1(i + vec3(0.0, 1.0, 0.0)), hash1(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-               mix(mix(hash1(i + vec3(0.0, 0.0, 1.0)), hash1(i + vec3(1.0, 0.0, 1.0)), f.x),
-                   mix(hash1(i + vec3(0.0, 1.0, 1.0)), hash1(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-}
-
-float fbm(vec3 p) {
-    float a = 0.5;
-    float s = 0.0;
-    for (int i = 0; i < 5; i++) {
-        s += a * noise(p);
-        p = p * 2.03 + vec3(1.7, 9.2, 3.1);
-        a *= 0.5;
-    }
-    return s;
-}
-
-float fbm3(vec3 p) {
-    float a = 0.5;
-    float s = 0.0;
-    for (int i = 0; i < 3; i++) {
-        s += a * noise(p);
-        p = p * 2.07 + vec3(5.1, 1.3, 7.7);
-        a *= 0.5;
-    }
-    return s / 0.875;
-}
-
-// A star's colour from 0 (cool, orange-red) to 1 (hot, blue-white), as black bodies run.
-vec3 starTint(float t) {
-    vec3 cool = vec3(1.0, 0.62, 0.38);
-    vec3 sun = vec3(1.0, 0.93, 0.84);
-    vec3 hot = vec3(0.68, 0.8, 1.0);
-    return t < 0.5 ? mix(cool, sun, t * 2.0) : mix(sun, hot, t * 2.0 - 1.0);
-}
-
-// Stars in a direction: three layers of cells, a few of them holding a star.
-vec3 stars(vec3 d) {
-    vec3 col = vec3(0.0);
-    for (int l = 0; l < 3; l++) {
-        float sc = 70.0 + float(l) * 120.0;
-        vec3 p = d * sc;
-        vec3 c = floor(p);
-        vec3 h = hash3(c + float(l) * 31.7);
-        if (h.x > 0.8) {
-            vec3 sp = c + 0.2 + 0.6 * h;
-            float r = length(p - sp);
-            float b = pow(max(0.0, 1.0 - r * 2.6), 7.0) * (0.25 + 3.0 * pow(h.y, 10.0));
-            col += b * starTint(h.z);
-        }
-    }
-    return col;
-}
-
-// The Milky Way as a faint band across the sky: a great circle of dust and light.
-vec3 milkyWay(vec3 d, vec3 pole) {
-    float lat = dot(d, pole);
-    float band = exp(-lat * lat * 18.0);
-    float n = fbm3(d * 4.0);
-    float dust = smoothstep(0.45, 0.75, fbm3(d * 7.0 + 3.0)) * exp(-lat * lat * 60.0);
-    return band * (0.035 + 0.06 * n) * vec3(0.9, 0.88, 1.0) * (1.0 - 0.8 * dust);
-}
-
-mat3 lookAt(vec3 eye, vec3 target, vec3 up) {
-    vec3 f = normalize(target - eye);
-    vec3 r = normalize(cross(f, up));
-    vec3 u = cross(r, f);
-    return mat3(r, u, f);
-}
-
-// The ray through this pixel: as wide across as a 16:9 screen at least, upright or not.
-vec3 ray(mat3 cam, float zoom) {
-    vec2 p = vUv * 2.0 - 1.0;
-    float aspect = uRes.x / uRes.y;
-    p.x *= aspect;
-    if (aspect < 16.0 / 9.0) p *= (16.0 / 9.0) / aspect * 0.5 + 0.5;
-    return normalize(cam * vec3(p, zoom));
-}
-
-// Light to the screen: a soft shoulder rather than a hard clip, then the screen's gamma.
-vec4 present(vec3 c) {
-    c = vec3(1.0) - exp(-c);
-    return vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
-}
-"""
-    }
-}
-
-/** The scenes drawn from physics and noise alone: no files, so nothing added to the APK. */
-internal object XmbDeepSpaceScenes {
-    val shaderScenes: List<XmbDeepSpaceView.Scene> by lazy {
-        listOf(
-            XmbDeepSpaceView.Scene("Black Hole", "", BLACK_HOLE, 0.42f),
-            XmbDeepSpaceView.Scene("Aurora", "", AURORA, 0.5f),
-            XmbDeepSpaceView.Scene("Spiral Galaxy", "", GALAXY, 0.45f),
-            XmbDeepSpaceView.Scene("Nebula", "", NEBULA, 0.42f),
-            XmbDeepSpaceView.Scene("Pulsar", "", PULSAR, 0.45f),
-            XmbDeepSpaceView.Scene("Supernova", "", SUPERNOVA, 0.42f),
-            XmbDeepSpaceView.Scene("Star", "", STAR, 0.45f),
+        // ---- the planets today, from JPL's Keplerian elements (good from 1800 to 2050) ----
+        private val EL = arrayOf(
+            doubleArrayOf(0.38709927, 0.20563593, 7.00497902, 252.25032350, 77.45779628, 48.33076593, 0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081),
+            doubleArrayOf(0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255, 0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418),
+            doubleArrayOf(1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0, 0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0.0),
+            doubleArrayOf(1.52371034, 0.09339410, 1.84969142, -4.55343205, -23.94362959, 49.55953891, 0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343),
+            doubleArrayOf(5.20288700, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909, -0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106),
+            doubleArrayOf(9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448, -0.00125060, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794),
+            doubleArrayOf(19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.95427630, 74.01692503, -0.00196176, -0.00004397, -0.00242939, 428.48202785, 0.40805281, 0.04240589),
+            doubleArrayOf(30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574, 0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664),
         )
-    }
+        /** Each planet's size in the scene: not to scale (they would be invisible), but in the right order. */
+        private val SIZE = floatArrayOf(0.09f, 0.14f, 0.15f, 0.11f, 0.42f, 0.36f, 0.24f, 0.23f)
 
-    /**
-     * A black hole of one Schwarzschild radius, its light bent as general relativity bends it: each
-     * ray is stepped through the hole's pull (the photon orbit equation, a = -1.5 h^2 r / |r|^5), so
-     * the far side of the disk shows above and below the hole, and the photon ring hugs its shadow.
-     * The disk runs from the innermost stable orbit (3) outward, hotter inward, the side coming
-     * toward us brighter and bluer (Doppler beaming), each ring turning at its own Kepler speed.
-     */
-    private const val BLACK_HOLE = """
-vec3 diskLight(float t) {
-    return vec3(1.0, 0.55 + 0.35 * clamp(t, 0.0, 1.5), 0.2 + 0.6 * clamp(t * t, 0.0, 1.6));
-}
-
-vec4 disk(vec3 q, vec3 dir) {
-    float r = length(q.xz);
-    float phi = atan(q.z, q.x);
-    float omega = 1.6 / pow(r, 1.5);
-    float a = phi - uTime * omega;
-    float n = fbm(vec3(r * 2.2, cos(a) * 1.4, sin(a) * 1.4) + uSeed);
-    float streak = 0.6 + 0.8 * n * n;
-    float temp = pow(3.0 / r, 0.75);
-    vec3 orbit = normalize(vec3(-q.z, 0.0, q.x));
-    float beta = clamp(sqrt(0.5 / max(r - 1.0, 0.3)), 0.0, 0.7);
-    float gamma = 1.0 / sqrt(1.0 - beta * beta);
-    float doppler = 1.0 / (gamma * (1.0 - beta * dot(orbit, -dir)));
-    float edge = smoothstep(2.9, 3.4, r) * smoothstep(16.0, 7.0, r);
-    float bright = pow(temp, 3.0) * pow(doppler, 3.0) * edge * streak * (1.0 + 0.25 * uLevel);
-    vec3 c = diskLight(temp * doppler) * bright * 3.0;
-    float alpha = clamp(edge * (0.55 + 0.4 * n), 0.0, 0.95);
-    return vec4(c, alpha);
-}
-
-void main() {
-    float a = uTime * 0.025 + uSeed;
-    float dist = 19.0 + 3.0 * sin(uTime * 0.021 + uSeed * 2.0);
-    float y = 1.4 + 1.2 * sin(uTime * 0.017 + uSeed);
-    vec3 eye = vec3(dist * cos(a), y, dist * sin(a));
-    mat3 cam = lookAt(eye, vec3(0.0), vec3(0.08, 1.0, 0.0));
-    vec3 dir = ray(cam, 2.1);
-
-    vec3 pos = eye;
-    vec3 vel = dir;
-    vec3 h = cross(pos, vel);
-    float h2 = dot(h, h);
-    vec3 col = vec3(0.0);
-    float trans = 1.0;
-    bool captured = false;
-    for (int i = 0; i < 170; i++) {
-        float r = length(pos);
-        if (r < 1.0) { captured = true; break; }
-        if (r > 45.0 && dot(pos, vel) > 0.0) break;
-        float dt = clamp(0.09 * r - 0.04, 0.025, 1.4);
-        vec3 acc = -1.5 * h2 * pos / pow(r, 5.0);
-        vel += acc * dt;
-        vec3 np = pos + vel * dt;
-        if (pos.y * np.y < 0.0) {
-            vec3 q = mix(pos, np, pos.y / (pos.y - np.y));
-            vec4 d = disk(q, normalize(vel));
-            col += trans * d.rgb * d.a;
-            trans *= 1.0 - d.a;
-            if (trans < 0.02) break;
+        /** Where planet [i] is on Julian day [jd], in AU, in the ecliptic's frame. */
+        private fun planetPos(i: Int, jd: Double): DoubleArray {
+            val k = EL[i]
+            val t = (jd - 2451545.0) / 36525.0
+            val rad = PI / 180.0
+            val a = k[0] + k[6] * t
+            val e = k[1] + k[7] * t
+            val inc = (k[2] + k[8] * t) * rad
+            val l = k[3] + k[9] * t
+            val peri = k[4] + k[10] * t
+            val node = k[5] + k[11] * t
+            val w = (peri - node) * rad
+            val m = ((((l - peri) % 360.0) + 540.0) % 360.0 - 180.0) * rad
+            var ea = m + e * sin(m)
+            repeat(8) { ea -= (ea - e * sin(ea) - m) / (1 - e * cos(ea)) }
+            val xp = a * (cos(ea) - e)
+            val yp = a * sqrt(1 - e * e) * sin(ea)
+            val o = node * rad
+            val x = (cos(w) * cos(o) - sin(w) * sin(o) * cos(inc)) * xp + (-sin(w) * cos(o) - cos(w) * sin(o) * cos(inc)) * yp
+            val y = (cos(w) * sin(o) + sin(w) * cos(o) * cos(inc)) * xp + (-sin(w) * sin(o) + cos(w) * cos(o) * cos(inc)) * yp
+            val z = (sin(w) * sin(inc)) * xp + (cos(w) * sin(inc)) * yp
+            return doubleArrayOf(x, y, z)
         }
-        pos = np;
-    }
-    if (!captured) {
-        vec3 d = normalize(vel);
-        col += trans * (stars(d) + milkyWay(d, normalize(vec3(0.3, 0.8, 0.5))));
-    }
-    frag = present(col);
-}
-"""
 
-    /**
-     * Auroras over a frozen lake under the mountains, at night: curtains of light that fold and
-     * drift, green (oxygen, 557.7 nm) low down, fading to red (oxygen, 630 nm) high up, with a violet
-     * lower edge (nitrogen), mirrored in the ice.
-     */
-    private const val AURORA = """
-float curtain(vec2 p, float t) {
-    float c = 0.0;
-    for (int k = 0; k < 3; k++) {
-        float fk = float(k);
-        float wave = sin(p.x * (0.25 + 0.08 * fk) + t * (0.05 + 0.02 * fk) + fk * 2.1 + uSeed)
-                   + 0.5 * sin(p.x * 0.61 - t * 0.07 + fk * 4.0);
-        float warp = fbm3(vec3(p.x * 0.35, t * 0.04, fk * 3.3)) * 3.0;
-        float zc = -2.5 + fk * 3.2 + wave * 1.4 + warp;
-        float d = (p.y - zc) / (0.35 + 0.15 * fk);
-        float ribbon = exp(-d * d);
-        float rays = 0.45 + 0.55 * noise(vec3(p.x * 9.0 + wave * 3.0, t * 0.6, fk));
-        c += ribbon * rays * (0.7 + 0.3 * sin(t * 0.3 + fk * 1.7));
-    }
-    return c;
-}
-
-vec3 auroraSky(vec3 d) {
-    vec3 col = vec3(0.0);
-    if (d.y <= 0.015) return col;
-    for (int k = 0; k < 28; k++) {
-        float h = 1.0 + float(k) * 0.09;
-        float t = h / d.y;
-        if (t > 60.0) break;
-        vec2 p = d.xz * t * 0.35 + vec2(uTime * 0.01, 0.0);
-        float c = curtain(p, uTime);
-        float up = float(k) / 27.0;
-        vec3 tint = mix(vec3(0.15, 1.0, 0.45), vec3(0.95, 0.25, 0.35), smoothstep(0.35, 1.0, up));
-        tint = mix(vec3(0.65, 0.3, 1.0), tint, smoothstep(0.0, 0.12, up));
-        col += c * tint * exp(-up * 1.6) * 0.06 / (1.0 + t * 0.03);
-    }
-    return col * (0.85 + 0.35 * uLevel);
-}
-
-float ridge(float az) {
-    return 0.035 + 0.1 * fbm3(vec3(az * 2.2, 0.0, uSeed)) + 0.03 * fbm3(vec3(az * 9.0, 4.0, uSeed));
-}
-
-vec3 sky(vec3 d) {
-    float up = max(d.y, 0.0);
-    vec3 base = mix(vec3(0.012, 0.02, 0.045), vec3(0.002, 0.004, 0.012), sqrt(up));
-    return base + stars(d) * 0.8 + milkyWay(d, normalize(vec3(0.6, 0.5, -0.4))) * 0.8 + auroraSky(d);
-}
-
-void main() {
-    float yaw = uSeed + uTime * 0.012;
-    vec3 eye = vec3(0.0, 0.02, 0.0);
-    vec3 fwd = vec3(cos(yaw), 0.42 + 0.06 * sin(uTime * 0.03), sin(yaw));
-    mat3 cam = lookAt(eye, eye + fwd, vec3(0.0, 1.0, 0.0));
-    vec3 d = ray(cam, 1.25);
-    float az = atan(d.z, d.x);
-    float elev = asin(clamp(d.y, -1.0, 1.0));
-    float hill = ridge(az);
-    vec3 col;
-    if (elev >= 0.0) {
-        if (elev < hill) {
-            float rim = smoothstep(hill - 0.012, hill, elev);
-            col = vec3(0.004, 0.006, 0.01) + vec3(0.05, 0.12, 0.09) * rim * 0.4;
-        } else {
-            col = sky(d);
-        }
-    } else {
-        // The lake: the sky and the mountains mirrored in ice, a little rough and darker.
-        vec3 r = vec3(d.x, -d.y, d.z);
-        float ripple = (fbm3(vec3(d.xz / max(-d.y, 0.02) * 0.8, 1.0)) - 0.5) * 0.02;
-        r.y += ripple;
-        float re = asin(clamp(r.y, -1.0, 1.0));
-        vec3 m = re < hill ? vec3(0.003, 0.004, 0.008) : sky(normalize(r));
-        float fres = 0.25 + 0.6 * pow(1.0 - abs(d.y), 4.0);
-        col = m * fres + vec3(0.004, 0.006, 0.01);
-    }
-    frag = present(col * 1.6);
-}
-"""
-
-    /**
-     * A barred-less spiral galaxy seen from outside, turning slowly: two logarithmic arms of young
-     * blue stars with pink star-forming knots, a yellow core of old stars, and dark dust lanes along
-     * the arms' inner edges, stepped through as a thin glowing disk.
-     */
-    private const val GALAXY = """
-float armWave(float r, float phi, float shift) {
-    float pitch = 0.32;
-    float a = phi - log(max(r, 0.02)) / tan(pitch) + shift;
-    return pow(0.5 + 0.5 * cos(2.0 * a), 5.0);
-}
-
-void main() {
-    float spin = -uTime * 0.012;
-    float tilt = 0.75 + 0.35 * sin(uSeed + uTime * 0.01);
-    float a = uSeed * 2.0 + uTime * 0.02;
-    vec3 eye = vec3(cos(a) * 2.8, 2.8 * sin(tilt), sin(a) * 2.8 * cos(tilt));
-    mat3 cam = lookAt(eye, vec3(0.0), vec3(0.0, 1.0, 0.0));
-    vec3 d = ray(cam, 1.7);
-
-    vec3 col = stars(d) * 0.7;
-    // A few far galaxies as faint smudges behind it
-    vec3 g = hash3(floor(d * 9.0));
-    if (g.x > 0.93) col += vec3(0.9, 0.85, 0.8) * 0.02 * exp(-length(fract(d * 9.0) - 0.5) * 18.0);
-
-    // Through the disk's slab |y| < 0.12, inside r < 1.4
-    float th = 0.12;
-    float t0, t1;
-    if (abs(d.y) < 1e-4) { t0 = 0.0; t1 = 6.0; }
-    else {
-        float ta = (th - eye.y) / d.y;
-        float tb = (-th - eye.y) / d.y;
-        t0 = max(min(ta, tb), 0.0);
-        t1 = max(ta, tb);
-    }
-    vec3 acc = vec3(0.0);
-    float trans = 1.0;
-    if (t1 > t0) {
-        const int N = 56;
-        float dt = (t1 - t0) / float(N);
-        for (int i = 0; i < N; i++) {
-            vec3 p = eye + d * (t0 + (float(i) + 0.5) * dt);
-            float r = length(p.xz);
-            if (r > 1.45) continue;
-            float phi = atan(p.z, p.x) + spin;
-            float h = exp(-abs(p.y) / (0.018 + 0.03 * r));
-            float disk = exp(-r / 0.32) * h;
-            float arm = armWave(r, phi, 0.0);
-            float clump = fbm3(vec3(p.xz * 14.0, 1.0));
-            float young = disk * arm * (0.4 + 1.2 * clump);
-            float bulge = exp(-length(p * vec3(1.0, 1.6, 1.0)) / 0.09);
-            float knots = disk * arm * smoothstep(0.72, 0.9, fbm3(vec3(p.xz * 30.0, 5.0)));
-            float dust = disk * armWave(r, phi, 0.32) * smoothstep(0.35, 0.7, fbm3(vec3(p.xz * 20.0, 9.0))) * smoothstep(0.05, 0.2, r);
-            vec3 e = vec3(0.55, 0.7, 1.0) * young * 2.2 + vec3(1.0, 0.82, 0.55) * (bulge * 6.0 + disk * 0.5) + vec3(1.0, 0.35, 0.6) * knots * 4.0;
-            acc += trans * e * dt * 9.0;
-            trans *= exp(-dust * dt * 260.0);
-            if (trans < 0.01) break;
-        }
-    }
-    col = col * trans + acc * (1.0 + 0.15 * uLevel);
-    frag = present(col);
-}
-"""
-
-    /**
-     * Drifting through an emission nebula: hydrogen glowing red, oxygen teal and sulphur gold, lit by
-     * the young stars inside it, with cold dark dust in front.
-     */
-    private const val NEBULA = """
-void main() {
-    vec3 eye = vec3(sin(uSeed) * 3.0, cos(uSeed * 1.3) * 2.0, uTime * 0.09 + uSeed);
-    vec3 look = eye + vec3(sin(uTime * 0.013 + uSeed) * 0.4, sin(uTime * 0.009) * 0.25, 1.0);
-    mat3 cam = lookAt(eye, look, vec3(sin(uTime * 0.005) * 0.2, 1.0, 0.0));
-    vec3 d = ray(cam, 1.5);
-
-    vec3 lightA = eye + vec3(1.2, 0.4, 5.0);
-    vec3 lightB = eye + vec3(-2.0, -0.8, 8.0);
-    vec3 acc = vec3(0.0);
-    float trans = 1.0;
-    float t = 0.3;
-    for (int i = 0; i < 44; i++) {
-        vec3 p = eye + d * t;
-        vec3 q = p * 0.45;
-        float warp = fbm3(q * 0.7 + 11.0);
-        float gas = fbm(q + warp * 1.6) - 0.42;
-        if (gas > 0.0) {
-            float oiii = fbm3(q * 1.6 + 4.0);
-            float sii = fbm3(q * 2.1 + 8.0);
-            float la = 1.0 / (1.0 + dot(p - lightA, p - lightA) * 0.25);
-            float lb = 1.0 / (1.0 + dot(p - lightB, p - lightB) * 0.12);
-            vec3 c = vec3(0.95, 0.22, 0.28) * (1.0 - oiii) + vec3(0.2, 0.75, 0.85) * oiii * 1.2 + vec3(1.0, 0.75, 0.3) * sii * 0.35;
-            float dens = gas * 1.8;
-            acc += trans * c * dens * (0.25 + 2.5 * la + 1.6 * lb) * 0.22;
-            float dust = smoothstep(0.55, 0.75, fbm3(q * 2.4 + 20.0));
-            trans *= exp(-(dens * 0.35 + dust * 1.2) * 0.22);
-        }
-        if (trans < 0.02) break;
-        t += 0.22 + t * 0.03;
-    }
-    // The stars that light it: bright cores with a soft halo
-    vec3 glow = vec3(0.0);
-    for (int k = 0; k < 2; k++) {
-        vec3 L = k == 0 ? lightA : lightB;
-        vec3 to = L - eye;
-        float along = dot(to, d);
-        float off = length(to - d * along);
-        if (along > 0.0) glow += (k == 0 ? vec3(0.8, 0.9, 1.0) : vec3(1.0, 0.9, 0.8)) * (0.004 / (off * off + 0.0004) + 0.25 * exp(-off * 6.0));
-    }
-    vec3 col = stars(d) * trans + acc * (1.0 + 0.15 * uLevel) + glow * max(trans, 0.25);
-    frag = present(col);
-}
-"""
-
-    /**
-     * A pulsar: a neutron star turning, its two beams of radio light sweeping round off its magnetic
-     * poles, which sit at an angle to the spin as they do in the sky, with the dipole field's lines
-     * looping between the poles. Slowed down: a real one turns from about once a second to hundreds
-     * of times, which would only strobe.
-     */
-    private const val PULSAR = """
-vec3 rotY(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z); }
-
-void main() {
-    float spin = uTime * 2.0 * PI * 0.22;
-    vec3 axisTilt = normalize(vec3(0.25, 1.0, 0.0));
-    float incl = 0.6;
-    vec3 mLocal = vec3(sin(incl), cos(incl), 0.0);
-    vec3 m = rotY(mLocal, spin);
-    // tip the whole spin axis a little off vertical
-    vec3 rax = normalize(cross(vec3(0.0, 1.0, 0.0), axisTilt));
-    float ang = acos(dot(vec3(0.0, 1.0, 0.0), axisTilt));
-    m = m * cos(ang) + cross(rax, m) * sin(ang) + rax * dot(rax, m) * (1.0 - cos(ang));
-
-    float a = uSeed + uTime * 0.03;
-    vec3 eye = vec3(cos(a) * 4.2, 0.8 + 0.6 * sin(uTime * 0.02), sin(a) * 4.2);
-    mat3 cam = lookAt(eye, vec3(0.0), vec3(0.0, 1.0, 0.0));
-    vec3 d = ray(cam, 1.6);
-
-    vec3 col = stars(d) * 0.8;
-    // the nebula its wind blows, a faint torus round it
-    float tb = 0.0;
-    vec3 acc = vec3(0.0);
-    for (int i = 0; i < 48; i++) {
-        float t = 1.6 + float(i) * 0.115;
-        vec3 p = eye + d * t;
-        float r = length(p);
-        if (r < 0.09) break;
-        float along = dot(p, m);
-        float perp = length(p - along * m);
-        float w = abs(along) * 0.13 + 0.012;
-        float beam = exp(-(perp * perp) / (w * w)) * exp(-abs(along) * 0.45);
-        acc += vec3(0.55, 0.75, 1.0) * beam * 0.11 * (1.0 + 0.8 * uLevel);
-        // field lines: r = L sin^2(theta) about the magnetic axis
-        float c = along / max(r, 1e-3);
-        float s2 = max(1.0 - c * c, 1e-3);
-        float L = r / s2;
-        vec3 e1 = normalize(cross(m, vec3(0.0, 0.0, 1.0) + 0.01));
-        vec3 e2 = cross(m, e1);
-        float az = atan(dot(p, e2), dot(p, e1));
-        float lines = 0.0;
-        for (int j = 0; j < 3; j++) {
-            float Lj = 0.5 + float(j) * 0.45;
-            float dl = (L - Lj) / 0.035;
-            lines += exp(-dl * dl);
-        }
-        float spokes = pow(0.5 + 0.5 * cos(az * 6.0), 30.0);
-        acc += vec3(0.6, 0.45, 1.0) * lines * spokes * exp(-r * 0.8) * 0.05;
-        float wind = fbm3(p * 1.6 + 3.0) * exp(-abs(dot(p, normalize(axisTilt))) * 3.0) * exp(-r * 0.5);
-        acc += vec3(0.25, 0.4, 0.8) * wind * 0.012;
-    }
-    // the star itself, a small hot sphere with brighter polar caps
-    vec3 oc = eye;
-    float b = dot(oc, d);
-    float cc = dot(oc, oc) - 0.09 * 0.09;
-    float disc = b * b - cc;
-    if (disc > 0.0) {
-        vec3 hp = eye + d * (-b - sqrt(disc));
-        vec3 n = normalize(hp);
-        float cap = pow(abs(dot(n, m)), 8.0);
-        col = vec3(0.7, 0.85, 1.0) * (1.2 + 4.0 * cap);
-    } else {
-        float off = length(cross(d, -eye));
-        col += vec3(0.6, 0.8, 1.0) * 0.004 / (off * off + 0.002);
-    }
-    frag = present(col + acc);
-}
-"""
-
-    /**
-     * A supernova over one scene: a red supergiant churning and swelling, its core collapsing, the
-     * light rising and falling over a few seconds, the shock shell racing out and cooling into
-     * glowing filaments, with the neutron star left at the centre.
-     */
-    private const val SUPERNOVA = """
-void main() {
-    float P = uPhase;
-    float a = uSeed + uTime * 0.02;
-    vec3 eye = vec3(cos(a) * 7.0, 1.2 + sin(uTime * 0.015), sin(a) * 7.0);
-    mat3 cam = lookAt(eye, vec3(0.0), vec3(0.0, 1.0, 0.0));
-    vec3 d = ray(cam, 1.6);
-    vec3 col = stars(d) * 0.8;
-
-    float collapse = smoothstep(0.36, 0.42, P);
-    float starR = mix(1.0 + 0.04 * sin(uTime * 0.9), 0.12, collapse) * (1.0 + 0.06 * smoothstep(0.2, 0.36, P));
-    float flash = smoothstep(0.4, 0.45, P) * (1.0 - smoothstep(0.47, 0.62, P));
-    float shellT = smoothstep(0.42, 1.0, P);
-    float shellR = 0.25 + 3.4 * (1.0 - pow(1.0 - shellT, 2.2));
-
-    // The star
-    float b = dot(eye, d);
-    float c = dot(eye, eye) - starR * starR;
-    float disc = b * b - c;
-    if (disc > 0.0 && P < 0.46) {
-        vec3 hp = eye + d * (-b - sqrt(disc));
-        vec3 n = normalize(hp);
-        float mu = max(dot(n, -d), 0.0);
-        float cells = fbm(n * 5.0 + vec3(0.0, uTime * 0.05, 0.0));
-        vec3 red = vec3(1.0, 0.38, 0.12) * (0.5 + 0.9 * cells) * (0.4 + 0.6 * mu);
-        vec3 hot = vec3(0.75, 0.85, 1.0) * 6.0;
-        col = mix(red * 1.5, hot, collapse);
-    } else {
-        float off = length(cross(d, -eye));
-        col += mix(vec3(1.0, 0.45, 0.2), vec3(0.8, 0.9, 1.0), collapse) * 0.06 / (off * off + 0.08) * (1.0 - shellT * 0.7);
-    }
-
-    // The shell, stepped from front to back of its outer sphere
-    if (shellT > 0.0) {
-        float R = shellR * 1.12;
-        float cc = dot(eye, eye) - R * R;
-        float dd = b * b - cc;
-        if (dd > 0.0) {
-            float s = sqrt(dd);
-            float t0 = max(-b - s, 0.0);
-            float t1 = -b + s;
-            const int N = 40;
-            float dt = (t1 - t0) / float(N);
-            vec3 acc = vec3(0.0);
-            for (int i = 0; i < N; i++) {
-                vec3 p = eye + d * (t0 + (float(i) + 0.5) * dt);
-                float r = length(p);
-                float th = 0.12 * shellR + 0.05;
-                float shell = exp(-pow((r - shellR) / th, 2.0));
-                float fil = fbm(normalize(p) * 6.0 + shellR * 0.3);
-                float dens = shell * smoothstep(0.38, 0.7, fil);
-                vec3 hotc = vec3(0.7, 0.85, 1.0);
-                vec3 coolc = mix(vec3(1.0, 0.3, 0.25), vec3(0.3, 0.85, 0.8), smoothstep(0.5, 0.7, fbm3(p * 2.0)));
-                acc += mix(hotc, coolc, shellT) * dens * dt * (2.5 - 1.6 * shellT);
+        /**
+         * The solar scene's planets as they are today: where each is (its distance squeezed by a
+         * square root so all eight fit), its size, and its orbit's radius, speed and angle now.
+         */
+        private fun solarUniforms(vec4s: MutableMap<String, FloatArray>) {
+            val jd = System.currentTimeMillis() / 86400000.0 + 2440587.5
+            val pos = FloatArray(32)
+            val orb = FloatArray(32)
+            for (i in 0 until 8) {
+                val p = planetPos(i, jd)
+                val r = hypot(p[0], p[1])
+                val s = 2.4 * sqrt(r)
+                pos[i * 4] = (p[0] / r * s).toFloat(); pos[i * 4 + 1] = (p[2] / r * s).toFloat(); pos[i * 4 + 2] = (p[1] / r * s).toFloat(); pos[i * 4 + 3] = SIZE[i]
+                orb[i * 4] = (2.4 * sqrt(EL[i][0])).toFloat()
+                orb[i * 4 + 1] = (2 * PI / (36525.0 * 360.0 / EL[i][9])).toFloat()
+                orb[i * 4 + 2] = atan2(p[1], p[0]).toFloat()
             }
-            col += acc * (1.0 + 0.2 * uLevel);
+            vec4s["uPlanet"] = pos
+            vec4s["uOrbit"] = orb
         }
-        // the neutron star left behind
-        float off = length(cross(d, -eye));
-        col += vec3(0.7, 0.85, 1.0) * 0.0015 / (off * off + 0.0006) * shellT;
     }
-    col += vec3(1.0, 0.95, 0.9) * flash * 1.6;
-    frag = present(col);
-}
-"""
-
-    /**
-     * A star close up: its surface boiling in convection cells, darker toward the edge as the
-     * gas there is cooler, spots now and then, the corona's glow, and prominences of glowing
-     * hydrogen arching off the limb. Each visit picks the kind: a red dwarf, a Sun or a blue giant.
-     */
-    private const val STAR = """
-void main() {
-    float kind = fract(uSeed * 0.731);
-    vec3 tint = kind < 0.3 ? vec3(1.0, 0.45, 0.2) : (kind < 0.75 ? vec3(1.0, 0.78, 0.45) : vec3(0.65, 0.8, 1.0));
-    float a = uSeed + uTime * 0.015;
-    vec3 eye = vec3(cos(a) * 2.6, 0.5 * sin(uTime * 0.01 + uSeed), sin(a) * 2.6);
-    vec3 target = vec3(0.0) + cross(normalize(eye), vec3(0.0, 1.0, 0.0)) * 0.75;
-    mat3 cam = lookAt(eye, target, vec3(0.0, 1.0, 0.0));
-    vec3 d = ray(cam, 1.4);
-
-    float b = dot(eye, d);
-    float c = dot(eye, eye) - 1.0;
-    float disc = b * b - c;
-    vec3 col = stars(d) * 0.6;
-    float closest = length(cross(d, -eye));
-    if (disc > 0.0 && -b > 0.0) {
-        vec3 hp = eye + d * (-b - sqrt(disc));
-        vec3 n = hp;
-        float rot = uTime * 0.01;
-        vec3 q = vec3(cos(rot) * n.x - sin(rot) * n.z, n.y, sin(rot) * n.x + cos(rot) * n.z);
-        float gran = 1.0 - abs(noise(q * 38.0 + vec3(0.0, uTime * 0.08, 0.0)) * 2.0 - 1.0);
-        float super_ = fbm3(q * 6.0 + uTime * 0.01);
-        float spots = smoothstep(0.66, 0.74, fbm3(q * 3.0 + uSeed));
-        float mu = max(dot(normalize(n), -d), 0.0);
-        float limb = 1.0 - 0.6 * (1.0 - mu) - 0.15 * (1.0 - mu * mu);
-        float lum = (0.7 + 0.35 * gran + 0.2 * super_) * limb * (1.0 - 0.75 * spots);
-        col = tint * lum * 2.4;
-    } else {
-        float h = closest - 1.0;
-        float corona = exp(-max(h, 0.0) * 6.0) * (0.6 + 0.4 * fbm3(vec3(atan(d.y, d.x) * 3.0, h * 2.0, uTime * 0.02)));
-        col += tint * corona * 0.9;
-        // prominences: glowing hydrogen threads looping just above the limb
-        vec3 acc = vec3(0.0);
-        for (int i = 0; i < 26; i++) {
-            float t = -b + (float(i) - 13.0) * 0.03;
-            vec3 p = eye + d * t;
-            float r = length(p);
-            if (r < 1.0 || r > 1.32) continue;
-            float f = fbm(p * 4.5 + vec3(0.0, uTime * 0.03, uSeed));
-            float thread = smoothstep(0.6, 0.66, f) * (1.0 - smoothstep(0.66, 0.74, f));
-            acc += vec3(1.0, 0.3, 0.35) * thread * exp(-(r - 1.0) * 9.0) * 0.35;
-        }
-        col += acc * (1.0 + 0.2 * uLevel);
-    }
-    frag = present(col);
-}
-"""
 }
 
 /**
- * Deep Space on screen, the song driving it as it drives Waves; the right stick or a swipe moves on
- * to the next scene.
+ * Deep Space or Solar System ([show], as scenes.json names them) on screen, the song driving it as
+ * it drives Waves; the right stick or a swipe moves on to the next scene.
  */
 @androidx.compose.runtime.Composable
 internal fun XmbDeepSpaceVisualizer(
+    show: String,
     levels: XmbVisualizer.Levels?,
     positionMs: () -> Long,
     playing: () -> Boolean,
@@ -1048,15 +1030,17 @@ internal fun XmbDeepSpaceVisualizer(
         XmbVisualizerStick.handler = h
         onDispose { if (XmbVisualizerStick.handler === h) XmbVisualizerStick.handler = null }
     }
-    androidx.compose.ui.viewinterop.AndroidView(
-        factory = { ctx -> XmbDeepSpaceView(ctx) { drive.next(current.value, position.value(), on.value()) } },
-        modifier = modifier,
-    )
+    androidx.compose.runtime.key(show) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { ctx -> XmbDeepSpaceView(ctx, show) { drive.next(current.value, position.value(), on.value()) } },
+            modifier = modifier,
+        )
+    }
 }
 
 /**
- * The scene's name for a few seconds as it comes in, and with it whose photograph or data it is,
- * as their licences ask.
+ * The scene's name for a few seconds as it comes in (or its variant's, or the stage of the scene it
+ * has reached), and with it whose data or maps it shows, as their licences ask.
  */
 @androidx.compose.runtime.Composable
 internal fun XmbDeepSpaceCaption(font: androidx.compose.ui.text.font.FontFamily, u: Float, modifier: androidx.compose.ui.Modifier) {

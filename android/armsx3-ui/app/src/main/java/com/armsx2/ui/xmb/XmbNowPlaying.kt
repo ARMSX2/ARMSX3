@@ -233,9 +233,9 @@ internal fun XmbNowPlaying(close: () -> Unit) {
             XmbValleyVisualizer(levels, positionMs = { clock.now() }, playing = { !paused && clock.playing }, modifier = Modifier.fillMaxSize())
         } else if (visualizerOnly && kind == XmbVisualizerKind.Gaia && gaiaReady) {
             XmbGaiaVisualizer(modifier = Modifier.fillMaxSize())
-        } else if (visualizerOnly && kind == XmbVisualizerKind.DeepSpace) {
-            XmbDeepSpaceVisualizer(levels, positionMs = { clock.now() }, playing = { !paused && clock.playing }, modifier = Modifier.fillMaxSize())
-            XmbDeepSpaceCaption(font, u, Modifier.align(Alignment.BottomStart).padding(start = d(28f), bottom = d(24f)))
+        } else if (visualizerOnly && (kind == XmbVisualizerKind.DeepSpace || kind == XmbVisualizerKind.SolarSystem)) {
+            XmbDeepSpaceVisualizer(kind.id, levels, positionMs = { clock.now() }, playing = { !paused && clock.playing }, modifier = Modifier.fillMaxSize())
+            XmbDeepSpaceCaption(font, u, Modifier.align(Alignment.TopStart).padding(start = d(28f), top = d(56f)))
         } else {
             XmbVisualizerView(
                 levels = levels,
@@ -367,7 +367,7 @@ internal fun XmbNowPlaying(close: () -> Unit) {
                             when {
                                 !across && !upDown -> if (nameUp) visualizerOnly = false else kindChanged++
                                 kind == XmbVisualizerKind.Gaia -> XmbGaiaPresets.flick()
-                                kind == XmbVisualizerKind.DeepSpace -> XmbDeepSpacePresets.flick()
+                                kind == XmbVisualizerKind.DeepSpace || kind == XmbVisualizerKind.SolarSystem -> XmbDeepSpacePresets.flick()
                                 kind == XmbVisualizerKind.Valley && across -> XmbValleyPresets.flick(if (dx < 0) -1 else 1, 0)
                                 kind == XmbVisualizerKind.Valley -> XmbValleyPresets.flick(0, if (dy < 0) -1 else 1)
                             }

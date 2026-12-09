@@ -1,0 +1,176 @@
+// One body of the Solar System up close, from its real surface map: lit by the Sun from one
+// side so the day turns into night across it, turning at its own pace on its own tilt. Rocky
+// worlds show their relief in the low sunlight; Earth's seas catch the Sun, its cities light
+// the night side and its clouds drift; the planets with air wear a thin glowing rim of it;
+// Saturn has its rings, shadowed by the planet and shadowing it; the Sun shines by itself.
+
+uniform float uEmissive, uTilt, uSpin, uBump, uOcean, uBands, uHasRing, uSize;
+uniform vec4 uAtmo;
+
+void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
+    float a = uSeed * 0.9 + uTime * 0.014;
+    float ring = uHasRing > 0.5 ? 1.0 : 0.0;
+    float dist = mix(3.1, 2.55, smoothstep(0.0, 1.0, uPhase)) + ring * 1.4;
+    float el = 0.12 + 0.12 * sin(uTime * 0.011 + uSeed) + ring * 0.18;
+    eye = vec3(cos(a) * cos(el), sin(el), sin(a) * cos(el)) * dist;
+    // the planet a little off centre, as a photographer would frame it
+    vec3 side = normalize(vec3(-sin(a), 0.0, cos(a)));
+    target = side * (0.32 + ring * 0.2);
+    up = vec3(0.0, 1.0, 0.0);
+    fovy = 44.0;
+}
+
+//--main--
+
+uniform sampler2D uMap, uNight, uClouds, uRing;
+
+vec3 toLinear(vec3 c) { return c * c * (0.3 + 0.7 * c); } // close to the sRGB curve
+
+mat3 bodyFrame() {
+    float ct = cos(uTilt), st = sin(uTilt);
+    float sp = uTime * uSpin + uSeed;
+    float cs = cos(sp), ss = sin(sp);
+    // spin about the body's axis, then tilt it
+    mat3 spin = mat3(cs, 0.0, -ss, 0.0, 1.0, 0.0, ss, 0.0, cs);
+    mat3 tilt = mat3(ct, st, 0.0, -st, ct, 0.0, 0.0, 0.0, 1.0);
+    return tilt * spin;
+}
+
+// Equirectangular lookup, with gradients taken on whichever side of the seam is smooth
+vec4 sphereTex(sampler2D s, vec3 n) {
+    float lon = atan(n.z, n.x), lat = asin(clamp(n.y, -1.0, 1.0));
+    vec2 uv = vec2(0.5 - lon / (2.0 * PI), 0.5 - lat / PI);
+    vec2 uv2 = vec2(fract(uv.x + 0.5), uv.y);
+    vec2 dx = dFdx(uv), dy = dFdy(uv), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
+    if (dot(dx2, dx2) + dot(dy2, dy2) < dot(dx, dx) + dot(dy, dy)) { dx = dx2; dy = dy2; }
+    return textureGrad(s, uv, dx, dy);
+}
+
+void main() {
+    Cam c = getCam();
+    vec3 d = camRay(c);
+    vec3 eye = c.eye;
+    float px = pixelAngle(c);
+    // the Sun's direction: from one side and a little behind, so the terminator shows
+    float la = uSeed * 0.9 + uTime * 0.014 + 1.25;
+    vec3 L = normalize(vec3(cos(la), 0.15, sin(la)));
+    mat3 B = bodyFrame();
+    vec3 axis = B * vec3(0.0, 1.0, 0.0);
+
+    vec3 col = vec3(0.0);
+    float cover = 0.0;
+    float b = dot(eye, d), cc = dot(eye, eye) - 1.0, disc = b * b - cc;
+    float rayR = length(cross(eye, d));
+    float tHit = disc > 0.0 ? -b - sqrt(disc) : 1e9;
+
+    if (disc > 0.0) {
+        vec3 p = eye + d * tHit;
+        vec3 n = p;
+        vec3 q = transpose(B) * n; // in the body's own frame
+        vec3 alb = toLinear(sphereTex(uMap, q).rgb);
+        if (uEmissive > 0.5) {
+            float mu = max(dot(n, -d), 0.0);
+            float gran = 0.85 + 0.3 * noise(q * 90.0 + vec3(0.0, uTime * 0.05, 0.0));
+            col = alb * alb * vec3(1.0, 0.62, 0.3) * gran * (0.25 + 0.75 * pow(mu, 0.5)) * 0.75;
+        } else {
+            vec3 nn = n;
+            if (uBump > 0.0) {
+                // relief from the map's own shading: brightness gradients become slopes
+                vec3 t1 = normalize(cross(axis, n) + vec3(1e-4, 0.0, 0.0));
+                vec3 t2 = cross(n, t1);
+                float e = 0.0025;
+                float h0 = dot(sphereTex(uMap, q).rgb, vec3(0.33));
+                float h1 = dot(sphereTex(uMap, transpose(B) * normalize(n + t1 * e)).rgb, vec3(0.33));
+                float h2 = dot(sphereTex(uMap, transpose(B) * normalize(n + t2 * e)).rgb, vec3(0.33));
+                nn = normalize(n - (t1 * (h1 - h0) + t2 * (h2 - h0)) * uBump * 3.5);
+            }
+            float ndl = dot(nn, L), ndl0 = dot(n, L);
+            float day = smoothstep(-0.02, 0.12, ndl0);
+            float lit;
+            if (uBump > 0.0) {
+                // airless dust: bright to the edge (Lommel-Seeliger), sharp shadows
+                float mu0 = max(ndl, 0.0), mu = max(dot(n, -d), 0.05);
+                lit = min(1.5 * mu0 / (mu0 + mu), 1.0) * smoothstep(-0.01, 0.06, ndl0);
+            } else {
+                // gas and cloud tops: soft, a little light wraps past the terminator
+                lit = max((ndl + 0.08) / 1.08, 0.0);
+                lit *= lit * 0.4 + 0.6;
+            }
+            vec3 surf = alb * lit * 0.8;
+            if (uOcean > 0.5) {
+                // Earth: water from the map's colour, its glint; clouds; city lights
+                float water = smoothstep(0.02, 0.1, alb.b - alb.r * 0.8) * (1.0 - smoothstep(0.25, 0.5, alb.g));
+                vec3 h = normalize(L - d);
+                surf += vec3(1.0, 0.92, 0.8) * water * pow(max(dot(n, h), 0.0), 60.0) * 1.6 * day;
+                vec3 qc = transpose(B) * n;
+                float ca = uTime * 0.004;
+                qc = vec3(cos(ca) * qc.x - sin(ca) * qc.z, qc.y, sin(ca) * qc.x + cos(ca) * qc.z);
+                float cl = sphereTex(uClouds, qc).r;
+                cl = smoothstep(0.08, 0.85, cl);
+                surf = mix(surf * (1.0 - 0.35 * cl), vec3(0.9) * lit * 1.1, cl * 0.9);
+                vec3 night = toLinear(sphereTex(uNight, q).rgb);
+                surf += night * vec3(1.0, 0.75, 0.45) * 1.4 * (1.0 - day) * (1.0 - cl * 0.8);
+            }
+            if (uAtmo.a > 0.0) {
+                // the air seen at a slant: a haze of its colour, brightest at the lit limb
+                float mu = max(dot(n, -d), 0.0);
+                float slant = pow(1.0 - mu, 3.0);
+                surf += uAtmo.rgb * slant * uAtmo.a * 0.25 * smoothstep(-0.2, 0.4, ndl0);
+                surf *= 1.0 - 0.25 * slant * uAtmo.a;
+            }
+            col = surf;
+            // the rings' shadow on the planet
+            if (uHasRing > 0.5) {
+                float tl = -dot(p, axis) / dot(L, axis);
+                if (tl > 0.0) {
+                    float rr = length(p + L * tl);
+                    if (rr > 1.24 && rr < 2.27) col *= 1.0 - 0.85 * textureLod(uRing, vec2((rr - 1.24) / 1.03, 0.5), 0.0).a;
+                }
+            }
+        }
+        cover = smoothstep(0.0, px * 1.5 * length(eye), 1.0 - rayR);
+        col *= cover;
+    }
+
+    // the air's glow just outside the limb, on the day side
+    if (uAtmo.a > 0.0 && uEmissive < 0.5) {
+        float h = rayR - 1.0;
+        vec3 pc = eye + d * max(-b, 0.0);
+        float sun = smoothstep(-0.35, 0.5, dot(normalize(pc), L));
+        float glow = exp(-max(h, 0.0) / (0.012 + 0.012 * uAtmo.a)) * sun * uAtmo.a;
+        col += uAtmo.rgb * glow * 0.4 * (1.0 - cover);
+    }
+    // the Sun's corona
+    if (uEmissive > 0.5) {
+        float h = max(rayR - 1.0, 0.0);
+        vec3 pc = normalize(eye + d * max(-b, 0.0));
+        float ang = atan(pc.y, dot(pc, normalize(cross(vec3(0.0, 1.0, 0.0), d))));
+        float rays = fbm(vec3(ang * 4.0, h * 1.5 - uTime * 0.01, 3.0));
+        col += vec3(1.0, 0.6, 0.3) * exp(-h / 0.05) * 0.4 * (1.0 - cover)
+             + vec3(1.0, 0.85, 0.7) * exp(-h / 0.5) * (0.1 + 0.6 * rays * rays) * 0.2 * (tHit > 1e8 ? 1.0 : 0.0);
+    }
+
+    // Saturn's rings: the equatorial plane, in front of or behind the planet
+    if (uHasRing > 0.5) {
+        float dn = dot(d, axis);
+        float tr = -dot(eye, axis) / (abs(dn) > 1e-5 ? dn : 1e-5);
+        if (tr > 0.0) {
+            vec3 pr = eye + d * tr;
+            float rr = length(pr);
+            if (rr > 1.24 && rr < 2.27) {
+                vec4 rt = textureLod(uRing, vec2((rr - 1.24) / 1.03, 0.5), 0.0);
+                vec3 rc = toLinear(rt.rgb);
+                // lit from above or below; seen from the other side, light leaks through
+                float sideL = dot(L, axis), sideV = dot(-d, axis);
+                float lit = (0.35 + 0.65 * abs(sideL)) * (sideL * sideV > 0.0 ? 1.0 : 0.35 * (1.0 - rt.a)) * 1.3 + 0.02;
+                // the planet's shadow across the rings
+                float bs = dot(pr, L), cs2 = dot(pr, pr) - 1.0;
+                if (bs < 0.0 && bs * bs - cs2 > 0.0) lit *= 0.05;
+                float a = rt.a * 0.95;
+                if (tr < tHit) { col = mix(col, rc * lit * 1.3, a); cover = max(cover, a); }
+                else if (cover < 0.5) { col += rc * lit * 1.3 * a; cover = max(cover, a); }
+            }
+        }
+    }
+    frag = present(col * (1.0 + 0.15 * uLevel), 1.0 - cover);
+}
