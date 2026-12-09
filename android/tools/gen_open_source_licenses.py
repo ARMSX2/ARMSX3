@@ -237,6 +237,29 @@ def components():
         c("Echoes of the Past", "CC0-1.0",
           notice="The avatar picker's music, by isaiah658. "
                  "https://opengameart.org/content/echoes-of-the-past"),
+
+        # Deep Space visualizer data, shrunk by android/tools/deepspace_assets.py
+        c("Solar System Scope planet maps", "CC-BY-4.0",
+          notice="The Deep Space visualizer's planet, Moon and Sun surfaces, resized. "
+                 "Solar System Scope, based on NASA mission data. https://www.solarsystemscope.com/textures/ "
+                 "License: https://creativecommons.org/licenses/by/4.0/"),
+        c("ESA/Hubble and ESA/Webb images", "CC-BY-4.0",
+          notice="The Deep Space visualizer's photographs, resized; each one's credit shows with it. "
+                 "https://esahubble.org https://esawebb.org "
+                 "License: https://creativecommons.org/licenses/by/4.0/"),
+        c("Planck cosmic microwave background map", "CC-BY-4.0",
+          notice="ESA and the Planck Collaboration (SMICA map), resized. "
+                 "License: https://creativecommons.org/licenses/by/4.0/"),
+        c("HYG star database", "CC-BY-SA-4.0",
+          notice="Star positions, brightness and colour for the Deep Space visualizer, from HYG v4.0 "
+                 "by David Nash (astronexus), cut to the stars within 62 parsecs and repacked. "
+                 "https://github.com/astronexus/HYG-Database "
+                 "License: https://creativecommons.org/licenses/by-sa/4.0/"),
+        c("Sloan Digital Sky Survey", "SDSS data policy",
+          notice="Galaxy positions for the Deep Space visualizer, from SDSS DR18 spectroscopy. "
+                 "Funding for the Sloan Digital Sky Survey V has been provided by the Alfred P. Sloan "
+                 "Foundation, the Heising-Simons Foundation, the National Science Foundation, and the "
+                 "Participating Institutions. https://www.sdss.org"),
     ]
 
 

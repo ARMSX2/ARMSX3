@@ -12,7 +12,7 @@ open-source licences screen):
 - Planet maps: Solar System Scope, https://www.solarsystemscope.com/textures/ (CC BY 4.0), the 2k
   set as mirrored on Wikimedia Commons ("Solarsystemscope texture 2k <name>.jpg").
 - Photographs: ESA/Hubble (esahubble.org) and ESA/Webb (esawebb.org), CC BY 4.0, "screen" size.
-- Stars: HYG database v4.1, https://github.com/astronexus/HYG-Database (CC BY-SA 4.0).
+- Stars: HYG database v4.0, https://github.com/astronexus/HYG-Database (CC BY-SA 4.0).
 - Galaxies: Sloan Digital Sky Survey DR18 spectroscopic galaxies, 0.01 < z < 0.12 (SDSS data are
   free to use with acknowledgement).
 - Microwave sky: "Cosmic Microwave Background (Planck-CMB-SMICA)", ESA and the Planck
@@ -109,9 +109,9 @@ def main():
         total += webp(Image.open(cmb), out / "cmb.webp", 1024, 512, 65)
 
     # Stars: every star within 60 pc brighter than absolute magnitude ~+12, in 0.05 pc units
-    hyg = src / "hygdata_v41.csv"
-    if not hyg.exists() and (src / "hygdata_v41.csv.gz").exists():
-        hyg = src / "hygdata_v41.csv.gz"
+    hyg = src / "hygdata_v40.csv"
+    if not hyg.exists() and (src / "hygdata_v40.csv.gz").exists():
+        hyg = src / "hygdata_v40.csv.gz"
     if hyg.exists():
         opener = gzip.open if hyg.suffix == ".gz" else open
         pts = []
