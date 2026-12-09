@@ -3187,7 +3187,16 @@ namespace rsx
 				switch (extended_dimension)
 				{
 				case rsx::texture_dimension_extended::texture_dimension_cubemap:
-					fmt::throw_exception("Unnormalized cubemap textures are not supported");
+				{
+					// ARMSX3: upstream throws here, ending the game. A cubemap is sampled by direction,
+					// which unnormalized coordinates cannot describe; leave it unscaled and keep running.
+					static atomic_t<bool> s_reported = false;
+					if (!s_reported.exchange(true))
+					{
+						rsx_log.error("Unnormalized cubemap textures are not supported; sampling it unscaled");
+					}
+					break;
+				}
 				case rsx::texture_dimension_extended::texture_dimension_3d:
 					scale.depth /= attributes.depth;
 					[[ fallthrough ]];
