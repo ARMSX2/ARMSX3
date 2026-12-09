@@ -77,6 +77,13 @@ namespace rsx::parked_jump
 		return umax;
 	}
 
+	// Ridge Racer 7's serials
+	static bool is_ridge_racer_7()
+	{
+		const std::string& id = Emu.GetTitleID();
+		return id == "BCES00009" || id == "BLJS10001" || id == "BLUS30001" || id == "NPUB30457";
+	}
+
 	// How far from the start of a frame PUT can be for the JUMP to that frame to be what PUT moved past.
 	// Ridge Racer 7's frames run to 800KB, and its two buffers are 4MB apart.
 	static constexpr u32 frame_span = 0x100000;
@@ -96,6 +103,16 @@ namespace rsx::parked_jump
 		if (now == noted)
 		{
 			return noted;
+		}
+
+		// Taking the noted JUMP over what the guest wrote there is for Ridge Racer 7 alone, the one game
+		// shown to need it. Elsewhere the guest's rewrite runs, as it does upstream. Dead Nation
+		// (NPUA80358) froze for good at a change of scene the moment the old JUMP was taken over its
+		// rewrite (to 0x68828 from 0x4b73b4, 4.4MB apart), the RSX idle at PUT from then on. Asked each
+		// time: a static would keep the first game's answer.
+		if (!is_ridge_racer_7())
+		{
+			return 0;
 		}
 
 		// Not a command: the guest wrote data over the JUMP
