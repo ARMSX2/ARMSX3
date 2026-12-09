@@ -376,7 +376,7 @@ internal fun XmbNowPlaying(close: () -> Unit) {
                             when {
                                 !across && !upDown -> if (nameUp) visualizerOnly = false else kindChanged++
                                 kind == XmbVisualizerKind.Gaia -> XmbGaiaPresets.flick()
-                                kind == XmbVisualizerKind.DeepSpace || kind == XmbVisualizerKind.SolarSystem -> XmbDeepSpacePresets.flick()
+                                kind == XmbVisualizerKind.DeepSpace || kind == XmbVisualizerKind.SolarSystem -> XmbDeepSpacePresets.flick(if ((if (across) dx else dy) > 0) -1 else 1)
                                 kind == XmbVisualizerKind.Valley && across -> XmbValleyPresets.flick(if (dx < 0) -1 else 1, 0)
                                 kind == XmbVisualizerKind.Valley -> XmbValleyPresets.flick(0, if (dy < 0) -1 else 1)
                             }

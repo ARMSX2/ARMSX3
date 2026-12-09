@@ -50,8 +50,9 @@ import kotlin.math.sqrt
  * name, or part of it) and holds it, logging the frame time, for looking at it on a phone.
  */
 internal object XmbDeepSpacePresets {
+    /** A flick to take: 1 the next scene, -1 back to the one before. */
     val flicks = AtomicInteger(0)
-    fun flick() { flicks.set(1) }
+    fun flick(dir: Int = 1) { flicks.set(if (dir < 0) -1 else 1) }
 
     /** The showing scene's name (or its variant's, or the stage it has reached) and whose data it is. */
     val caption = androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null)
@@ -200,6 +201,11 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         private var fpsSince = 0f
         private var debug = false
         private var justLoaded = false
+        // what was shown, for flicking back, and what a flick back left, for flicking forward again
+        private data class Shown(val scene: Int, val variant: Int, val seed: Float)
+        private val past = ArrayDeque<Shown>()
+        private val future = ArrayDeque<Shown>()
+        private var flickBack = false
 
         fun resize(w: Int, h: Int) { width = w; height = h }
         fun finish() { running = false; LockSupport.unpark(this); runCatching { join(500) } }
@@ -301,12 +307,30 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             if (current < 0) { firstScene(); return }
             sceneTime += dt
             val s = scenes[current]
-            if (XmbDeepSpacePresets.flicks.getAndSet(0) != 0) { leaving = true; leaveReason = "flick" }
+            val f = XmbDeepSpacePresets.flicks.getAndSet(0)
+            if (f != 0) { leaving = true; leaveReason = "flick"; flickBack = f < 0 }
             if (!leaving && !hold && sceneTime > s.seconds) { leaving = true; leaveReason = "timer" }
             // a flick goes at once, as Gaia's does; a scene that has run its course fades out slowly
             val out = if (leaveReason == "flick") FLICK_FADE_SECONDS else FADE_SECONDS
             fade = if (leaving) fade - dt / out else min(1f, fade + dt / FADE_SECONDS)
-            if (leaving && fade <= 0f) { nextScene(leaveReason); return }
+            if (leaving && fade <= 0f) {
+                val back = flickBack && leaveReason == "flick"
+                flickBack = false
+                val here = Shown(current, variant, seed)
+                if (back) {
+                    // back to the scene before, and forward again from there to where we were
+                    val prev = past.removeLastOrNull()
+                    if (prev != null) { future.addLast(here); enter(prev.scene, 0f, prev.seed, prev.variant, "back"); return }
+                    // nothing before it: start it over
+                    enter(current, 0f, seed, variant, "back")
+                    return
+                }
+                past.addLast(here)
+                if (past.size > 40) past.removeFirst()
+                val next = if (leaveReason == "flick") future.removeLastOrNull() else null
+                if (next != null) enter(next.scene, 0f, next.seed, next.variant, "flick") else { future.clear(); nextScene(leaveReason) }
+                return
+            }
             // a stage of the scene reached: its name in the caption
             val p = phase()
             val st = s.stages.indexOfLast { p >= it.first }
@@ -1175,7 +1199,9 @@ internal fun XmbDeepSpaceVisualizer(
             val v = maxOf(kotlin.math.abs(x), kotlin.math.abs(y)) * 128f
             if (!held && v > 70f) {
                 held = true
-                XmbDeepSpacePresets.flick()
+                // right or down: the next scene; left or up: back to the one before
+                val dir = if (kotlin.math.abs(x) >= kotlin.math.abs(y)) x else y
+                XmbDeepSpacePresets.flick(if (dir < 0) -1 else 1)
             } else if (held && v < 66f) {
                 held = false
             }

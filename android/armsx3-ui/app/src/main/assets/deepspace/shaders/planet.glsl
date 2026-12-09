@@ -53,6 +53,14 @@ vec3 sunRamp(float I) {
     return mix(mix(gold, orange, uTrueColour), white, gSunW);
 }
 
+// The rings' texture averaged across w (in texture units): five taps, so fine ringlets do not
+// alias into dotted rows when the rings are far or foreshortened, and a shadow can be soft
+vec4 ringAvg(float u, float w) {
+    vec4 a = vec4(0.0);
+    for (int i = -2; i <= 2; i++) a += textureLod(uRing, vec2(u + float(i) * w * 0.25, 0.5), 0.0);
+    return a * 0.2;
+}
+
 mat3 bodyFrame() {
     float ct = cos(uTilt), st = sin(uTilt);
     float sp = uTime * uSpin + uSeed;
@@ -172,7 +180,7 @@ void main() {
                     float rr = length(p + L * tl);
                     // only where it lies across the face: foreshortened toward the edge it is a thin
                     // black arc that reads as a seam, not a shadow
-                    if (rr > 1.24 && rr < 2.27) col *= 1.0 - 0.6 * smoothstep(0.2, 0.55, dot(n, -d)) * textureLod(uRing, vec2((rr - 1.24) / 1.03, 0.5), 0.0).a;
+                    if (rr > 1.24 && rr < 2.27) col *= 1.0 - 0.6 * smoothstep(0.2, 0.55, dot(n, -d)) * ringAvg((rr - 1.24) / 1.03, 0.12).a;
                 }
             }
         }
@@ -214,14 +222,15 @@ void main() {
             vec3 pr = eye + d * tr;
             float rr = length(pr);
             if (rr > 1.24 && rr < 2.27) {
-                vec4 rt = textureLod(uRing, vec2((rr - 1.24) / 1.03, 0.5), 0.0);
+                float u = (rr - 1.24) / 1.03;
+                vec4 rt = ringAvg(u, max(fwidth(u), 0.002));
                 vec3 rc = toLinear(rt.rgb);
                 // lit from above or below; seen from the other side, light leaks through
                 float sideL = dot(L, axis), sideV = dot(-d, axis);
                 float lit = (0.35 + 0.65 * abs(sideL)) * (sideL * sideV > 0.0 ? 1.0 : 0.35 * (1.0 - rt.a)) * 1.3 + 0.02;
                 // the planet's shadow across the rings
                 float bs = dot(pr, L), cs2 = dot(pr, pr) - 1.0;
-                if (bs < 0.0 && bs * bs - cs2 > 0.0) lit *= 0.05;
+                if (bs < 0.0) lit *= mix(1.0, 0.05, smoothstep(-0.02, 0.02, bs * bs - cs2));
                 float a = rt.a * 0.95;
                 if (tr < tHit) { col = mix(col, rc * lit * 1.3, a); cover = max(cover, a); }
                 else if (cover < 0.5) { col += rc * lit * 1.3 * a; cover = max(cover, a); }

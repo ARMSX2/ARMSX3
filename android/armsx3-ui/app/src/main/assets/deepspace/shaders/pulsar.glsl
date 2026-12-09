@@ -1,9 +1,9 @@
 // A pulsar: a neutron star turning, its two beams sweeping round off its magnetic poles, which
 // sit at an angle to the spin as they do in the sky, flashing each time one sweeps past us, and
-// the nebula its wind blows (a torus round the equator, as the Crab's and Vela's show). Turning
-// once every three seconds, slow enough that the beams read as two clean lances sweeping round,
-// white at the core and violet at the edges; a real one turns from once a second to hundreds of
-// times.
+// beams white at the core and violet at the edges. Two kinds (uVariant): a slow one, turning
+// once every three seconds, its beams two clean lances sweeping round; and a fast one, four turns
+// a second, its beams blurred over each frame into cones of light that strobe as they pass. Real
+// ones turn from once every few seconds to hundreds of times a second.
 
 void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
     float a = uSeed + uTime * 0.03;
@@ -27,14 +27,20 @@ void main() {
     float px = pixelAngle(c);
 
     vec3 spinAxis = normalize(vec3(0.22, 1.0, 0.08));
-    float spin = uTime * 2.0 * PI / 3.0;
+    float turns = uVariant > 0.5 ? 4.0 : 1.0 / 3.0;
+    float spin = uTime * 2.0 * PI * turns;
     // the magnetic axis, 35 degrees off the spin axis, turning round it: four positions across
     // one frame (a thirtieth of a second) for the motion blur
     vec3 side = normalize(cross(spinAxis, vec3(0.0, 0.0, 1.0)));
     vec3 m0 = normalize(spinAxis * cos(0.6) + side * sin(0.6));
-    const float FRAME_TURN = 2.0 * PI / 3.0 / 30.0;
-    vec3 ms[4];
-    for (int k = 0; k < 4; k++) ms[k] = rotAxis(m0, spinAxis, spin - FRAME_TURN * float(k) / 4.0);
+    float FRAME_TURN = 2.0 * PI * turns / 30.0;
+    // positions across the frame's turn: one is enough for the slow one, the fast one needs eight
+    // or its blur breaks into separate lines
+    bool fast = uVariant > 0.5;
+    int NB = fast ? 8 : 1;
+    float bw = 4.0 / float(NB);
+    vec3 ms[8];
+    for (int k = 0; k < 8; k++) ms[k] = rotAxis(m0, spinAxis, spin - FRAME_TURN * float(k) / 8.0);
     vec3 m = ms[0];
 
     vec3 acc = vec3(0.0);
@@ -53,27 +59,18 @@ void main() {
         float r = length(p);
         // the beams: narrow cones of light off both poles, averaged over the frame's turn
         float beam = 0.0, core = 0.0;
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < 8; k++) {
+            if (k >= NB) break;
             float along = dot(p, ms[k]);
             float perp = length(p - along * ms[k]);
             // thin lances that widen slowly with distance
-            float w = abs(along) * 0.035 + 0.012;
+            float w = (abs(along) * 0.035 + 0.012) * (fast ? 1.8 : 1.0);
             float fall = exp(-abs(along) * 0.3) * smoothstep(NS * 0.8, NS * 1.5, abs(along));
-            beam += exp(-(perp * perp) / (w * w)) * fall;
-            core += exp(-(perp * perp) / (w * w * 0.12)) * fall;
+            beam += exp(-(perp * perp) / (w * w)) * fall * bw;
+            core += exp(-(perp * perp) / (w * w * 0.12)) * fall * bw;
         }
         float flicker = 0.85 + 0.3 * noise(vec3(r * 3.0 - uTime * 4.0, r * 9.0, 1.0));
         acc += (vec3(0.6, 0.35, 1.0) * beam + vec3(1.0, 0.85, 1.0) * core * 1.5) * 0.25 * flicker * 0.5 * (1.0 + 0.9 * uLevel);
-        // the wind nebula: a torus at the spin equator (no jets: beside the spinning beams a
-        // fixed one read as a second beam that had stuck)
-        float h = dot(p, spinAxis);
-        float rq = length(p - h * spinAxis);
-        // as the Crab and Vela show it: thin bright rings of wisps, not a soft cloud
-        float ra = (rq - 1.15) / 0.09, rb = (rq - 1.7) / 0.14, th2 = h / 0.16;
-        float torus = (exp(-ra * ra) + 0.6 * exp(-rb * rb)) * exp(-th2 * th2);
-        float wisp = 1.0 - abs(2.0 * fbm(p * 4.5 + vec3(0.0, uTime * 0.03, 0.0)) - 1.0);
-        wisp = wisp * wisp * wisp * wisp;
-        acc += vec3(0.4, 0.6, 1.0) * torus * (0.1 + 1.4 * wisp) * 0.05;
     }
     acc *= dt * 3.0;
 
@@ -92,9 +89,10 @@ void main() {
     // the pulse: a flash each time a beam sweeps across us, over the frame's turn
     vec3 toEye = normalize(eye);
     float pulse = 0.0;
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 8; k++) {
+        if (k >= NB) break;
         float a = acos(min(abs(dot(ms[k], toEye)), 1.0));
-        pulse += exp(-a * a / 0.02) * 0.25;
+        pulse += exp(-a * a / 0.02) * 0.25 * bw;
     }
     // the star's glare, spread over at least a pixel
     float off = length(cross(d, -eye)) / length(eye);
