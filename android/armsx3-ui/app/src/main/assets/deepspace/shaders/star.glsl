@@ -1,6 +1,6 @@
 // A star up close, one of three kinds: a red dwarf (flaring), a star like the Sun, or a blue
 // giant (its fast wind a glow round it), each drawn as the far-ultraviolet observatories show
-// stars: magnetic loops, active regions, filaments and a streaming corona, in its own colour.
+// stars: magnetic loops, active regions and a streaming corona, in its own colour.
 
 void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
     float a = uSeed + uTime * 0.012;
@@ -19,8 +19,8 @@ float kind() { return floor(uVariant + 0.5); }
 vec3 rotY(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z); }
 
 // Seen in far ultraviolet, as the solar observatories see the Sun: not a plain glowing ball but a
-// mottled disc threaded with the magnetic field. Active regions burn bright with arcades of loops;
-// dark filaments lie along the quiet areas, and coronal holes are dark patches. A thread is where
+// mottled disc threaded with the magnetic field. Active regions burn bright with arcades of loops,
+// and coronal holes are dark patches. A thread is where
 // a warped noise field crosses its middle value: one minus its distance from it, raised steeply.
 float ridge(vec3 p, float k) { float r = 1.0 - abs(2.0 * noise(p) - 1.0); return pow(r, k); }
 
@@ -38,11 +38,10 @@ vec2 surface(vec3 n, float K) {
     float loops = ridge(w * 2.0, 10.0) + 0.7 * ridge(w * 4.3 + 5.0, 14.0) + 0.4 * ridge(w * 9.0 + 9.0, 18.0);
     // their footpoints: bright knots
     float plage = smoothstep(0.62, 0.9, fbm3(q * 14.0 + t));
-    // coronal holes and the dark filaments of the quiet areas
+    // coronal holes, dark patches in the quiet areas
     float hole = smoothstep(0.62, 0.78, fbm3(q * 1.3 + 21.0)) * (1.0 - act);
-    // (soft and only part dark: hard black threads read as cracks)
-    float fil = smoothstep(0.55, 0.95, ridge(q * 2.6 + (fbm3(q * 2.0 + 40.0) - 0.5) * 1.5, 25.0)) * (1.0 - act);
-    float b = base * (1.0 - 0.6 * hole) * (1.0 - 0.18 * fil)
+    // (no dark filaments: at this scale their thin lines read as scratches across the disc)
+    float b = base * (1.0 - 0.6 * hole)
             + act * (loops * 0.45 + plage * 0.35 + 0.12)
             + loops * 0.1;
     return vec2(b, act);

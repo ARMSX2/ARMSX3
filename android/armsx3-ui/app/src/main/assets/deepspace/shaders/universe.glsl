@@ -1,8 +1,9 @@
 // The observable universe, in one long zoom out from home. The Milky Way; the Local Group, with
 // Andromeda and Triangulum and the Magellanic Clouds where they really are; the cosmic web of
 // galaxies in sheets and filaments round empty voids, and Laniakea, our supercluster, streaming
-// toward the Great Attractor; the Hercules-Corona Borealis Great Wall, the largest structure
-// known, ten billion light years off and lit by quasars; then all of it, inside the glow of the
+// toward the Great Attractor; the BOSS Great Wall, a chain of superclusters a billion light
+// years long; the Hercules-Corona Borealis Great Wall, the largest structure known, a band ten
+// billion light years long traced by gamma-ray bursts; then all of it, inside the glow of the
 // cosmic microwave background (Planck's map), the oldest light, 46 billion light years out.
 // Units: millions of light years (Mly). The frame is the real sky's (y to the celestial pole).
 
@@ -15,14 +16,22 @@ vec3 skyDir(float raDeg, float decDeg) {
 }
 const float CMB_R = 46500.0;
 vec3 wallCentre() { return skyDir(245.0, 30.0) * 10500.0; }
+// the BOSS Great Wall: about 5900 Mly out (redshift 0.47), in the northern sky the survey
+// mapped; its exact place there is approximate
+vec3 bossCentre() { return skyDir(180.0, 30.0) * 5900.0; }
+// the Hercules-Corona Borealis wall's spine, s from -1 to 1 along its length, gently bent
+vec3 hcbSpine(float s) {
+    vec3 wc = wallCentre(), az = normalize(wc), ax = normalize(cross(az, GAL_POLE)), ay = cross(ax, az);
+    return wc + ax * s * 5000.0 + ay * (330.0 * sin(s * 2.3 + 1.0) + 160.0 * sin(s * 5.1)) + az * 260.0 * sin(s * 3.7);
+}
 
 // How far out the camera is, in Mly, over the scene: paced so each stage gets its time
 float zoomDist(float P) {
     // each stage gets a slow drift to look at, then a quick move out to the next
-    const float K[9] = float[9](0.0, 0.11, 0.16, 0.27, 0.33, 0.47, 0.55, 0.77, 1.0);
-    const float L[9] = float[9](0.11, 0.6, 3.0, 3.6, 300.0, 430.0, 24000.0, 30000.0, 165000.0);
-    float l = log(L[8]);
-    for (int i = 0; i < 8; i++) {
+    const float K[11] = float[11](0.0, 0.11, 0.16, 0.27, 0.33, 0.45, 0.5, 0.6, 0.65, 0.8, 1.0);
+    const float L[11] = float[11](0.11, 0.6, 3.0, 3.6, 560.0, 700.0, 2600.0, 3200.0, 24000.0, 30000.0, 165000.0);
+    float l = log(L[10]);
+    for (int i = 0; i < 10; i++) {
         if (P < K[i + 1]) { l = mix(log(L[i]), log(L[i + 1]), smoothstep(K[i], K[i + 1], P)); break; }
     }
     return exp(l);
@@ -32,9 +41,10 @@ float lgLook(float P) { return smoothstep(0.12, 0.17, P) * (1.0 - smoothstep(0.2
 // Laniakea: the Great Attractor its galaxies stream toward, and the middle of its basin
 vec3 gaPos() { return skyDir(243.0, -60.0) * 220.0; }
 vec3 lanCentre() { return gaPos() * 0.7; }
-float lanLook(float P) { return smoothstep(0.29, 0.35, P) * (1.0 - smoothstep(0.47, 0.53, P)); }
-// How much the camera turns to the Great Wall
-float wallLook(float P) { return smoothstep(0.5, 0.57, P) * (1.0 - smoothstep(0.74, 0.86, P)); }  // after Laniakea: a camera that far off pulls hard
+float lanLook(float P) { return smoothstep(0.29, 0.35, P) * (1.0 - smoothstep(0.45, 0.5, P)); }
+// How much the camera turns to the BOSS Great Wall, then to the Hercules-Corona Borealis one
+float bossLook(float P) { return smoothstep(0.46, 0.51, P) * (1.0 - smoothstep(0.6, 0.65, P)); }
+float wallLook(float P) { return smoothstep(0.6, 0.66, P) * (1.0 - smoothstep(0.8, 0.88, P)); }
 
 // Galaxies' colours, as deep-field images show them: blue-white star-forming spirals, gold old
 // ellipticals, and, as long exposures render them, violet, magenta and teal ones
@@ -89,14 +99,9 @@ vec3 web(vec3 x, float D) {
     if (w2 > 0.02) f += webAt(x, 6000.0) * w2;
     f /= ws;
     // the Great Wall: the web there much richer, in a long slab
-    vec3 wc = wallCentre(), az = normalize(wc), ax = normalize(cross(az, GAL_POLE)), ay = cross(ax, az);
-    vec3 r = x - wc;
-    vec3 e = vec3(dot(r, ax) / 5200.0, dot(r, ay) / 2000.0, dot(r, az) / 900.0);
-    float slab = exp(-dot(e, e) * 1.5);
-    // (Laniakea is drawn as its flow lines, in the points; the glow steps back while they show)
-    float wl = wallLook(uPhase);
-    // at the wall the glow is only a faint thread under its galaxies; the voids stay black
-    f *= (mix(1.0, 0.08, wl) + 4.0 * slab) * mix(1.0, 0.3, wl) * mix(1.0, 0.12, lanLook(uPhase));
+    // Laniakea and the two walls are drawn in the points; the glow steps back while they show,
+    // so round them space stays black
+    f *= mix(1.0, 0.1, wallLook(uPhase)) * mix(1.0, 0.15, bossLook(uPhase)) * mix(1.0, 0.12, lanLook(uPhase));
     // nothing past the edge of what we can see
     f *= smoothstep(CMB_R, CMB_R * 0.85, length(x));
     return f;
@@ -110,12 +115,16 @@ void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
     vec3 e1 = normalize(cross(GAL_POLE, vec3(0.0, 0.0, 1.0)));
     vec3 e3 = cross(e1, GAL_POLE);
     vec3 dir = normalize(GAL_POLE * 0.75 + (e1 * cos(a) + e3 * sin(a)) * 0.66);
-    float w = wallLook(P);
-    vec3 wc = wallCentre();
-    // for the wall, stand in front of its broad face (from our side, a little above), so its
-    // whole length lies across the view rather than end on
+    float w = wallLook(P), bo = bossLook(P);
+    vec3 wc = wallCentre(), bc = bossCentre();
+    // for each wall, stand in front of its broad face (from our side), so its length lies across
+    // the view rather than end on, and drift slowly round it so its depth shows
     vec3 waz = normalize(wc), wax = normalize(cross(waz, GAL_POLE)), way = cross(wax, waz);
-    vec3 wallEye = wc + (-waz * 0.85 + way * 0.35 + wax * 0.15) * D * 0.21;
+    float wa = 0.35 * sin(uTime * 0.025 + uSeed);
+    vec3 wallEye = wc + (-waz * cos(wa) + wax * sin(wa) + way * 0.3) * D * 0.2;
+    vec3 baz = normalize(bc), bax = normalize(cross(baz, GAL_POLE)), bay = cross(bax, baz);
+    float ba = uTime * 0.03 + uSeed;
+    vec3 bossEye = bc + (-baz * cos(0.6 * sin(ba)) + bax * sin(0.6 * sin(ba)) + bay * (0.3 + 0.15 * sin(ba * 0.7))) * D * 0.38;
     vec3 m31 = skyDir(10.68, 41.27) * 2.54;
     float g = lgLook(P);
     // for the Local Group, hang just off our own galaxy's disc and look across to Andromeda
@@ -124,9 +133,10 @@ void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
     vec3 lgEye = (-toM * 0.22 + sideM * (0.2 + 0.12 * lp) + GAL_POLE * (0.1 + 0.05 * lp)) * (1.0 + 0.4 * lp);
     // for Laniakea, centred on its basin rather than on home
     float ll = lanLook(P);
-    eye = mix(mix(dir * D + lanCentre() * ll, lgEye, g), wallEye, w);
-    target = mix(m31 * g + lanCentre() * ll, wc, w);
-    up = GAL_POLE;
+    eye = mix(mix(mix(dir * D + lanCentre() * ll, lgEye, g), bossEye, bo), wallEye, w);
+    target = mix(mix(m31 * g + lanCentre() * ll, bc, bo), wc, w);
+    // the Hercules-Corona Borealis wall a diagonal across the frame, as it is usually shown
+    up = normalize(GAL_POLE + wax * 0.9 * w);
     fovy = 55.0;
 }
 
@@ -248,5 +258,14 @@ void main() {
         }
     }
     // the rest of the universe, too far to see: very faint
+    // Laniakea's basin: a soft golden glow behind its streamlines, as in Tully's map (a Gaussian
+    // round the basin, so it ends rather than fogging the sky)
+    float lnl = lanLook(uPhase);
+    if (lnl > 0.0) {
+        vec3 tc = lanCentre() - eye;
+        float tca = max(dot(tc, d), 0.0);
+        float dd = length(tc - d * tca) / 190.0;
+        col += vec3(1.0, 0.55, 0.15) * exp(-dd * dd) * 0.022 * lnl;
+    }
     frag = present(col * (1.0 + 0.2 * uLevel), sky);
 }

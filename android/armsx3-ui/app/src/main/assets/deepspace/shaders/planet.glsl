@@ -26,6 +26,26 @@ uniform sampler2D uMap, uNight, uClouds, uRing;
 
 vec3 toLinear(vec3 c) { return c * c * (0.3 + 0.7 * c); } // close to the sRGB curve
 
+// The Sun as the far-ultraviolet observatories see it, as the Deep Space stars are drawn: a
+// mottled disc, active regions in belts either side of the equator burning with arcades of
+// loops, coronal holes dark (the same recipe as star.glsl's, in gold)
+float sunRidge(vec3 p, float k) { float r = 1.0 - abs(2.0 * noise(p) - 1.0); return pow(r, k); }
+float sunGlow(vec3 q, vec3 n) {
+    q += 3.1;
+    float t = uTime * 0.02;
+    float base = 0.3 + 0.45 * fbm(q * 7.0 + vec3(0.0, t, 0.0));
+    float belt = smoothstep(0.6, 0.2, abs(abs(n.y) - 0.3));
+    float act = smoothstep(0.5, 0.72, fbm3(q * 1.7 + 3.0)) * belt;
+    vec3 w = q * 3.0 + (fbm4(q * 1.4 + vec3(t, 0.0, -t)).xyz - 0.5) * 2.2;
+    float loops = sunRidge(w * 2.0, 10.0) + 0.7 * sunRidge(w * 4.3 + 5.0, 14.0) + 0.4 * sunRidge(w * 9.0 + 9.0, 18.0);
+    float plage = smoothstep(0.62, 0.9, fbm3(q * 14.0 + t));
+    float hole = smoothstep(0.62, 0.78, fbm3(q * 1.3 + 21.0)) * (1.0 - act);
+    return base * (1.0 - 0.6 * hole) + act * (loops * 0.45 + plage * 0.35 + 0.12) + loops * 0.1;
+}
+vec3 sunRamp(float I) {
+    return vec3(0.32, 0.1, 0.015) * I + vec3(0.62, 0.36, 0.06) * I * I + vec3(0.45, 0.45, 0.35) * I * I * I * I;
+}
+
 mat3 bodyFrame() {
     float ct = cos(uTilt), st = sin(uTilt);
     float sp = uTime * uSpin + uSeed;
@@ -78,8 +98,7 @@ void main() {
         vec3 alb = toLinear(sphereTex(uMap, q).rgb);
         if (uEmissive > 0.5) {
             float mu = max(dot(n, -d), 0.0);
-            float gran = 0.85 + 0.3 * noise(q * 90.0 + vec3(0.0, uTime * 0.05, 0.0));
-            col = alb * alb * vec3(1.0, 0.62, 0.3) * gran * (0.25 + 0.75 * pow(mu, 0.5)) * 0.75;
+            col = sunRamp(sunGlow(q, q) * (0.85 + 0.3 * pow(1.0 - mu, 3.0))) * 0.5;
         } else {
             vec3 nn = n;
             if (uBump > 0.0) {
@@ -155,9 +174,13 @@ void main() {
         float h = max(rayR - 1.0, 0.0);
         vec3 pc = normalize(eye + d * max(-b, 0.0));
         float ang = atan(pc.y, dot(pc, normalize(cross(vec3(0.0, 1.0, 0.0), d))));
-        float rays = fbm(vec3(ang * 4.0, h * 1.5 - uTime * 0.01, 3.0));
-        col += vec3(1.0, 0.6, 0.3) * exp(-h / 0.05) * 0.4 * (1.0 - cover)
-             + vec3(1.0, 0.85, 0.7) * exp(-h / 0.5) * (0.1 + 0.6 * rays * rays) * 0.2 * (tHit > 1e8 ? 1.0 : 0.0);
+        float rays = fbm(vec3(ang * 3.0, h * 0.8 - uTime * 0.01, 3.0));
+        float outside = tHit > 1e8 ? 1.0 : 0.0;
+        // streamers and loops standing off the limb; a Gaussian cut, so no haze over the sky
+        float corona = exp(-h / 0.22) * exp(-h * h / 0.3) * (0.2 + 1.2 * rays * rays);
+        float arc = sunRidge(vec3(ang * 5.0, h * 9.0 - uTime * 0.01, 7.0), 12.0) * exp(-h / 0.08);
+        col += sunRamp(0.8) * exp(-h / 0.02) * 0.08 * (1.0 - cover)
+             + sunRamp(0.85) * (corona * 0.22 + arc * 0.35) * outside;
     }
 
     // Saturn's rings: the equatorial plane, in front of or behind the planet

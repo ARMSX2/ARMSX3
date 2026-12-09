@@ -106,6 +106,8 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         val pointsVs: String?,
         val pointsFile: String?,
         val pointsCount: Int,
+        /** Vertices of a second pass drawn as lines by the same shader with LINE_PASS defined (pairs) */
+        val pointsLines: Int,
         val pointsSim: Boolean,
         val pointsInScene: Boolean,
         val textures: Map<String, String>,
@@ -166,6 +168,8 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         private var sceneProg: Prog? = null
         private var skyProg: Prog? = null
         private var ptsProg: Prog? = null
+        private var linesProg: Prog? = null
+        private var linesVao = 0
         private var sky: Points? = null
         private var pts: Points? = null
         private var sim: Collision? = null
@@ -421,6 +425,11 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             }
             if (s.pointsVs != null) {
                 ptsProg = link(V + common + camPart + text("shaders/${s.pointsVs}"), pointsFs)
+                if (s.pointsLines > 0) {
+                    linesProg = link(V + "#define LINE_PASS\n" + common + camPart + text("shaders/${s.pointsVs}"),
+                        V + common + STUB + text("shaders/lines.frag"))
+                    if (linesVao == 0) { val lv = IntArray(1); GLES30.glGenVertexArrays(1, lv, 0); linesVao = lv[0] }
+                }
                 pts = when {
                     s.pointsFile != null -> pointsFromFile(s.pointsFile, false)
                     s.pointsSim -> Collision(seed).also { sim = it }.points
@@ -442,8 +451,8 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         }
 
         private fun releaseScene() {
-            for (p in listOfNotNull(sceneProg, skyProg, ptsProg)) GLES30.glDeleteProgram(p.id)
-            sceneProg = null; skyProg = null; ptsProg = null
+            for (p in listOfNotNull(sceneProg, skyProg, ptsProg, linesProg)) GLES30.glDeleteProgram(p.id)
+            sceneProg = null; skyProg = null; ptsProg = null; linesProg = null
             for (p in listOfNotNull(sky, pts)) {
                 GLES30.glDeleteVertexArrays(1, intArrayOf(p.vao), 0)
                 if (p.buffers.isNotEmpty()) GLES30.glDeleteBuffers(p.buffers.size, p.buffers, 0)
@@ -487,6 +496,13 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         }
 
         private fun drawPoints(p: Prog, src: Points, s: Scene, w: Int, h: Int, gain: Float) {
+            drawPrims(p, src.vao, src.n, GLES30.GL_POINTS, s, w, h, gain)
+            // the scene's line pass, drawn with the points
+            val lp = linesProg
+            if (p === ptsProg && lp != null && s.pointsLines > 0) drawPrims(lp, linesVao, s.pointsLines, GLES30.GL_LINES, s, w, h, gain)
+        }
+
+        private fun drawPrims(p: Prog, vao: Int, n: Int, mode: Int, s: Scene, w: Int, h: Int, gain: Float) {
             set(p, s, w, h)
             GLES30.glUniform1f(p.u("uFade"), smooth(fade))
             GLES30.glUniform1f(p.u("uGain"), gain)
@@ -496,8 +512,8 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             }
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
-            GLES30.glBindVertexArray(src.vao)
-            GLES30.glDrawArrays(GLES30.GL_POINTS, 0, src.n)
+            GLES30.glBindVertexArray(vao)
+            GLES30.glDrawArrays(mode, 0, n)
             GLES30.glDisable(GLES30.GL_BLEND)
         }
 
@@ -717,6 +733,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                     pointsVs = pts?.optString("vs")?.ifEmpty { null },
                     pointsFile = pts?.optString("file")?.ifEmpty { null },
                     pointsCount = pts?.optInt("count", 0) ?: 0,
+                    pointsLines = pts?.optInt("lines", 0) ?: 0,
                     pointsSim = pts?.has("sim") == true,
                     pointsInScene = pts?.optString("target") == "scene",
                     textures = tex?.keys()?.asSequence()?.associateWith { tex.getString(it) } ?: emptyMap(),
