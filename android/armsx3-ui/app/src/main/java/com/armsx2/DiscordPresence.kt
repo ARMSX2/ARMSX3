@@ -290,43 +290,73 @@ object DiscordPresence {
     // filename form (BLUS-30443) counts too; the cover repository names it without the dash.
     private val TITLE_ID = Regex("([A-Z]{4})-?([0-9]{5})")
 
-    // Whether each cover address has a picture. Discord downloads the cover itself and shows an
-    // empty box when it is missing, without telling us, so it is asked once here. A game the cover
-    // source has no art for (many PSN titles) then gets the ARMSX3 logo instead of a blank card.
+    // Whether each cover address has a picture. Discord downloads the cover itself and shows a
+    // question mark when it is missing, and keeps showing it even after a later update replaces it,
+    // so an address is only ever sent once it is known to work. Until then the ARMSX3 logo shows,
+    // and the cover follows a moment later. What each check found is remembered across launches;
+    // a missing one is asked again once a launch in the background, for art added since.
+    private const val KEY_COVERS_FOUND = "discord.covers.found"
+    private const val KEY_COVERS_MISSING = "discord.covers.missing"
     private val coverExists = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val coverChecking = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val coverRechecked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var coversLoaded = false
+
+    private fun loadCovers() {
+        if (coversLoaded) return
+        coversLoaded = true
+        runCatching {
+            val prefs = MainActivityRuntime.prefs
+            prefs.getStringSet(KEY_COVERS_FOUND, emptySet())?.forEach { coverExists[it] = true }
+            prefs.getStringSet(KEY_COVERS_MISSING, emptySet())?.forEach { coverExists[it] = false }
+        }
+    }
+
+    private fun rememberCover(url: String, found: Boolean) {
+        coverExists[url] = found
+        runCatching {
+            val prefs = MainActivityRuntime.prefs
+            val add = if (found) KEY_COVERS_FOUND else KEY_COVERS_MISSING
+            val drop = if (found) KEY_COVERS_MISSING else KEY_COVERS_FOUND
+            prefs.edit()
+                .putStringSet(add, (prefs.getStringSet(add, emptySet()).orEmpty() + url).toSet())
+                .putStringSet(drop, (prefs.getStringSet(drop, emptySet()).orEmpty() - url).toSet())
+                .apply()
+        }
+    }
 
     /**
-     * [url] unless it is known to have no picture, then "" (the logo). The first time an address
-     * is seen it is sent as is and checked in the background; a missing one re-publishes, so the
-     * logo replaces the empty box a moment later and every later publish sends the logo straight.
+     * [url] when it is known to have a picture, otherwise "" (the logo). An address not checked
+     * yet is checked in the background, and a found one re-publishes with the cover.
      */
     private fun coverOrLogo(url: String?): String {
         if (url.isNullOrBlank()) return ""
-        when (coverExists[url]) {
-            true -> return url
-            false -> return ""
-            null -> Unit
-        }
+        loadCovers()
+        val known = coverExists[url]
+        if (known == true) return url
+        if (known == false && !coverRechecked.add(url)) return ""
         if (coverChecking.add(url)) {
             scope.launch {
                 val found = withContext(Dispatchers.IO) { coverFound(url) }
                 coverChecking.remove(url)
                 if (found != null) {
-                    coverExists[url] = found
-                    if (!found) pushPresence()
+                    val was = coverExists[url]
+                    rememberCover(url, found)
+                    if (found && was != true) pushPresence()
                 }
             }
         }
-        return url
+        return ""
     }
 
-    /** True for a picture, false for a missing one, null when it could not be asked (no network, a
-     *  custom source that refuses HEAD): then the address is kept and asked again next time. */
+    /** True for a picture, false for a missing one, null when it could not be asked (no network):
+     *  then nothing is remembered and it is asked again next time. */
     private fun coverFound(url: String): Boolean? = runCatching {
         val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         try {
-            c.requestMethod = "HEAD"
+            // One byte, not HEAD: some cover sources refuse HEAD, and a refusal would keep
+            // their covers off the card for good.
+            c.setRequestProperty("Range", "bytes=0-0")
             c.connectTimeout = 5000
             c.readTimeout = 5000
             when (c.responseCode) {
