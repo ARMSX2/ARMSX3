@@ -919,6 +919,10 @@ data class Settings(
      *  because it lets a user flip between two tweaked presets without losing either set.
      *  No EmuCore key mirrors this — see applyTo. */
     val shaderChainParams: Map<String, Map<String, Float>> = emptyMap(),
+    /** RetroArch overlay artwork (OverlayRepo): the image drawn over the game, empty for none,
+     *  and how strongly, in percent. Settings like the shader chain, so a game can have its own. */
+    val overlayArt: String = "",
+    val overlayOpacity: Int = 100,
     /** EmuCore/GS/CASMode — GSCASMode: 0 Off / 1 Sharpen Only / 2 Sharpen + Resize. */
     /** Scaling Mode row: 0 Nearest, 1 Bilinear, 2 FSR. Bilinear because that is what the
      *  core has always actually used, and what RPCS3 itself defaults to. */
@@ -2485,6 +2489,8 @@ data class Settings(
         put("shaderChainPreset", shaderChainPreset)
         put("shaderChainScale", shaderChainScale)
         put("shaderChainParams", shaderChainParamsToJson(shaderChainParams))
+        put("overlayArt", overlayArt)
+        put("overlayOpacity", overlayOpacity)
         put("casMode", casMode)
         put("sgsrSharpness", sgsrSharpness)
         put("casSharpness", casSharpness)
@@ -2878,6 +2884,8 @@ data class Settings(
                 shaderChainScale = json.optInt("shaderChainScale", def.shaderChainScale),
                 shaderChainParams = json.optJSONObject("shaderChainParams")
                     ?.let { shaderChainParamsFromJson(it) } ?: def.shaderChainParams,
+                overlayArt = json.optString("overlayArt", def.overlayArt),
+                overlayOpacity = json.optInt("overlayOpacity", def.overlayOpacity).coerceIn(5, 100),
                 casMode = json.optInt("casMode", def.casMode),
                 sgsrSharpness = json.optInt("sgsrSharpness", def.sgsrSharpness),
                 casSharpness = json.optInt("casSharpness", def.casSharpness),
@@ -3219,6 +3227,8 @@ data class Settings(
             if (current.shaderChainPreset   != base.shaderChainPreset)   j.put("shaderChainPreset", current.shaderChainPreset)
             if (current.shaderChainScale    != base.shaderChainScale)    j.put("shaderChainScale", current.shaderChainScale)
             if (current.shaderChainParams   != base.shaderChainParams)   j.put("shaderChainParams", shaderChainParamsToJson(current.shaderChainParams))
+            if (current.overlayArt          != base.overlayArt)          j.put("overlayArt", current.overlayArt)
+            if (current.overlayOpacity      != base.overlayOpacity)      j.put("overlayOpacity", current.overlayOpacity)
             if (current.casMode             != base.casMode)             j.put("casMode", current.casMode)
             if (current.sgsrSharpness       != base.sgsrSharpness)       j.put("sgsrSharpness", current.sgsrSharpness)
             if (current.casSharpness        != base.casSharpness)        j.put("casSharpness", current.casSharpness)
@@ -3570,6 +3580,8 @@ data class Settings(
             shaderChainEnabled = if (overrides.has("shaderChainEnabled")) overrides.getBoolean("shaderChainEnabled") else base.shaderChainEnabled,
             shaderChainPreset = if (overrides.has("shaderChainPreset")) overrides.getString("shaderChainPreset") else base.shaderChainPreset,
             shaderChainScale = if (overrides.has("shaderChainScale")) overrides.getInt("shaderChainScale") else base.shaderChainScale,
+            overlayArt = if (overrides.has("overlayArt")) overrides.getString("overlayArt") else base.overlayArt,
+            overlayOpacity = if (overrides.has("overlayOpacity")) overrides.getInt("overlayOpacity").coerceIn(5, 100) else base.overlayOpacity,
             // Replaces the global map wholesale rather than merging per parameter: a
             // per-game tweak means "this game's chain looks like THIS", and merging would
             // let a later global edit leak into a game the user had already dialled in.

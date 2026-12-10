@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.armsx2.runtime.MainActivityRuntime
 import java.io.File
 import java.util.zip.ZipInputStream
+import kotlin.math.roundToInt
 
 /**
  * RetroArch OVERLAY packs — the `.cfg` + image kind people already own for other systems
@@ -25,13 +26,16 @@ object OverlayRepo {
     /** Folder under the data root that overlay packs live in. */
     const val OVERLAY_DIR = "overlays"
 
+    // Where the choice lived before it was a setting (one for the whole app). Read once, by load().
     private const val KEY_ACTIVE = "overlay.active"
     private const val KEY_OPACITY = "overlay.opacity"
 
-    /** Path of the active overlay IMAGE (empty = none). */
+    /**
+     * Path of the overlay IMAGE the game on screen draws (empty = none), and its 0..1 alpha.
+     * The choice itself is a setting, Settings.overlayArt / overlayOpacity, global with a per-game
+     * copy like the shader chain; these follow the running game's resolved value (see [refresh]).
+     */
     val activePath = mutableStateOf("")
-
-    /** 0..1 draw alpha for the overlay art. */
     val opacity = mutableFloatStateOf(1.0f)
 
     /** Decoded active image, cached so the composable doesn't decode per frame. */
@@ -41,24 +45,43 @@ object OverlayRepo {
     fun root(context: Context): File =
         File(MainActivityRuntime.assetCopyRoot(context), OVERLAY_DIR).apply { mkdirs() }
 
+    /**
+     * At start: an overlay chosen before it was a setting becomes the global one, so nobody loses
+     * theirs, and the old keys go.
+     */
     fun load() {
         runCatching {
-            activePath.value = MainActivityRuntime.prefs.getString(KEY_ACTIVE, "").orEmpty()
-            opacity.floatValue = MainActivityRuntime.prefs.getFloat(KEY_OPACITY, 1.0f).coerceIn(0.05f, 1f)
+            val prefs = MainActivityRuntime.prefs
+            if (prefs.contains(KEY_ACTIVE) || prefs.contains(KEY_OPACITY)) {
+                val path = prefs.getString(KEY_ACTIVE, "").orEmpty()
+                val alpha = (prefs.getFloat(KEY_OPACITY, 1f).coerceIn(0.05f, 1f) * 100f).roundToInt()
+                val global = com.armsx2.config.ConfigStore.loadGlobal()
+                if (global.overlayArt.isEmpty() && path.isNotEmpty()) {
+                    com.armsx2.config.ConfigStore.saveGlobal(global.copy(overlayArt = path, overlayOpacity = alpha))
+                }
+                prefs.edit().remove(KEY_ACTIVE).remove(KEY_OPACITY).apply()
+            }
+        }
+        refresh()
+    }
+
+    /** Follows the game on screen's settings: on boot, and after any settings change. */
+    fun refresh() {
+        runCatching {
+            val key = MainActivityRuntime.currentGame.value?.settingsKey
+                ?: com.armsx2.ui.InGameOverlay.currentSerial.value
+            show(com.armsx2.config.ConfigStore.resolveForGame(key))
         }
     }
 
-    fun setActive(path: String) {
-        activePath.value = path
-        cachedPath = null
-        cachedBitmap = null
-        runCatching { MainActivityRuntime.prefs.edit().putString(KEY_ACTIVE, path).apply() }
-    }
-
-    fun setOpacity(v: Float) {
-        val c = v.coerceIn(0.05f, 1f)
-        opacity.floatValue = c
-        runCatching { MainActivityRuntime.prefs.edit().putFloat(KEY_OPACITY, c).apply() }
+    /** Shows what [s] picks, at once (a menu's change, before the save comes back round). */
+    fun show(s: com.armsx2.config.Settings) {
+        if (activePath.value != s.overlayArt) {
+            activePath.value = s.overlayArt
+            cachedPath = null
+            cachedBitmap = null
+        }
+        opacity.floatValue = (s.overlayOpacity.coerceIn(5, 100)) / 100f
     }
 
     /** One selectable overlay: the display name and the image to draw. */

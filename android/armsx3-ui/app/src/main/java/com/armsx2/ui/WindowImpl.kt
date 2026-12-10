@@ -109,6 +109,13 @@ object WindowImpl {
                 // which is the other surface this Box hosts.
                 val gameOnScreen = MainActivityRuntime.eState.value == EmuState.RUNNING ||
                     MainActivityRuntime.eState.value == EmuState.PAUSED
+                // Which overlay is the running game's setting (global, or the game's own): read
+                // again when the game, its settings, or the menus over it change.
+                val runningGame = MainActivityRuntime.currentGame.value
+                val gameSettings = com.armsx2.ui.InGameOverlay.settingsState.value
+                androidx.compose.runtime.LaunchedEffect(gameOnScreen, runningGame, gameSettings, overlayVisible.value, showLibrary.value) {
+                    if (gameOnScreen) com.armsx2.OverlayRepo.refresh()
+                }
                 if (gameOnScreen && !showLibrary.value) {
                     com.armsx2.OverlayRepo.activeBitmap()?.let { art ->
                         androidx.compose.foundation.Image(

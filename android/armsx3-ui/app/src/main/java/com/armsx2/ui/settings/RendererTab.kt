@@ -450,7 +450,7 @@ fun RendererTab(state: MutableState<Settings>) {
         // Its OWN section, not a row at the bottom of Display Effects: buried under the whole
         // shader manager inside a collapsed section, nobody could find it.
         CollapsibleSection(str("renderer.section.overlayArt")) {
-            OverlayArtSection()
+            OverlayArtSection(s) { apply(it) }
         }
         SettingsDivider()
         // Removed: texture replacement packs are a PCSX2 feature (dumping and
@@ -611,7 +611,7 @@ fun RendererTab(state: MutableState<Settings>) {
  * deliberately ignored rather than fighting it.
  */
 @Composable
-private fun OverlayArtSection() {
+private fun OverlayArtSection(s: com.armsx2.config.Settings, apply: (com.armsx2.config.Settings) -> Unit) {
     val get = com.armsx2.ui.common.rememberOverlayGet()
     val entries = remember(get.refresh.intValue) { get.entries() }
     val xmb = com.armsx2.ui.xmb.LocalXmbCollector.current
@@ -620,7 +620,7 @@ private fun OverlayArtSection() {
     SettingsDivider()
     // "None" first so turning it off is always one tap away, even with a long pack list.
     val options = listOf(str("renderer.overlayArt.none")) + entries.map { it.name }
-    val selected = entries.indexOfFirst { it.imagePath == com.armsx2.OverlayRepo.activePath.value }
+    val selected = entries.indexOfFirst { it.imagePath == s.overlayArt }
         .let { if (it >= 0) it + 1 else 0 }
     SegmentedGridRow(
         label = str("renderer.overlayArt.label"),
@@ -629,24 +629,22 @@ private fun OverlayArtSection() {
         columns = 2,
         description = str("renderer.overlayArt.description"),
         onChange = { idx ->
-            com.armsx2.OverlayRepo.setActive(
-                if (idx == 0) "" else entries.getOrNull(idx - 1)?.imagePath.orEmpty(),
-            )
+            apply(s.copy(overlayArt = if (idx == 0) "" else entries.getOrNull(idx - 1)?.imagePath.orEmpty()))
         },
-        notDefault = selected != 0,
+        notDefault = s.notDefault { it.overlayArt },
     )
-    if (com.armsx2.OverlayRepo.activePath.value.isNotBlank()) {
+    if (s.overlayArt.isNotBlank()) {
         SettingsDivider()
         IntSliderRow(
             label = str("renderer.overlayArt.opacity"),
-            value = (com.armsx2.OverlayRepo.opacity.floatValue * 100f).roundToInt(),
+            value = s.overlayOpacity.coerceIn(5, 100),
             min = 5,
             max = 100,
             description = str("renderer.overlayArt.opacity.description"),
             valueFormatter = { "$it%" },
-            onReset = { com.armsx2.OverlayRepo.setOpacity(1f) },
-            onChange = { com.armsx2.OverlayRepo.setOpacity(it / 100f) },
-            notDefault = (com.armsx2.OverlayRepo.opacity.floatValue * 100f).roundToInt() != 100,
+            onReset = { apply(s.copy(overlayOpacity = 100)) },
+            onChange = { apply(s.copy(overlayOpacity = it)) },
+            notDefault = s.notDefault { it.overlayOpacity },
         )
     }
 }

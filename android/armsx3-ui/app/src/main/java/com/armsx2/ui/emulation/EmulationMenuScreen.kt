@@ -1432,19 +1432,19 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
             title = str("renderer.overlayArt.label"),
             options = listOf("" to str("renderer.overlayArt.none")) +
                 entries.map { it.imagePath to it.name },
-            selected = com.armsx2.OverlayRepo.activePath.value,
-            onSelect = { com.armsx2.OverlayRepo.setActive(it) },
+            selected = settings.overlayArt,
+            onSelect = { path -> viewModel.updateSettings { it.copy(overlayArt = path) } },
         )
-        if (com.armsx2.OverlayRepo.activePath.value.isNotBlank()) {
+        if (settings.overlayArt.isNotBlank()) {
             com.armsx2.ui.settings.IntSliderRow(
                 label = str("renderer.overlayArt.opacity"),
-                value = (com.armsx2.OverlayRepo.opacity.floatValue * 100f).roundToInt(),
+                value = settings.overlayOpacity.coerceIn(5, 100),
                 min = 5,
                 max = 100,
                 valueFormatter = { "$it%" },
-                onReset = { com.armsx2.OverlayRepo.setOpacity(1f) },
-                onChange = { com.armsx2.OverlayRepo.setOpacity(it / 100f) },
-                notDefault = (com.armsx2.OverlayRepo.opacity.floatValue * 100f).roundToInt() != 100,
+                onReset = { viewModel.updateSettings { it.copy(overlayOpacity = 100) } },
+                onChange = { v -> viewModel.updateSettings { it.copy(overlayOpacity = v) } },
+                notDefault = settings.overlayOpacity != 100,
             )
         }
         val xmb = com.armsx2.ui.xmb.LocalXmbCollector.current
