@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "Импортировать папку наложения",
  "renderer.overlayArt.imported": "Импортировано файлов: %d.",
  "renderer.overlayArt.label": "Наложение изображений",
+ "renderer.overlayArt.get": "Получить оверлеи",
  "renderer.overlayArt.none": "Нет",
  "renderer.overlayArt.opacity": "Непрозрачность наложения",
  "renderer.overlayArt.opacity.description": "Насколько сильно прорисовано наложение.",

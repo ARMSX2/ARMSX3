@@ -1421,15 +1421,13 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
             viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(gpuTurbo = v)) }
             runCatching { com.armsx3.core.ARMSX3.instance.setGpuTurbo(v) }
         }
-    // Overlay artwork, switchable from in-game — trying bezels means seeing them ON the game, and
-    // having to leave for All Settings each time made that unusable. Import still lives in the
-    // settings tab (it opens a file picker); this is the picker for what is already imported.
+    // Overlay artwork, all of it from in-game: trying bezels means seeing them ON the game, so
+    // picking, getting more (libretro's list, files, a folder) and the opacity are all here rather
+    // than in All Settings. The in-game XMB shows the same rows as items.
     run {
-        val overlayCtx = androidx.compose.ui.platform.LocalContext.current
-        val entries = remember { com.armsx2.OverlayRepo.list(overlayCtx) }
-        // Shown even with nothing imported. Hiding it when the list was empty is why this looked
-        // absent from the in-game menu entirely — with no overlays there was no row to find, and
-        // no hint that the feature existed or where to add one.
+        val get = com.armsx2.ui.common.rememberOverlayGet()
+        val entries = remember(get.refresh.intValue) { get.entries() }
+        // Shown even with nothing imported, so the way to get one is always in sight.
         HorizontalOptions(
             title = str("renderer.overlayArt.label"),
             options = listOf("" to str("renderer.overlayArt.none")) +
@@ -1437,14 +1435,21 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
             selected = com.armsx2.OverlayRepo.activePath.value,
             onSelect = { com.armsx2.OverlayRepo.setActive(it) },
         )
-        if (entries.isEmpty()) {
-            Text(
-                str("renderer.overlayArt.emptyHint"),
-                color = Color(0xFF9AA0A6),
-                fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        if (com.armsx2.OverlayRepo.activePath.value.isNotBlank()) {
+            com.armsx2.ui.settings.IntSliderRow(
+                label = str("renderer.overlayArt.opacity"),
+                value = (com.armsx2.OverlayRepo.opacity.floatValue * 100f).roundToInt(),
+                min = 5,
+                max = 100,
+                valueFormatter = { "$it%" },
+                onReset = { com.armsx2.OverlayRepo.setOpacity(1f) },
+                onChange = { com.armsx2.OverlayRepo.setOpacity(it / 100f) },
+                notDefault = (com.armsx2.OverlayRepo.opacity.floatValue * 100f).roundToInt() != 100,
             )
         }
+        val xmb = com.armsx2.ui.xmb.LocalXmbCollector.current
+        if (xmb != null) com.armsx2.ui.common.XmbOverlayGetItems(get, xmb)
+        else SectionCard(str("renderer.overlayArt.get")) { com.armsx2.ui.settings.OverlayGetRows(get) }
     }
     // Removed: PS2 GS blending accuracy. The RSX has no such setting.
         // Removed: PS2 per-primitive texture filtering. RPCS3's knob is Anisotropic Filtering.

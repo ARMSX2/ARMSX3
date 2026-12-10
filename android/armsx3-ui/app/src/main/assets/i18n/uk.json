@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "Імпорт папки накладення",
  "renderer.overlayArt.imported": "Імпортовано %d файл(ів).",
  "renderer.overlayArt.label": "Ілюстрація накладення",
+ "renderer.overlayArt.get": "Отримати оверлеї",
  "renderer.overlayArt.none": "Жодного",
  "renderer.overlayArt.opacity": "Непрозорість накладення",
  "renderer.overlayArt.opacity.description": "Наскільки сильно малюється накладена ілюстрація.",

@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "Kaplama klasörünü içe aktar",
  "renderer.overlayArt.imported": "%d dosya içe aktarıldı.",
  "renderer.overlayArt.label": "Kaplama resmi",
+ "renderer.overlayArt.get": "Kaplama al",
  "renderer.overlayArt.none": "Yok",
  "renderer.overlayArt.opacity": "Kaplama opaklığı",
  "renderer.overlayArt.opacity.description": "Kaplama resminin ne kadar güçlü çizildiği.",

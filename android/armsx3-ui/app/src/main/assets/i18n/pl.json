@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "Importuj folder nakładek",
  "renderer.overlayArt.imported": "Zaimportowano %d plików.",
  "renderer.overlayArt.label": "Grafika nakładki",
+ "renderer.overlayArt.get": "Pobierz nakładki",
  "renderer.overlayArt.none": "Żadne",
  "renderer.overlayArt.opacity": "Nieprzezroczystość nakładki",
  "renderer.overlayArt.opacity.description": "Jak mocno rysowana jest grafika nakładki.",

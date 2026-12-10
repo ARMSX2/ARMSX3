@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "Peldanka overlayê îthal bike",
  "renderer.overlayArt.imported": "%d pel(n) hatin importkirin.",
  "renderer.overlayArt.label": "Hunera overlayê",
+ "renderer.overlayArt.get": "Overlay bîne",
  "renderer.overlayArt.none": "Netû",
  "renderer.overlayArt.opacity": "Nezelaliya overlayê",
  "renderer.overlayArt.opacity.description": "Karê hunerî yê sergirtî çiqas bi hêz tê kişandin.",

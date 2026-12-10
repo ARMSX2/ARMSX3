@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "오버레이 폴더 가져오기",
  "renderer.overlayArt.imported": "%d개의 파일을 가져왔습니다.",
  "renderer.overlayArt.label": "오버레이 아트워크",
+ "renderer.overlayArt.get": "오버레이 받기",
  "renderer.overlayArt.none": "없음",
  "renderer.overlayArt.opacity": "오버레이 불투명도",
  "renderer.overlayArt.opacity.description": "오버레이 아트워크가 그려지는 강도입니다.",

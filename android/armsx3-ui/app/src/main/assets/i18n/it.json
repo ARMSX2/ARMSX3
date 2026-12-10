@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "Importa cartella di sovrapposizione",
  "renderer.overlayArt.imported": "%d file importati.",
  "renderer.overlayArt.label": "Grafica sovrapposta",
+ "renderer.overlayArt.get": "Ottieni overlay",
  "renderer.overlayArt.none": "Nessuno",
  "renderer.overlayArt.opacity": "Opacità di sovrapposizione",
  "renderer.overlayArt.opacity.description": "Con quanta forza viene disegnata la grafica in sovrapposizione.",

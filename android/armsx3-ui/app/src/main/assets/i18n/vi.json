@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "Nhập thư mục lớp phủ",
  "renderer.overlayArt.imported": "Đã nhập %d tệp.",
  "renderer.overlayArt.label": "Lớp phủ tác phẩm nghệ thuật",
+ "renderer.overlayArt.get": "Tải lớp phủ",
  "renderer.overlayArt.none": "không có",
  "renderer.overlayArt.opacity": "Độ mờ của lớp phủ",
  "renderer.overlayArt.opacity.description": "Tác phẩm nghệ thuật lớp phủ được vẽ mạnh mẽ như thế nào.",

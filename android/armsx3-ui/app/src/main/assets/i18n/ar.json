@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "استيراد مجلد التراكب",
  "renderer.overlayArt.imported": "تم استيراد %d ملف (ملفات).",
  "renderer.overlayArt.label": "رسومات التراكب",
+ "renderer.overlayArt.get": "الحصول على تراكبات",
  "renderer.overlayArt.none": "لا شيء",
  "renderer.overlayArt.opacity": "عتامة التراكب",
  "renderer.overlayArt.opacity.description": "مدى قوة رسم العمل الفني المتراكب.",

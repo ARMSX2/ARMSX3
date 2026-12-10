@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "匯入疊加資料夾",
  "renderer.overlayArt.imported": "已匯入 %d 個檔案。",
  "renderer.overlayArt.label": "疊加圖稿",
+ "renderer.overlayArt.get": "取得疊加圖",
  "renderer.overlayArt.none": "無",
  "renderer.overlayArt.opacity": "疊加不透明度",
  "renderer.overlayArt.opacity.description": "疊加圖稿繪製的強度。",

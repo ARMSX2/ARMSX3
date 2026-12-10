@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "وارد کردن پوشه روکش",
  "renderer.overlayArt.imported": "%d فایل(های) وارد شد.",
  "renderer.overlayArt.label": "آثار هنری روکش",
+ "renderer.overlayArt.get": "دریافت روکش‌ها",
  "renderer.overlayArt.none": "هیچ کدام",
  "renderer.overlayArt.opacity": "کدورت روکش",
  "renderer.overlayArt.opacity.description": "اثر هنری روکش چقدر قوی کشیده شده است.",

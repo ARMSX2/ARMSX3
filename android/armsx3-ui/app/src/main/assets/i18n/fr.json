@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "Importer le dossier de superposition",
  "renderer.overlayArt.imported": "%d fichier(s) importé(s).",
  "renderer.overlayArt.label": "Illustration de superposition",
+ "renderer.overlayArt.get": "Obtenir des overlays",
  "renderer.overlayArt.none": "Aucun",
  "renderer.overlayArt.opacity": "Opacité de superposition",
  "renderer.overlayArt.opacity.description": "La force avec laquelle l'illustration de superposition est dessinée.",

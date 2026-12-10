@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "Overlay-Ordner importieren",
  "renderer.overlayArt.imported": "%d Datei(en) importiert.",
  "renderer.overlayArt.label": "Overlay-Grafik",
+ "renderer.overlayArt.get": "Overlays holen",
  "renderer.overlayArt.none": "Keine",
  "renderer.overlayArt.opacity": "Overlay-Deckkraft",
  "renderer.overlayArt.opacity.description": "Wie stark die Overlay-Grafik gezeichnet wird.",

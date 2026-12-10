@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "オーバーレイフォルダーをインポートする",
  "renderer.overlayArt.imported": "%d ファイルをインポートしました。",
  "renderer.overlayArt.label": "オーバーレイアートワーク",
+ "renderer.overlayArt.get": "オーバーレイを入手",
  "renderer.overlayArt.none": "なし",
  "renderer.overlayArt.opacity": "オーバーレイの不透明度",
  "renderer.overlayArt.opacity.description": "オーバーレイアートワークの描画の強さ。",

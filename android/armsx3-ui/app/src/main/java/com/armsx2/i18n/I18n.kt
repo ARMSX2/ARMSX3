@@ -1720,6 +1720,7 @@ val EN: Map<String, String> = mapOf(
     "renderer.overlayArt.emptyHint" to "No overlays yet. Add one in Settings > Renderer > Overlay Artwork.",
     "renderer.overlayArt.import" to "Import overlay files (select .cfg + image together)",
     "renderer.overlayArt.label" to "Overlay artwork",
+    "renderer.overlayArt.get" to "Get overlays",
     "renderer.overlayArt.description" to "Draw a RetroArch-style overlay (bezel or border artwork) over the game. Stacks with a shader preset, and never covers the touch controls. Imported packs land in the overlays folder; RetroArch .cfg files and plain images both work.",
     "renderer.overlayArt.none" to "None",
     "renderer.overlayArt.opacity" to "Overlay opacity",

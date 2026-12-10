@@ -1136,6 +1136,7 @@
  "renderer.overlayArt.importFolder": "Importar pasta de sobreposição",
  "renderer.overlayArt.imported": "%d arquivo(s) importado(s).",
  "renderer.overlayArt.label": "Arte de sobreposição",
+ "renderer.overlayArt.get": "Obter overlays",
  "renderer.overlayArt.none": "Nenhum",
  "renderer.overlayArt.opacity": "Opacidade de sobreposição",
  "renderer.overlayArt.opacity.description": "A intensidade com que a arte de sobreposição é desenhada.",

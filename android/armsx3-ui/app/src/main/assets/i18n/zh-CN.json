@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "导入叠加层文件夹",
  "renderer.overlayArt.imported": "已导入 %d 个文件。",
  "renderer.overlayArt.label": "叠加图稿",
+ "renderer.overlayArt.get": "获取叠加图",
  "renderer.overlayArt.none": "无",
  "renderer.overlayArt.opacity": "叠加不透明度",
  "renderer.overlayArt.opacity.description": "叠加图稿绘制的强度。",

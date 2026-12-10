@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "Impor folder overlay",
  "renderer.overlayArt.imported": "%d file diimpor.",
  "renderer.overlayArt.label": "Karya seni overlay",
+ "renderer.overlayArt.get": "Dapatkan overlay",
  "renderer.overlayArt.none": "Tidak ada",
  "renderer.overlayArt.opacity": "Opasitas overlay",
  "renderer.overlayArt.opacity.description": "Seberapa kuat karya seni overlay digambar.",

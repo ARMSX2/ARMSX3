@@ -1133,6 +1133,7 @@
  "renderer.overlayArt.importFolder": "นำเข้าโฟลเดอร์ซ้อนทับ",
  "renderer.overlayArt.imported": "นำเข้า %d ไฟล์แล้ว",
  "renderer.overlayArt.label": "งานศิลปะซ้อนทับ",
+ "renderer.overlayArt.get": "รับโอเวอร์เลย์",
  "renderer.overlayArt.none": "ไม่มี",
  "renderer.overlayArt.opacity": "ความทึบของภาพซ้อนทับ",
  "renderer.overlayArt.opacity.description": "อาร์ตเวิร์กโอเวอร์เลย์ถูกวาดออกมาได้แรงแค่ไหน",
