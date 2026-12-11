@@ -109,6 +109,7 @@ if(IOS)
     FetchContent_Declare(armsx3_zerofg
         GIT_REPOSITORY https://github.com/hy300leosquizz-ctrl/ZeroFG.git
         # The commit android/CMakeLists.txt pins (ZeroFG 1.3.0). Move both together.
+        # ZeroFG by Leosquizz (hy300leosquizz-ctrl); 1.3 contributed by him in PR #396.
         GIT_TAG 1e4b887c535d68d94051a9603026d04f60994e0b
         SOURCE_SUBDIR fetch-only)
     FetchContent_MakeAvailable(armsx3_zerofg)
