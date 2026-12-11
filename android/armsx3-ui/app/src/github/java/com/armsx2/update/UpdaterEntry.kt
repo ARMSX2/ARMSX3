@@ -432,11 +432,11 @@ private val hasArmv8_2Features: Boolean by lazy {
  *
  *   -a15-armv8.2-sdk35       API 35 + armv8.2   newest devices
  *   -a13-armv8.2-sdk33       API 33 + armv8.2   the standard build
- *   -a11-armv8.2-sdk30       API 30 + armv8.2
- *   -legacy-armv8.1-sdk26    API 26 + armv8.1   fallback, no dotprod/FP16 required
+ *   -a11-armv8.2-sdk29       API 29 + armv8.2   Android 10 and up
+ *   -legacy-armv8.1-sdk29    API 29 + armv8.1   fallback, no dotprod/FP16 required
  *
  * Picking the first asset the API happens to list would hand everyone the same file -- and
- * alphabetically that is a11, which fails to install below Android 11 and faults outright on a
+ * alphabetically that is a11, which fails to install below Android 10 and faults outright on a
  * pre-8.2 core. So walk the preference order and take the best one the device can actually run,
  * falling back to any .apk so single-asset releases (everything before 0.7.2) still work.
  *
@@ -459,10 +459,12 @@ private fun pickApkAsset(release: JSONObject): JSONObject? {
 
     val sdk = Build.VERSION.SDK_INT
     val preferred = buildList {
-        if (sdk >= 35 && hasArmv8_2Features) add("-a15-armv8.2-sdk35")
-        if (sdk >= 33 && hasArmv8_2Features) add("-a13-armv8.2-sdk33")
-        if (sdk >= 30 && hasArmv8_2Features) add("-a11-armv8.2-sdk30")
-        add("-legacy-armv8.1-sdk26")
+        // By variant and arch only, not the -sdkNN tail: that number follows the variant's minSdk,
+        // and the legacy one never matched while this still asked for sdk26 (releases say sdk30).
+        if (sdk >= 35 && hasArmv8_2Features) add("-a15-armv8.2-")
+        if (sdk >= 33 && hasArmv8_2Features) add("-a13-armv8.2-")
+        if (sdk >= 29 && hasArmv8_2Features) add("-a11-armv8.2-")
+        add("-legacy-armv8.1-")
 
         // Pre-0.7.3 spellings, kept so an install from an older release still finds a variant
         // by name instead of dropping to "first asset wins" below. Ordered after the current

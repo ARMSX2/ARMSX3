@@ -5,7 +5,7 @@
 # ARMSX3 ships four APKs. The split is by platform level and ISA baseline -- the core is
 # arm64-only in all four:
 #
-#   legacy  API 30 (Android 11), armv8.1-a               the fallback, and the FLOOR the code
+#   legacy  API 29 (Android 10), armv8.1-a               the fallback, and the FLOOR the code
 #                                                        compiles at: util/simd.hpp uses SQRDMLAH
 #                                                        (v8.1 RDMA) and util/asm.hpp has inline
 #                                                        LSE atomics, so armv8-a does not build.
@@ -15,7 +15,7 @@
 #                                                        (Cortex-A53/A57/A73) have neither
 #                                                        dotprod nor FP16, so this stays at the
 #                                                        8.1 baseline and keeps only LSE atomics.
-#   a11     API 30 (Android 11), armv8.2-a+dotprod+fp16
+#   a11     API 29 (Android 10), armv8.2-a+dotprod+fp16
 #   a13     API 33 (Android 13), armv8.2-a+dotprod+fp16  the standard build; 8 Gen 1 and later
 #   a15     API 35 (Android 15), armv8.2-a+dotprod+fp16  current devices
 #
@@ -94,8 +94,8 @@ JNI_LIBS_GITHUB="$UI/app/src/github/jniLibs/arm64-v8a"
 # in front of them. It is also what the in-app updater matches on, so changing one of these
 # strings changes which APK an existing install offers; keep them in step with pickApkAsset
 # in UpdaterEntry.kt.
-VARIANT_legacy="29.0.14206865:30:armv8.1-a:legacy-armv8.1-sdk30"
-VARIANT_a11="29.0.14206865:30:armv8.2-a+dotprod+fp16:a11-armv8.2-sdk30"
+VARIANT_legacy="29.0.14206865:29:armv8.1-a:legacy-armv8.1-sdk29"
+VARIANT_a11="29.0.14206865:29:armv8.2-a+dotprod+fp16:a11-armv8.2-sdk29"
 VARIANT_a13="29.0.14206865:33:armv8.2-a+dotprod+fp16:a13-armv8.2-sdk33"
 VARIANT_a15="29.0.14206865:35:armv8.2-a+dotprod+fp16:a15-armv8.2-sdk35"
 
