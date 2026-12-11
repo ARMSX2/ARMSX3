@@ -89,9 +89,20 @@ object Rpcs3Bridge {
             return@lazy emptyList()
         }
         android.util.Log.i("ARMSX3", "CPU check: AT_HWCAP=0x" + java.lang.Long.toHexString(caps))
+        // LSE atomics decide it. RDMA is a required part of ARMv8.1 Advanced SIMD, so a CPU with
+        // LSE has it, but older kernels never set its hwcap bit: a Snapdragon 845 (Cortex-A75/A55,
+        // ARMv8.2) on Android 10 was told it was ARMv8.0, "missing RDMA" (12-11). A missing RDMA
+        // bit is named only alongside missing atomics, where the CPU really is ARMv8.0.
+        val hasAtomics = (caps and HWCAP_ATOMICS) != 0L
+        val hasRdmBit = (caps and HWCAP_ASIMDRDM) != 0L
+        if (hasAtomics && !hasRdmBit) {
+            android.util.Log.i("ARMSX3", "CPU check: LSE present, RDMA bit not reported by this kernel; treating as ARMv8.1+")
+        }
         buildList {
-            if ((caps and HWCAP_ATOMICS) == 0L) add("LSE atomics")
-            if ((caps and HWCAP_ASIMDRDM) == 0L) add("RDMA")
+            if (!hasAtomics) {
+                add("LSE atomics")
+                if (!hasRdmBit) add("RDMA")
+            }
         }
     }
 
