@@ -2735,6 +2735,7 @@ open class MainActivityRuntime : ComponentActivity() {
             println("DEVICE_UNSUPPORTED")
         }
         handleExternalLaunchIntent(intent)
+        com.armsx2.remoteplay.RemotePlayOnly.load(this)
         setContent {
             com.armsx2.ui.theme.Armsx2Theme {
             val themedWindowBackground = androidx.compose.material3.MaterialTheme.colorScheme.background
@@ -2772,7 +2773,7 @@ open class MainActivityRuntime : ComponentActivity() {
             // so this firing AFTER an onCreate-time call (returning user
             // with setupComplete already true) is a no-op.
             androidx.compose.runtime.LaunchedEffect(setupComplete.value) {
-                if (setupComplete.value) {
+                if (setupComplete.value && !com.armsx2.remoteplay.RemotePlayOnly.cpuCannotRunGames) {
                     kickoffEmucoreInit()
                 }
             }
@@ -2803,7 +2804,17 @@ open class MainActivityRuntime : ComponentActivity() {
             // Setup wizard runs once. After it persists prefs and flips
             // setupComplete the main emulator UI takes over. Re-entering
             // setup requires clearing app data (or wiping the prefs key).
-            if (!setupComplete.value || setupEditorVisible.value) {
+            // A CPU the core cannot run on (ARMv8.0) never finishes setup, because firmware needs the
+            // core. It gets an explanation and remote play only instead (RemotePlayOnly).
+            if (com.armsx2.remoteplay.RemotePlayOnly.cpuCannotRunGames) {
+                if (com.armsx2.remoteplay.RemotePlayOnly.chosen.value) {
+                    com.armsx2.remoteplay.RemotePlayScreen(onBack = { moveTaskToBack(true) })
+                } else {
+                    com.armsx2.remoteplay.UnsupportedCpuScreen(
+                        onRemotePlay = { com.armsx2.remoteplay.RemotePlayOnly.choose(this@MainActivityRuntime) },
+                    )
+                }
+            } else if (!setupComplete.value || setupEditorVisible.value) {
                 com.armsx2.ui.onboarding.OnboardingScreen()
             } else if (setupComplete.value) {
                 // Per-game play-time tracking: count while RUNNING, accumulate on

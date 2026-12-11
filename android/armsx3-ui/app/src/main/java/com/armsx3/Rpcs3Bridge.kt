@@ -68,23 +68,31 @@ object Rpcs3Bridge {
      * that would have worked is worse than the crash this avoids.
      */
     private fun unsupportedCpuReason(): String? {
-        val caps = kernelHwcap()
-        if (caps == null) {
-            android.util.Log.w("ARMSX3", "CPU check: AT_HWCAP could not be read, not checking")
-            return null
-        }
-        android.util.Log.i("ARMSX3", "CPU check: AT_HWCAP=0x" + java.lang.Long.toHexString(caps))
-
-        val missing = buildList {
-            if ((caps and HWCAP_ATOMICS) == 0L) add("LSE atomics")
-            if ((caps and HWCAP_ASIMDRDM) == 0L) add("RDMA")
-        }
-
+        val missing = missingCpuFeatures
         if (missing.isEmpty()) return null
 
         val names = missing.joinToString(separator = " and ")
         return "This device's CPU is ARMv8.0 and ARMSX3 requires ARMv8.1 " +
             "(missing " + names + "). No ARMSX3 build can run on it."
+    }
+
+    /**
+     * The ARMv8.1 features this CPU lacks, by name; empty when it can run games (or when the
+     * hwcaps cannot be read, see above). Read once. The UI asks this before setup, so an ARMv8.0
+     * phone is offered remote play only instead of a setup it can never finish.
+     */
+    @JvmStatic
+    val missingCpuFeatures: List<String> by lazy {
+        val caps = kernelHwcap()
+        if (caps == null) {
+            android.util.Log.w("ARMSX3", "CPU check: AT_HWCAP could not be read, not checking")
+            return@lazy emptyList()
+        }
+        android.util.Log.i("ARMSX3", "CPU check: AT_HWCAP=0x" + java.lang.Long.toHexString(caps))
+        buildList {
+            if ((caps and HWCAP_ATOMICS) == 0L) add("LSE atomics")
+            if ((caps and HWCAP_ASIMDRDM) == 0L) add("RDMA")
+        }
     }
 
     // arm64 <linux/auxvec.h> and <asm/hwcap.h>
@@ -114,19 +122,6 @@ object Rpcs3Bridge {
         hwcap
     }.getOrNull()
 
-    /** Toast on the main looper -- Toast.makeText throws on a thread with no Looper. */
-    private fun reportFatal(context: Context, message: String) {
-        runCatching {
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                runCatching {
-                    android.widget.Toast.makeText(
-                        context.applicationContext, message, android.widget.Toast.LENGTH_LONG,
-                    ).show()
-                }
-            }
-        }
-    }
-
     // ---------------------------------------------------------------
     // Lifecycle
     // ---------------------------------------------------------------
@@ -144,10 +139,10 @@ object Rpcs3Bridge {
             val libDir = context.applicationInfo.nativeLibraryDir
             ARMSX3.nativeLibDirectory = libDir
             // Before the dlopen, which is where an unsupported CPU dies with no explanation.
+            // No toast: the app opens on a screen that says this and offers remote play only.
             unsupportedCpuReason()?.let { reason ->
                 unsupportedCpuMessage = reason
                 android.util.Log.e("ARMSX3", reason)
-                reportFatal(context, reason)
                 return
             }
 
