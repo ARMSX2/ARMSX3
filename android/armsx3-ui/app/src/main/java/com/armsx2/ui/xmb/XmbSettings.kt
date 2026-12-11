@@ -97,6 +97,7 @@ fun xmbSettingsItems(controller: XmbController, scope: SettingsScope, serial: St
     }
 
     val performance = categoryTitle(SettingsCategory.Performance)
+    val arcadeTitle = categoryTitle(SettingsCategory.Arcade)
     val patches = categoryTitle(SettingsCategory.Patches)
     val mods = categoryTitle(SettingsCategory.Mods)
     val info = categoryTitle(SettingsCategory.Info)
@@ -109,6 +110,8 @@ fun xmbSettingsItems(controller: XmbController, scope: SettingsScope, serial: St
     ) {
         buildList {
             if (forGame) add(tab(SettingsCategory.Info, info, "tex_bddvd"))
+            // A Namco arcade game's buttons, Always fire and card name (ArcadeTab).
+            if (com.armsx3.ArcadeGames.isArcade(game)) add(tab(SettingsCategory.Arcade, arcadeTitle, "tex_pd"))
             add(tab(SettingsCategory.Performance, performance, "tex_game"))
             add(tab(SettingsCategory.Patches, patches, "tex_update"))
             if (forGame) {

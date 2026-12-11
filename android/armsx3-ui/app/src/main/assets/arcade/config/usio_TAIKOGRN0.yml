@@ -1,0 +1,80 @@
+Player 1:
+  Test: Select
+  Coin: L3
+  Service: R3
+  Enter/Start: Start
+  Up: D-Pad Up
+  Down: D-Pad Down
+  Left: D-Pad Left
+  Right: D-Pad Right
+  Taiko Hit Side Left: L1
+  Taiko Hit Side Right: R1
+  Taiko Hit Center Left: Square
+  Taiko Hit Center Right: Cross
+  Tekken Button 1: Square
+  Tekken Button 2: Triangle
+  Tekken Button 3: Cross
+  Tekken Button 4: Circle
+  Tekken Button 5: R1
+  Card Tapping: Mouse Button 8
+  Gun: Mouse
+Player 2:
+  Test: Select
+  Coin: L3
+  Service: R3
+  Enter/Start: Start
+  Up: D-Pad Up
+  Down: D-Pad Down
+  Left: D-Pad Left
+  Right: D-Pad Right
+  Taiko Hit Side Left: L1
+  Taiko Hit Side Right: R1
+  Taiko Hit Center Left: Square
+  Taiko Hit Center Right: Cross
+  Tekken Button 1: Square
+  Tekken Button 2: Triangle
+  Tekken Button 3: Cross
+  Tekken Button 4: Circle
+  Tekken Button 5: R1
+  Card Tapping: Mouse Button 8
+  Gun: Mouse
+Player 3:
+  Test: Select
+  Coin: L3
+  Service: R3
+  Enter/Start: Cross
+  Up: D-Pad Up
+  Down: D-Pad Down
+  Left: L2
+  Right: Circle
+  Taiko Hit Side Left: Mouse Button 8
+  Taiko Hit Side Right: Mouse Button 8
+  Taiko Hit Center Left: Mouse Button 8
+  Taiko Hit Center Right: Mouse Button 8
+  Tekken Button 1: Triangle
+  Tekken Button 2: L1
+  Tekken Button 3: D-Pad Left
+  Tekken Button 4: D-Pad Left
+  Tekken Button 5: D-Pad Left
+  Card Tapping: Mouse Button 8
+  Gun: Left Stick
+Player 4:
+  Test: Mouse Button 8
+  Coin: Mouse Button 8
+  Service: Mouse Button 8
+  Enter/Start: Mouse Button 8
+  Up: Mouse Button 8
+  Down: Mouse Button 8
+  Left: Mouse Button 8
+  Right: Mouse Button 8
+  Taiko Hit Side Left: Mouse Button 8
+  Taiko Hit Side Right: Mouse Button 8
+  Taiko Hit Center Left: Mouse Button 8
+  Taiko Hit Center Right: Mouse Button 8
+  Tekken Button 1: Mouse Button 8
+  Tekken Button 2: Mouse Button 8
+  Tekken Button 3: Mouse Button 8
+  Tekken Button 4: Mouse Button 8
+  Tekken Button 5: Mouse Button 8
+  Card Tapping: Mouse Button 8
+  Gun: Mouse

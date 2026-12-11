@@ -237,6 +237,8 @@ object Rpcs3Bridge {
         // small files, slow and wasteful on the data folder (an exFAT card gives each a 128 KB
         // cluster), and Android empties this folder itself when the phone runs low on space.
         appContext?.cacheDir?.absolutePath?.let { dir -> runCatching { ARMSX3.instance.setPrivateCacheDir(dir) } }
+        // The Namco arcade settings (I/O board layouts, per-game configs); see ArcadePack.
+        appContext?.let { ctx -> ArcadePack.install(ctx, File(ARMSX3.rootDirectory, "config")) }
         ARMSX3.instance.initialize(ARMSX3.rootDirectory, "00000001", com.armsx2.DeviceTier.socIdentity())
         ARMSX3.initialized = true
 
@@ -352,6 +354,17 @@ object Rpcs3Bridge {
         // bundled revision matches.
         appContext?.let { com.armsx2.Ps3PatchRepo.ensureBundledPatches(it) }
 
+        // A Namco arcade game: its own I/O board backup, the player's Arcade Controls, and Always
+        // fire for the gun games. Each does nothing for any other game. (From cAmSX3 by Psy3d.)
+        if (ArcadeGames.idInPath(target) != null) {
+            appContext?.let { ctx ->
+                val config = File(ARMSX3.rootDirectory, "config")
+                ArcadePack.prepareBoardBackup(ctx, config, target)
+                ArcadeControls.apply(ctx, config, target)
+                AutoFire.arm(ctx, config, target)
+            }
+        }
+
         // Before the core can draw a native overlay. cellSaveData's list is one, and it draws
         // its rows with save.png/new.png -- absent, the load menu a game opens never appeared.
         // Same reasoning as the patches above for doing it here: the config directory exists by
@@ -390,6 +403,10 @@ object Rpcs3Bridge {
         // stopped-notification to the JNI layer; at 100 ms it costs nothing next
         // to a running PS3 emulator.
         stopRequested = false
+        // A fresh boot is never paused. Quitting from the pause menu goes through shutdown()
+        // without resume(), which left this set and kept rumble off for every game booted after
+        // it in the same app session. (Found in cAmSX3 by Psy3d.)
+        paused = false
 
         var settleMs = 0L
         while (!stopRequested && ARMSX3.getState() == EmulatorState.Stopped &&
@@ -563,6 +580,7 @@ object Rpcs3Bridge {
         // it never reports as Stopped, and the app's stop path is synchronous --
         // if boot() is still parked when this returns, Close does nothing.
         stopRequested = true
+        AutoFire.disarm()
         runCatching { ARMSX3.instance.kill() }
         resetPadState()
 
@@ -973,11 +991,15 @@ object Rpcs3Bridge {
      */
     @JvmStatic
     fun saveState(slot: Int): Boolean =
-        runCatching { ARMSX3.instance.saveStateToSlot(slot) }.getOrDefault(false)
+        if (ArcadeGames.running()) false
+        else runCatching { ARMSX3.instance.saveStateToSlot(slot) }.getOrDefault(false)
 
+    // A Namco arcade game is refused on every path (menus, hotkeys, touch buttons): its I/O board
+    // is not in a save state, and loading one ends in an I/O error. (From cAmSX3 by Psy3d.)
     @JvmStatic
     fun loadState(slot: Int): Boolean =
-        runCatching { ARMSX3.instance.loadStateFromSlot(slot) }.getOrDefault(false)
+        if (ArcadeGames.running()) false
+        else runCatching { ARMSX3.instance.loadStateFromSlot(slot) }.getOrDefault(false)
 
     /** Whether this slot holds a state. */
     @JvmStatic
@@ -1823,6 +1845,8 @@ object Rpcs3Bridge {
     // core currently wants and drives the phone's vibrator to match.
 
     private var rumbleThread: Thread? = null
+    /** Under the 5 s chunk after which the Odin 3's vibrator HAL stops a held rumble. */
+    private const val RUMBLE_REFRESH_MS = 3000L
     @Volatile private var rumbleRunning = false
 
     // NativeApp.sRumbleEnabled is the flag, not a copy of it. There used to be a private
@@ -2174,6 +2198,7 @@ object Rpcs3Bridge {
             // The motor we last started, so it can be stopped even if the target has since
             // changed underneath us -- otherwise unplugging a pad mid-rumble leaves it buzzing.
             val active = arrayOfNulls<RumbleTarget>(PadRouter.MAX_PADS)
+            val playedAt = LongArray(PadRouter.MAX_PADS)
             val announced = arrayOfNulls<String>(PadRouter.MAX_PADS)
             while (rumbleRunning) {
                 for (port in 0 until PadRouter.MAX_PADS) {
@@ -2197,7 +2222,15 @@ object Rpcs3Bridge {
                     val wantLarge = if (gated) 0 else large
                     val wantSmall = if (gated) 0 else small
 
-                    if (wantLarge == lastLarge[port] && wantSmall == lastSmall[port]) continue
+                    // A held rumble is sent again every few seconds. Android plays a repeating
+                    // effect as 5 s HAL on() chunks, and the Odin 3's vibrator HAL answers the
+                    // second on() with "already active" after its own 5 s timer has stopped the
+                    // motor, so any rumble held past 5 s went dead (Deadstorm Pirates' cannons).
+                    // A fresh play() gets a clean off/on every time. (Found in cAmSX3 by Psy3d.)
+                    val now = android.os.SystemClock.uptimeMillis()
+                    val unchanged = wantLarge == lastLarge[port] && wantSmall == lastSmall[port]
+                    val holding = wantLarge > 0 || wantSmall > 0
+                    if (unchanged && !(holding && now - playedAt[port] >= RUMBLE_REFRESH_MS)) continue
 
                     runCatching {
                         // Resolved per change, not once at startup: a pad connected mid-session
@@ -2220,6 +2253,7 @@ object Rpcs3Bridge {
                         } else {
                             vib.play(wantLarge, wantSmall)
                             active[port] = vib
+                            playedAt[port] = now
                         }
                     }
                     lastLarge[port] = wantLarge

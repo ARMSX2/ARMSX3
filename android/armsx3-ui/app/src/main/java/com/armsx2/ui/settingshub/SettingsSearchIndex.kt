@@ -242,4 +242,7 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("adv.keyboardType.label", true, SettingsCategory.Advanced),
     SettingsSearchEntry("adv.dateFormat.label", true, SettingsCategory.Advanced),
     SettingsSearchEntry("adv.timeFormat.label", true, SettingsCategory.Advanced),
+    SettingsSearchEntry("arcade.autoFire.label", true, SettingsCategory.Arcade),
+    SettingsSearchEntry("arcade.cardName.label", true, SettingsCategory.Arcade),
+    SettingsSearchEntry("arcade.controls.title", true, SettingsCategory.Arcade),
 )

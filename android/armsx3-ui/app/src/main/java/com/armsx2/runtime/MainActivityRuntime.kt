@@ -3373,6 +3373,19 @@ open class MainActivityRuntime : ComponentActivity() {
                 return true
             }
         }
+        // In a Namco gun game, the right stick click flips Always fire while playing (stage selects in
+        // Dark Escape and Deadstorm Pirates need it off). Swallowed both ways so it never reaches the
+        // pad. (From cAmSX3 by Psy3d.)
+        if (com.armsx3.AutoFire.isInGameToggle(kc) && eState.value == EmuState.RUNNING &&
+            !WindowImpl.overlayVisible.value && !WindowImpl.showLibrary.value
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                com.armsx3.AutoFire.toggleInGame()?.let { on ->
+                    hotkeyToast(com.armsx2.i18n.I18n.get(if (on) "arcade.autoFire.on" else "arcade.autoFire.off"))
+                }
+            }
+            return true
+        }
         // Pressure modifier (hold): while the bound button is down, pressure-capable
         // PS2 buttons report a soft press (see sendKeyAction / TouchControls). Consume
         // it so it's neither forwarded to the PS2 nor fired as a one-shot hotkey.

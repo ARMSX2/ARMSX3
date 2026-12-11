@@ -191,7 +191,8 @@ fun SettingsScreen(
                 it == SettingsCategory.About ||
                     (gameSpecific && it == SettingsCategory.General) ||
                     (!gameSpecific && it == SettingsCategory.Info) ||
-                    (!gameSpecific && it == SettingsCategory.Mods)
+                    (!gameSpecific && it == SettingsCategory.Mods) ||
+                    (it == SettingsCategory.Arcade && !com.armsx3.ArcadeGames.isArcade(scopeGame))
             }
             val current = tabs.indexOf(displayedCategory)
             if (current >= 0 && tabs.isNotEmpty()) {
@@ -271,6 +272,7 @@ fun SettingsScreen(
                     SettingsCategoryBar(
                         selected = displayedCategory,
                         gameSpecific = scopeGame != null,
+                        arcade = com.armsx3.ArcadeGames.isArcade(scopeGame),
                         onSelect = { category ->
                             if (category == SettingsCategory.About) onOpenAbout() else viewModel.selectCategory(category)
                         },
@@ -364,6 +366,7 @@ private fun SettingsPanel(
 private fun SettingsCategoryBar(
     selected: SettingsCategory,
     gameSpecific: Boolean,
+    arcade: Boolean,
     onSelect: (SettingsCategory) -> Unit,
 ) {
     // Row + horizontalScroll (NOT LazyRow): controllerFocusable registers each tab via a
@@ -379,6 +382,8 @@ private fun SettingsCategoryBar(
             // Mods are applied into one title's install folder, so the tab has nothing to
             // act on without a game -- same reasoning as Info.
             (!gameSpecific && it.category == SettingsCategory.Mods) ||
+            // A Namco arcade game's buttons, Always fire and card name: only for those games.
+            (it.category == SettingsCategory.Arcade && !arcade) ||
             (gameSpecific && it.category == SettingsCategory.About)
     }
     Box(Modifier.fillMaxWidth()) {
@@ -441,6 +446,7 @@ private fun SettingsCategoryBar(
 private fun settingsSections() = listOf(
     SettingsSection(SettingsCategory.General, "tab.app", "⌂"),
     SettingsSection(SettingsCategory.Info, "tab.info", "ⓘ"),
+    SettingsSection(SettingsCategory.Arcade, "tab.arcade", "\u25C9"),
     SettingsSection(SettingsCategory.Performance, "tab.performance", "↯"),
     SettingsSection(SettingsCategory.Graphics, "tab.renderer", "◫"),
     SettingsSection(SettingsCategory.Audio, "tab.audio", "♫"),
@@ -461,6 +467,7 @@ internal fun CategoryContent(category: SettingsCategory, viewModel: SettingsView
     when (category) {
         SettingsCategory.General -> AppTab()
         SettingsCategory.Info -> com.armsx2.ui.settings.InfoTab(viewModel.uiState.value.game)
+        SettingsCategory.Arcade -> com.armsx2.ui.settings.ArcadeTab(viewModel.uiState.value.game)
         SettingsCategory.Performance -> PerformanceTab(viewModel.settings)
         SettingsCategory.Graphics -> RendererTab(viewModel.settings)
         SettingsCategory.Audio -> AudioTab(viewModel.settings)
@@ -488,6 +495,7 @@ internal fun CategoryContent(category: SettingsCategory, viewModel: SettingsView
 internal fun categoryTitle(category: SettingsCategory): String = when (category) {
     SettingsCategory.General -> str("tab.app")
     SettingsCategory.Info -> str("tab.info")
+    SettingsCategory.Arcade -> str("tab.arcade")
     SettingsCategory.Performance -> str("tab.performance")
     SettingsCategory.Graphics -> str("tab.renderer")
     SettingsCategory.Audio -> str("tab.audio")

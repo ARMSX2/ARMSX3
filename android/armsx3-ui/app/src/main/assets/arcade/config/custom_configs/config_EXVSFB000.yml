@@ -1,0 +1,11 @@
+Core:
+  LLVM Precompilation: false
+System:
+  Console PSID: 0x00000000000000000000000000000000
+Net:
+  Internet enabled: Connected
+  IP address: 192.168.85.11
+  DNS address: 127.0.0.1
+  IP swap list: "*=127.0.0.1"
+Input/Output:
+  USIO handler mode: Fighting Games

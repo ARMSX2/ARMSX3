@@ -579,7 +579,8 @@ private fun MenuPage(
     onPeek: () -> Unit,
 ) {
     val tabScrollStates = remember {
-        EmulationMenuTab.visible.associateWith {
+        // Every tab, not the visible ones: which are visible changes with the game (arcade games).
+        EmulationMenuTab.entries.associateWith {
             ScrollState(initial = InGameOverlay.menuTabScroll[it.name] ?: 0)
         }
     }
@@ -939,19 +940,22 @@ private fun SessionPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
     // one, which the core reports as it runs; see DiscSection.
     var discCard by remember { mutableStateOf<Boolean?>(null) }
     val canSwap = remember { com.armsx3.Rpcs3Bridge.discSwapState() != 0 }
+    // A Namco arcade board has no disc drive, no toy portal and no save states (its I/O board is
+    // not in a save state), so those are PS3 games' only. (From cAmSX3 by Psy3d.)
+    val arcade = com.armsx3.ArcadeGames.running()
     val actions = buildList {
         add(MenuAction(str("action.resume"), str("action.play"), "▶", Success, key = "resume", action = viewModel::resume))
         add(MenuAction(str("memcard.restart"), str("action.reset"), "↻", null, key = "restart", action = MainActivityRuntime::restart))
-        add(MenuAction(str("action.changeDisc"), str("action.changeDisc.detail"), "⏏", null, key = "changeDisc") {
+        if (!arcade) add(MenuAction(str("action.changeDisc"), str("action.changeDisc.detail"), "⏏", null, key = "changeDisc") {
             discCard = if (discCard == false) null else false
         })
-        if (canSwap) {
+        if (canSwap && !arcade) {
             add(MenuAction(str("action.swapDisc"), str("action.swapDisc.detail"), "⇄", null, key = "swapDisc") {
                 discCard = if (discCard == true) null else true
             })
         }
         // Skylanders, Disney Infinity and LEGO Dimensions figures (ToyPortalPanel)
-        if (onOpenPortal != null) {
+        if (onOpenPortal != null && !arcade) {
             add(MenuAction(str("portal.button"), "Skylanders, Disney Infinity, LEGO Dimensions", "\u25CE", null, key = "portal", action = onOpenPortal))
         }
         add(MenuAction(str("action.close"), MainActivityRuntime.currentGame.value?.title.orEmpty(), "■", Danger, key = "close") {
@@ -1001,7 +1005,7 @@ private fun SessionPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
             } else {
                 androidx.compose.runtime.key(segment) {
                     when (segment) {
-                        CARD_SAVES -> SaveSlotsCard(state, viewModel)
+                        CARD_SAVES -> if (!arcade) SaveSlotsCard(state, viewModel)
                         CARD_SCREEN -> OnScreenCard(state, viewModel)
                     }
                 }
@@ -1697,6 +1701,16 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
 
 @Composable
 private fun ControlsPane(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
+    // Always fire, for the Namco light-gun games (R3 flips it while playing too).
+    val arcadeId = com.armsx3.ArcadeGames.id(MainActivityRuntime.currentGame.value)
+    if (com.armsx3.AutoFire.supports(arcadeId)) {
+        @Suppress("UNUSED_VARIABLE") val fireRevision = com.armsx3.AutoFire.revision.intValue
+        MenuSwitchRow(
+            title = str("arcade.autoFire.label"),
+            checked = com.armsx3.AutoFire.enabled(arcadeId),
+            description = str("arcade.autoFire.description"),
+        ) { com.armsx3.AutoFire.set(arcadeId, it) }
+    }
     MenuSwitchRow(str("pad.onScreenControls.label"), state.touchControlsVisible) {
         viewModel.toggleTouchControls()
     }

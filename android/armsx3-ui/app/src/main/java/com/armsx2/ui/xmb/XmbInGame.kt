@@ -208,13 +208,15 @@ private fun xmbInGameColumns(controller: XmbController, game: GameInfo?): List<X
     }
     // The pause menu's first tab, in its order: the game itself, then the on-screen display, and
     // save states last, as they do not work in every game.
+    // A Namco arcade board has no disc drive, toy portal, trophies or save states (as the pause menu).
+    val arcade = com.armsx3.ArcadeGames.isArcade(game)
     val gameItems = buildList {
         running?.let(::add)
         // Restart has no firmware icon; it is drawn from Quit's ring (XmbFirmware.restartFrom).
         add(XmbNode.Action("ingame.restart", restart, XmbIcon("explore_category_game", "tex_quit#restart", "↻")) { askRestart() })
-        add(xmbDiscNode(swap = false))
-        if (com.armsx3.Rpcs3Bridge.discSwapState() != 0) add(xmbDiscNode(swap = true))
-        if (com.armsx2.input.ToyPortals.menuEnabled()) add(xmbPortalNode(controller))
+        if (!arcade) add(xmbDiscNode(swap = false))
+        if (!arcade && com.armsx3.Rpcs3Bridge.discSwapState() != 0) add(xmbDiscNode(swap = true))
+        if (!arcade && com.armsx2.input.ToyPortals.menuEnabled()) add(xmbPortalNode(controller))
         add(XmbNode.Action("ingame.quit", quit, XmbIcon("explore_category_game", "tex_quit", "■")) { askQuit() })
         add(xmbOnScreenNode())
         // A screenshot of the game, without the XMB: it closes, and the shot is taken a moment later.
@@ -237,8 +239,8 @@ private fun xmbInGameColumns(controller: XmbController, game: GameInfo?): List<X
         add(xmbPauseNode(com.armsx2.ui.emulation.EmulationMenuTab.Controls, "tex_pd", "\ud83c\udfae"))
         add(xmbVoiceChatNode())
         add(xmbCoreSettingsNode(InGameOverlay.settingsScope.value, InGameOverlay.currentSerial.value))
-        add(xmbTrophiesNode(inGame = true))
-        addAll(xmbStateNodes(controller))
+        if (!arcade) add(xmbTrophiesNode(inGame = true))
+        if (!arcade) addAll(xmbStateNodes(controller))
     }
     val gameColumn = XmbColumn(
         key = "game",

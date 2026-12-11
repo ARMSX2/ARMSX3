@@ -2356,6 +2356,30 @@ private fun GameCover(
         if (showBadges && game.extension.equals("PKG", ignoreCase = true)) {
             PackageBadge(Modifier.align(Alignment.BottomStart).padding(5.dp))
         }
+        // A Namco arcade game (System 357/369): it plays with the arcade controls, not the PS3
+        // pad setup, so the tile says what it is. Bottom end, clear of every other badge.
+        if (showBadges && com.armsx3.ArcadeGames.isArcade(game)) {
+            ArcadeBadge(Modifier.align(Alignment.BottomEnd).padding(5.dp))
+        }
+    }
+}
+
+@Composable
+private fun ArcadeBadge(modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = modifier,
+    ) {
+        Text(
+            str("tab.arcade"),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.5.sp,
+            lineHeight = 10.sp,
+        )
     }
 }
 

@@ -50,6 +50,8 @@ sealed interface AppRoute {
 enum class SettingsCategory {
     General,
     Info,
+    // A Namco arcade game's own settings (ArcadeTab); only in an arcade game's settings.
+    Arcade,
     Performance,
     Graphics,
     Audio,

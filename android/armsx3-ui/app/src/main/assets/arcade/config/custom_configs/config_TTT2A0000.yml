@@ -1,0 +1,6 @@
+Core:
+  LLVM Precompilation: false
+Input/Output:
+  USIO handler mode: Fighting Games
+System:
+  Console PSID: 0x00000000000000000000000000000000

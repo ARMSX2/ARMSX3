@@ -58,6 +58,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
          *  filters it. */
         fun shownIn(category: SettingsCategory, forGame: Boolean): Boolean = when (category) {
             SettingsCategory.Info, SettingsCategory.Mods -> forGame
+            // Shown only for an arcade game; the tab row checks which game.
+            SettingsCategory.Arcade -> forGame
             SettingsCategory.About -> !forGame
             else -> true
         }
