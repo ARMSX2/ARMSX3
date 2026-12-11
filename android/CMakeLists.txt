@@ -164,10 +164,10 @@ if(ARMSX3_ENABLE_ZEROFG AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     else()
         FetchContent_Declare(zerofg
             GIT_REPOSITORY https://github.com/hy300leosquizz-ctrl/ZeroFG.git
-            # ZeroFG 1.2.2 (RZ+, x2 to x4, the Advanced VTF Filter, the presenter's latency fixes),
+            # ZeroFG 1.3.0 (RZ+ with HUD S.H.I.E.L.D., Motion R.A.N.G.E. and Clean S.C.O.U.T., x2 to x4),
             # dual-licensed Apache-2.0 OR GPL-2.0-or-later. The commit, not a tag: a tag can be moved to
-            # other code after review.
-            GIT_TAG 7f7774937d338f91ffb383de3efecf30456e181b)
+            # other code after review. ios/core/CMakeLists.txt pins the same commit.
+            GIT_TAG 1e4b887c535d68d94051a9603026d04f60994e0b)
         FetchContent_MakeAvailable(zerofg)
         set(_zerofg_root "${zerofg_SOURCE_DIR}")
     endif()
