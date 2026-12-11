@@ -7,6 +7,7 @@
 // lines in a separate arcade_log.txt; ARMSX3 has one log, so they go there.
 
 #include "Utilities/StrFmt.h"
+#include "Utilities/StrUtil.h"
 #include "util/logs.hpp"
 
 #include <algorithm>
@@ -24,6 +25,11 @@ namespace arcade_log
 		"DE4D00000", "DPSE00000", "RZST00000", "SZAKB0000", "T6AR00000", "T6BR00000",
 		"TTT2A0000", "TTT2U0000", "DBZBR0000", "EXVSFB000", "TAIKOGRN0",
 	};
+
+	inline bool is_game(std::string_view title_id)
+	{
+		return std::find(games.begin(), games.end(), title_id) != games.end();
+	}
 
 	// The arcade game whose folder [path] is in, or empty.
 	inline std::string_view game_in_path(std::string_view path)

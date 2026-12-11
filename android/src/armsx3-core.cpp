@@ -9,6 +9,7 @@
 #include "Crypto/unself.h"
 #include "Crypto/aes.h"
 #include "Crypto/sha1.h"
+#include "Emu/arcade_log.h"
 #include "Emu/Audio/Cubeb/CubebBackend.h"
 #include "Emu/Cell/Modules/cellAudio.h"
 #include "Emu/Cell/Modules/cellSysutilAvc2.h"
@@ -3224,20 +3225,26 @@ extern "C" bool _armsx3_overlayPadData(int port, int digital1, int digital2,
 
   const auto &pressure = g_virtual_pad_pressure[port];
 
-  // Gundam Extreme Vs. Full Boost (EXVSFB000, arcade) plays with the desktop "Gundam" pad profile:
-  // the left stick is the arcade lever (it presses the D-pad and reads as no stick), and R3 also
-  // presses R2, for player 2's controller as well. (Arcade support ported from cAmSX3 by Psy3d.)
-  if ((port == 0 || port == 1) && Emu.GetTitleID() == "EXVSFB000") {
+  // Namco arcade games read their stick through the I/O board as four switches, which usio.yml puts
+  // on the D-pad; Android's analog sticks never reach those bindings. So in the arcade games that
+  // are not gun games (Tekken, TTT2, Dragon Ball, Gundam, Taiko), the left stick also presses the
+  // D-pad, on both players' controllers, like an arcade lever.
+  // Gundam Extreme Vs. Full Boost goes further, as the desktop "Gundam" pad profile does: the stick
+  // then reads as centred, and R3 presses R2. (Arcade support ported from cAmSX3 by Psy3d.)
+  if ((port == 0 || port == 1) && g_cfg.io.usio_mode != usio_handler_mode::shooter_games &&
+      arcade_log::is_game(Emu.GetTitleID())) {
     constexpr int lever_threshold = 64; // stick values are 0..255, 128 = centre
     if (leftStickX < 128 - lever_threshold) digital1 |= CELL_PAD_CTRL_LEFT;
     if (leftStickX > 128 + lever_threshold) digital1 |= CELL_PAD_CTRL_RIGHT;
     if (leftStickY < 128 - lever_threshold) digital1 |= CELL_PAD_CTRL_UP;
     if (leftStickY > 128 + lever_threshold) digital1 |= CELL_PAD_CTRL_DOWN;
-    leftStickX = 128;
-    leftStickY = 128;
-    if (digital1 & CELL_PAD_CTRL_R3) {
-      digital1 &= ~CELL_PAD_CTRL_R3;
-      digital2 |= CELL_PAD_CTRL_R2;
+    if (Emu.GetTitleID() == "EXVSFB000") {
+      leftStickX = 128;
+      leftStickY = 128;
+      if (digital1 & CELL_PAD_CTRL_R3) {
+        digital1 &= ~CELL_PAD_CTRL_R3;
+        digital2 |= CELL_PAD_CTRL_R2;
+      }
     }
   }
 
