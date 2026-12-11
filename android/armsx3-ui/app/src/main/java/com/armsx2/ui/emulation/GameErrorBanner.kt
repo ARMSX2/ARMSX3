@@ -54,9 +54,24 @@ object GameErrorNotice {
      */
     const val DRIVER_HINT = "\u0000driver-hint"
 
+    /**
+     * Not RPCS3's reason but ours: a write failed because the storage is full (errno 28). RPCS3 says
+     * only "Verification failed" on its first line; the errno is on the next, and the game then
+     * freezes with nothing to tell the user why (Persona 5 on a full SD card, 12-11). The game's own
+     * write (sys_fs_*: its saves, its install cache) and ARMSX3's (caches) get different words.
+     */
+    const val STORAGE_FULL_GAME = "\u0000storage-full-game"
+    const val STORAGE_FULL_CACHE = "\u0000storage-full-cache"
+
+    private fun storageFull(error: String): String? = when {
+        "errno=28" !in error && "No space left on device" !in error -> null
+        "sys_fs_" in error -> STORAGE_FULL_GAME
+        else -> STORAGE_FULL_CACHE
+    }
+
     /** With what the core gave (Rpcs3Bridge.takeGameError). On the main thread. */
     fun show(error: String) {
-        val line = error.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: return
+        val line = storageFull(error) ?: error.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: return
         // XMB mode tells it in the console's dialog, which plays the console's error sound itself.
         if ((reason.value == null || reason.value == DRIVER_HINT) && !com.armsx2.ui.xmb.XmbMode.active.value) MenuSfx.play(MenuSfx.Event.POPUP_OPEN)
         reason.value = line
@@ -70,11 +85,14 @@ object GameErrorNotice {
     }
 
     /** The I18n key of the title for [reason]. */
-    fun titleKey(reason: String?): String =
-        if (reason == DRIVER_HINT) "game.driverHint.title" else "game.error.title"
+    fun titleKey(reason: String?): String = when (reason) {
+        DRIVER_HINT -> "game.driverHint.title"
+        STORAGE_FULL_GAME, STORAGE_FULL_CACHE -> "game.error.storageFull.title"
+        else -> "game.error.title"
+    }
 
-    /** The line under ours: RPCS3's reason, or nothing for the driver notice. */
-    fun detail(reason: String?): String? = reason?.takeIf { it != DRIVER_HINT }
+    /** The line under ours: RPCS3's reason, or nothing for the notices that are our own words. */
+    fun detail(reason: String?): String? = reason?.takeIf { !it.startsWith('\u0000') }
 
     fun clear() {
         reason.value = null
@@ -84,6 +102,8 @@ object GameErrorNotice {
     fun explanationKey(reason: String?): String = when {
         reason == null -> "game.error.other"
         reason == DRIVER_HINT -> "game.driverHint.body"
+        reason == STORAGE_FULL_GAME -> "game.error.storageFull.game"
+        reason == STORAGE_FULL_CACHE -> "game.error.storageFull.cache"
         "RPCN" in reason -> "game.error.rpcn"
         // A GPU driver that caps how much vertex data one draw can read (VKVertexBuffers.cpp,
         // throw_vertex_view_limit). Old Mali drivers: a Mali-G76 on r26p0 stopped at the first screen.
