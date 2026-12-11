@@ -9,6 +9,8 @@
 #include "Utilities/StrFmt.h"
 #include "util/logs.hpp"
 
+#include <algorithm>
+#include <array>
 #include <mutex>
 #include <set>
 #include <string>
@@ -16,6 +18,25 @@
 
 namespace arcade_log
 {
+	// The Namco System 357/369 games, by the title ID their folder is named after.
+	inline constexpr std::array<std::string_view, 11> games
+	{
+		"DE4D00000", "DPSE00000", "RZST00000", "SZAKB0000", "T6AR00000", "T6BR00000",
+		"TTT2A0000", "TTT2U0000", "DBZBR0000", "EXVSFB000", "TAIKOGRN0",
+	};
+
+	// The arcade game whose folder [path] is in, or empty.
+	inline std::string_view game_in_path(std::string_view path)
+	{
+		const std::string p = fmt::replace_all(std::string(path), "\\", "/");
+		for (std::string_view id : games)
+		{
+			if (p.find(fmt::format("/%s/", id)) != umax)
+				return id;
+		}
+		return {};
+	}
+
 	inline logs::channel& channel()
 	{
 		static logs::channel ch("Arcade");

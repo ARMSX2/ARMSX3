@@ -737,19 +737,10 @@ void Emulator::Init()
 			{"TAIKOGRN0", "268411060021", "0b9a", "0c03"},
 		}};
 
-		static constexpr std::array<std::string_view, 11> arcade_games
-		{
-			"DE4D00000", "DPSE00000", "RZST00000", "SZAKB0000", "T6AR00000", "T6BR00000",
-			"TTT2A0000", "TTT2U0000", "DBZBR0000", "EXVSFB000", "TAIKOGRN0",
-		};
-
+		const std::string_view arcade_id = arcade_log::game_in_path(m_path);
 		const std::string boot_path = fmt::replace_all(m_path, "\\", "/");
-		const auto booted_id = std::find_if(arcade_games.begin(), arcade_games.end(), [&](std::string_view id)
-		{
-			return boot_path.find(fmt::format("/%s/", id)) != umax;
-		});
 
-		if (!boot_path.empty() && booted_id != arcade_games.end())
+		if (!arcade_id.empty())
 		{
 			const auto has_entries = [](const std::string& dir)
 			{
@@ -792,7 +783,7 @@ void Emulator::Init()
 			}
 
 			g_cfg_vfs.dev_usb.set_map(std::move(usb_map));
-			arcade_log::write(fmt::format("%s boots with the arcade USB keys", *booted_id));
+			arcade_log::write(fmt::format("%s boots with the arcade USB keys", arcade_id));
 		}
 	}
 

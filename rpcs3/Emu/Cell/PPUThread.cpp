@@ -18,6 +18,7 @@
 #include "Emu/android_app_state.h"
 #include "Emu/system_utils.hpp"
 #include "Emu/System.h"
+#include "Emu/arcade_log.h"
 #include "PPUThread.h"
 #include "PPUInterpreter.h"
 #include "PPUAnalyser.h"
@@ -6005,7 +6006,13 @@ extern void ppu_initialize()
 	}
 
 	// Avoid compilation if main's cache exists or it is a standalone SELF with no PARAM.SFO
-	if (compile_main && g_cfg.core.llvm_precompilation && !Emu.GetTitleID().empty() && !Emu.IsChildProcess())
+	// Namco arcade games keep every board revision, test and update build in USRDIR (Tekken 6
+	// ships 41 executables) and run only one, so compile just what runs, as it loads.
+	if (compile_main && g_cfg.core.llvm_precompilation && !Emu.GetTitleID().empty() && !Emu.IsChildProcess() && !arcade_log::game_in_path(Emu.GetBoot()).empty())
+	{
+		ppu_log.notice("Arcade game: skipping precompilation of the other executables in its folder");
+	}
+	else if (compile_main && g_cfg.core.llvm_precompilation && !Emu.GetTitleID().empty() && !Emu.IsChildProcess())
 	{
 		// Try to add all related directories
 		const std::set<std::string> dirs = Emu.GetGameDirs();
