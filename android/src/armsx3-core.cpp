@@ -3226,8 +3226,8 @@ extern "C" bool _armsx3_overlayPadData(int port, int digital1, int digital2,
 
   // Gundam Extreme Vs. Full Boost (EXVSFB000, arcade) plays with the desktop "Gundam" pad profile:
   // the left stick is the arcade lever (it presses the D-pad and reads as no stick), and R3 also
-  // presses R2. (Arcade support ported from cAmSX3 by Psy3d.)
-  if (port == 0 && Emu.GetTitleID() == "EXVSFB000") {
+  // presses R2, for player 2's controller as well. (Arcade support ported from cAmSX3 by Psy3d.)
+  if ((port == 0 || port == 1) && Emu.GetTitleID() == "EXVSFB000") {
     constexpr int lever_threshold = 64; // stick values are 0..255, 128 = centre
     if (leftStickX < 128 - lever_threshold) digital1 |= CELL_PAD_CTRL_LEFT;
     if (leftStickX > 128 + lever_threshold) digital1 |= CELL_PAD_CTRL_RIGHT;
@@ -7347,9 +7347,20 @@ extern "C" int _armsx3_getPadRumble(int port) {
   // is slot 1: slot 1 gets the strongest request of any slot, and each recoil kick stays on for at
   // least 150 ms (cellPad.cpp), so one shorter than the app's poll interval is still felt.
   // (Arcade support ported from cAmSX3 by Psy3d.)
-  if (port == 0 && g_cfg.io.usio_mode == usio_handler_mode::shooter_games) {
-    for (const auto &other : g_virtual_pads) {
-      if (!other || other == pad || other->m_vibrate_motors.size() < 2) {
+  // With a second controller in slot 2, player 2's gun reads it (usio.cpp), so player 2's recoil
+  // (slot 4) goes to slot 2 and slot 1 keeps player 1's. Razing Storm has one gun.
+  if (g_cfg.io.usio_mode == usio_handler_mode::shooter_games && (port == 0 || port == 1)) {
+    const bool second_gun = Emu.GetTitleID() != "RZST00000" && g_virtual_pads.size() > 3 &&
+                            g_virtual_pads[1] && (g_virtual_pads[1]->m_port_status & CELL_PAD_STATUS_CONNECTED);
+    if (port == 1 && !second_gun) {
+      return (large << 8) | small;
+    }
+    // The slots whose recoil this controller feels besides its own.
+    const auto mine = [&](u32 i) { return port == 0 ? !(second_gun && (i == 1 || i == 3)) : i == 3; };
+
+    for (u32 i = 0; i < g_virtual_pads.size(); i++) {
+      const auto &other = g_virtual_pads[i];
+      if (!other || other == pad || !mine(i) || other->m_vibrate_motors.size() < 2) {
         continue;
       }
       large = std::max(large, static_cast<int>(config.get_large_motor_speed(other->m_vibrate_motors)));
@@ -7357,7 +7368,7 @@ extern "C" int _armsx3_getPadRumble(int port) {
     }
 
     for (u32 i = 0; i < g_virtual_pads.size(); i++) {
-      const u32 held = cams_held_rumble(i);
+      const u32 held = (i == static_cast<u32>(port) || mine(i)) ? cams_held_rumble(i) : 0;
       if (!held) {
         continue;
       }

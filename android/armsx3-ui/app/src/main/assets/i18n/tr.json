@@ -1679,5 +1679,9 @@
  "arcade.opUp": "Operatör menüsü: yukarı",
  "arcade.opDown": "Operatör menüsü: aşağı",
  "arcade.fire": "Ateş",
- "arcade.pedal": "Pedal"
+ "arcade.pedal": "Pedal",
+ "arcade.controls.player1": "1. oyuncu kontrolleri",
+ "arcade.controls.player2": "2. oyuncu kontrolleri",
+ "arcade.controls.p2Help": "2. oyuncu ikinci kontrolcüyle oynar. Her kontrol, burada değiştirene kadar 1. oyuncununkiyle aynıdır.",
+ "arcade.controls.gunHelp": "İkinci bir kontrolcü 2. oyuncunun silahını 1. oyuncuyla aynı düzende kullanır. Tek kontrolcüyle 2. oyuncu aşağıdaki 2. oyuncu tuşlarını kullanır."
 }

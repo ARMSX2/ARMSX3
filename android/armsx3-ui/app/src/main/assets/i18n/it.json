@@ -1679,5 +1679,9 @@
  "arcade.opUp": "Menu operatore: su",
  "arcade.opDown": "Menu operatore: giù",
  "arcade.fire": "Fuoco",
- "arcade.pedal": "Pedale"
+ "arcade.pedal": "Pedale",
+ "arcade.controls.player1": "Comandi giocatore 1",
+ "arcade.controls.player2": "Comandi giocatore 2",
+ "arcade.controls.p2Help": "Il giocatore 2 gioca con il secondo controller. Ogni comando è uguale a quello del giocatore 1 finché non lo cambi qui.",
+ "arcade.controls.gunHelp": "Un secondo controller usa la pistola del giocatore 2, con la stessa disposizione del giocatore 1. Con un solo controller, il giocatore 2 usa i tasti del giocatore 2 qui sotto."
 }

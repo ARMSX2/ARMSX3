@@ -1679,5 +1679,9 @@
  "arcade.opUp": "운영자 메뉴: 위",
  "arcade.opDown": "운영자 메뉴: 아래",
  "arcade.fire": "사격",
- "arcade.pedal": "페달"
+ "arcade.pedal": "페달",
+ "arcade.controls.player1": "플레이어 1 조작",
+ "arcade.controls.player2": "플레이어 2 조작",
+ "arcade.controls.p2Help": "플레이어 2는 두 번째 컨트롤러로 플레이합니다. 여기서 바꾸기 전까지 각 조작은 플레이어 1과 같습니다.",
+ "arcade.controls.gunHelp": "두 번째 컨트롤러로 플레이어 2의 총을 조작하며, 배치는 플레이어 1과 같습니다. 컨트롤러가 하나뿐이면 플레이어 2는 아래의 플레이어 2 버튼을 사용합니다."
 }

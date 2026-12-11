@@ -1679,5 +1679,9 @@
  "arcade.opUp": "Betreibermenü: hoch",
  "arcade.opDown": "Betreibermenü: runter",
  "arcade.fire": "Feuer",
- "arcade.pedal": "Pedal"
+ "arcade.pedal": "Pedal",
+ "arcade.controls.player1": "Steuerung Spieler 1",
+ "arcade.controls.player2": "Steuerung Spieler 2",
+ "arcade.controls.p2Help": "Spieler 2 spielt mit dem zweiten Controller. Jede Taste entspricht der von Spieler 1, bis du sie hier änderst.",
+ "arcade.controls.gunHelp": "Ein zweiter Controller steuert die Waffe von Spieler 2, mit derselben Belegung wie Spieler 1. Mit einem Controller nutzt Spieler 2 die Spieler-2-Tasten unten."
 }

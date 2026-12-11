@@ -73,47 +73,75 @@ fun ArcadeTab(scopeGame: GameInfo?) {
             CardNameRow(game, id)
         }
 
-        CollapsibleSection(str("arcade.controls.title"), initiallyExpanded = true) {
-            HelpText(str("arcade.controls.help"))
-            val options = ArcadeControls.BUTTONS
-            controls.actions.forEach { action ->
+        val options = ArcadeControls.BUTTONS
+        // One row per control. A player 2 row's default is player 1's choice, so it says so.
+        val rows: @Composable (List<ArcadeControls.Action>, String) -> Unit = { actions, defaultText ->
+            actions.forEach { action ->
                 val current = ArcadeControls.override(id, action.key)
                 val shipped = ArcadeControls.shippedLabel(context, id, action)
                 val index = if (current == null) 0 else options.indexOfFirst { it.first == current } + 1
                 androidx.compose.runtime.key(id, action.key) {
                     SegmentedRow(
                         label = action.label,
-                        options = listOf(str("arcade.controls.default").format(shipped)) + options.map { ArcadeControls.label(it.first) },
+                        options = listOf(defaultText.format(shipped)) + options.map { ArcadeControls.label(it.first) },
                         selectedIndex = index,
                         notDefault = current != null,
+                        // Player 1's and player 2's rows share labels.
+                        controllerKey = "arcade:${action.key}",
                         onChange = { i ->
                             ArcadeControls.set(id, action.key, if (i == 0) null else options[i - 1].first)
                         },
                     )
                 }
             }
-            if (ArcadeControls.hasOverrides(id)) {
-                val reset = { ArcadeControls.reset(id) }
-                Surface(
-                    onClick = reset,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                        .controllerFocusable("arcade.controls.reset", RoundedCornerShape(22.dp), onConfirm = reset),
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
-                ) {
-                    Text(
-                        str("arcade.controls.reset"),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                    )
-                }
+        }
+        val player2 = ArcadeControls.player2(controls)
+        // Razing Storm has one gun: its second USIO player is the pedal.
+        val twoGuns = AutoFire.supports(id) && !id.equals("RZST00000", ignoreCase = true)
+
+        CollapsibleSection(
+            str(if (player2.isEmpty()) "arcade.controls.title" else "arcade.controls.player1"),
+            initiallyExpanded = true,
+        ) {
+            HelpText(str("arcade.controls.help"))
+            // The gun games: a second controller is player 2's gun, laid out like player 1's.
+            if (twoGuns) HelpText(str("arcade.controls.gunHelp"))
+            rows(controls.actions, str("arcade.controls.default"))
+            if (player2.isEmpty()) ResetLayout(id)
+        }
+        if (player2.isNotEmpty()) {
+            CollapsibleSection(str("arcade.controls.player2"), initiallyExpanded = false) {
+                HelpText(str("arcade.controls.p2Help"))
+                rows(player2, str("arcade.controls.default"))
+                ResetLayout(id)
             }
         }
+    }
+}
+
+/** Back to the shipped layout, for every player; shown once there is something to reset. */
+@Composable
+private fun ResetLayout(id: String) {
+    @Suppress("UNUSED_VARIABLE") val revision = ArcadeControls.revision.intValue
+    if (!ArcadeControls.hasOverrides(id)) return
+    val reset = { ArcadeControls.reset(id) }
+    Surface(
+        onClick = reset,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .controllerFocusable("arcade.controls.reset", RoundedCornerShape(22.dp), onConfirm = reset),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
+    ) {
+        Text(
+            str("arcade.controls.reset"),
+            color = MaterialTheme.colorScheme.primary,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+        )
     }
 }
 

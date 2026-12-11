@@ -1679,5 +1679,9 @@
  "arcade.opUp": "Menu operatora: w górę",
  "arcade.opDown": "Menu operatora: w dół",
  "arcade.fire": "Strzał",
- "arcade.pedal": "Pedał"
+ "arcade.pedal": "Pedał",
+ "arcade.controls.player1": "Sterowanie gracza 1",
+ "arcade.controls.player2": "Sterowanie gracza 2",
+ "arcade.controls.p2Help": "Gracz 2 gra na drugim kontrolerze. Każdy przycisk jest taki sam jak u gracza 1, dopóki go tu nie zmienisz.",
+ "arcade.controls.gunHelp": "Drugi kontroler obsługuje broń gracza 2 z takim samym układem jak gracz 1. Z jednym kontrolerem gracz 2 używa przycisków gracza 2 poniżej."
 }

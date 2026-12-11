@@ -1679,5 +1679,9 @@
  "arcade.opUp": "營運選單：上",
  "arcade.opDown": "營運選單：下",
  "arcade.fire": "射擊",
- "arcade.pedal": "踏板"
+ "arcade.pedal": "踏板",
+ "arcade.controls.player1": "玩家 1 操作",
+ "arcade.controls.player2": "玩家 2 操作",
+ "arcade.controls.p2Help": "玩家 2 使用第二個手把。在此處變更之前，每個操作都與玩家 1 相同。",
+ "arcade.controls.gunHelp": "第二個手把可操作玩家 2 的槍，按鍵配置與玩家 1 相同。只有一個手把時，玩家 2 使用下方的玩家 2 按鍵。"
 }

@@ -1679,5 +1679,9 @@
  "arcade.opUp": "オペレーターメニュー: 上",
  "arcade.opDown": "オペレーターメニュー: 下",
  "arcade.fire": "射撃",
- "arcade.pedal": "ペダル"
+ "arcade.pedal": "ペダル",
+ "arcade.controls.player1": "プレイヤー1の操作",
+ "arcade.controls.player2": "プレイヤー2の操作",
+ "arcade.controls.p2Help": "プレイヤー2は2台目のコントローラーで遊びます。ここで変更するまで、各操作はプレイヤー1と同じです。",
+ "arcade.controls.gunHelp": "2台目のコントローラーでプレイヤー2の銃を操作できます。配置はプレイヤー1と同じです。コントローラーが1台のときは、プレイヤー2は下のプレイヤー2用ボタンを使います。"
 }

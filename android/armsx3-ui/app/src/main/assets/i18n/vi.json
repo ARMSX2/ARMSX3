@@ -1679,5 +1679,9 @@
  "arcade.opUp": "Menu vận hành: lên",
  "arcade.opDown": "Menu vận hành: xuống",
  "arcade.fire": "Bắn",
- "arcade.pedal": "Bàn đạp"
+ "arcade.pedal": "Bàn đạp",
+ "arcade.controls.player1": "Điều khiển người chơi 1",
+ "arcade.controls.player2": "Điều khiển người chơi 2",
+ "arcade.controls.p2Help": "Người chơi 2 dùng tay cầm thứ hai. Mỗi nút giống người chơi 1 cho đến khi bạn đổi ở đây.",
+ "arcade.controls.gunHelp": "Tay cầm thứ hai điều khiển súng của người chơi 2, bố trí giống người chơi 1. Khi chỉ có một tay cầm, người chơi 2 dùng các nút người chơi 2 bên dưới."
 }

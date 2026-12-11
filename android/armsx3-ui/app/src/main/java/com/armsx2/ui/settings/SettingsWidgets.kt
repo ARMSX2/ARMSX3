@@ -1294,6 +1294,8 @@ fun SegmentedRow(
     selectedIndex: Int,
     description: String? = null,
     notDefault: Boolean = false,
+    /** Names the row for controller navigation; two rows with the same label need different ones. */
+    controllerKey: String = label,
     onChange: (Int) -> Unit,
 ) {
     com.armsx2.ui.xmb.LocalXmbCollector.current?.let { c ->
@@ -1311,7 +1313,7 @@ fun SegmentedRow(
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f), RoundedCornerShape(22.dp))
             .controllerFocusable(
-                controllerId = "segmented:$label",
+                controllerId = "segmented:$controllerKey",
                 onConfirm = {
                     if (options.isNotEmpty())
                         emit((selectedIndex + 1).floorMod(options.size))

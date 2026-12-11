@@ -1679,5 +1679,9 @@
  "arcade.opUp": "Menu operator: atas",
  "arcade.opDown": "Menu operator: bawah",
  "arcade.fire": "Tembak",
- "arcade.pedal": "Pedal"
+ "arcade.pedal": "Pedal",
+ "arcade.controls.player1": "Kontrol pemain 1",
+ "arcade.controls.player2": "Kontrol pemain 2",
+ "arcade.controls.p2Help": "Pemain 2 bermain dengan kontroler kedua. Setiap kontrol sama dengan pemain 1 sampai kamu mengubahnya di sini.",
+ "arcade.controls.gunHelp": "Kontroler kedua memainkan senjata pemain 2 dengan tata letak yang sama seperti pemain 1. Dengan satu kontroler, pemain 2 memakai tombol pemain 2 di bawah."
 }

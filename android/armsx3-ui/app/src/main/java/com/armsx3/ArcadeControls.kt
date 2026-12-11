@@ -50,12 +50,14 @@ object ArcadeControls {
         val label: String get() = I18n.get(textKey).let { if (number != null) it.format(number) else it }
     }
 
-    data class Game(val id: String, val name: String, val actions: List<Action>)
+    /** [twoPlayer]: player 2 is the second controller and gets controls of its own ([player2]). */
+    data class Game(val id: String, val name: String, val actions: List<Action>, val twoPlayer: Boolean = false)
 
     // Bumped on every change so the settings screen redraws.
     val revision = mutableIntStateOf(0)
 
     private fun both(fn: String) = listOf(Target(1, fn), Target(2, fn))
+    private fun p1(fn: String) = listOf(Target(1, fn))
     private fun gunCab(fn: String) = listOf(Target(1, fn), Target(3, fn))
 
     private fun cabinet(players: (String) -> List<Target>) = listOf(
@@ -64,41 +66,48 @@ object ArcadeControls {
         Action("service", "arcade.service", players("Service")),
     )
 
+    /** A two-player cabinet: each player has a coin slot; Test and Service are the operator's. */
+    private fun twoPlayerCabinet() = listOf(
+        Action("coin", "arcade.coin", p1("Coin")),
+        Action("test", "arcade.test", both("Test")),
+        Action("service", "arcade.service", both("Service")),
+    )
+
     /** [kind] is "stick", "lever" or "menu": arcade.stick.up and so on. */
     private fun dirs(kind: String) = listOf(
-        Action("up", "arcade.$kind.up", both("Up")),
-        Action("down", "arcade.$kind.down", both("Down")),
-        Action("left", "arcade.$kind.left", both("Left")),
-        Action("right", "arcade.$kind.right", both("Right")),
+        Action("up", "arcade.$kind.up", p1("Up")),
+        Action("down", "arcade.$kind.down", p1("Down")),
+        Action("left", "arcade.$kind.left", p1("Left")),
+        Action("right", "arcade.$kind.right", p1("Right")),
     )
 
     private val fighter: List<Action> =
-        listOf(Action("start", "arcade.start", both("Enter/Start"))) + dirs("stick") +
-            (1..5).map { Action("b$it", "arcade.button", both("Tekken Button $it"), number = it) } + cabinet(::both)
+        listOf(Action("start", "arcade.start", p1("Enter/Start"))) + dirs("stick") +
+            (1..5).map { Action("b$it", "arcade.button", p1("Tekken Button $it"), number = it) } + twoPlayerCabinet()
 
     private val dbz: List<Action> =
-        listOf(Action("start", "arcade.start", both("Enter/Start"))) + dirs("stick") +
-            (1..5).map { Action("b$it", "arcade.button", both("Tekken Button $it"), number = it) } +
-            Action("card", "arcade.cardTap", both("Card Tapping")) + cabinet(::both)
+        listOf(Action("start", "arcade.start", p1("Enter/Start"))) + dirs("stick") +
+            (1..5).map { Action("b$it", "arcade.button", p1("Tekken Button $it"), number = it) } +
+            Action("card", "arcade.cardTap", p1("Card Tapping")) + twoPlayerCabinet()
 
     private val gundam: List<Action> = listOf(
-        Action("start", "arcade.start", both("Enter/Start")),
+        Action("start", "arcade.start", p1("Enter/Start")),
     ) + dirs("lever") + listOf(
-        Action("shoot", "arcade.shoot", both("Tekken Button 1")),
-        Action("melee", "arcade.melee", both("Tekken Button 2")),
-        Action("search", "arcade.search", both("Tekken Button 3")),
-        Action("costume", "arcade.costume", both("Tekken Button 4")),
-        Action("jump", "arcade.jump", both("Tekken Button 5")),
-        Action("card", "arcade.cardTap", both("Card Tapping")),
-    ) + cabinet(::both)
+        Action("shoot", "arcade.shoot", p1("Tekken Button 1")),
+        Action("melee", "arcade.melee", p1("Tekken Button 2")),
+        Action("search", "arcade.search", p1("Tekken Button 3")),
+        Action("costume", "arcade.costume", p1("Tekken Button 4")),
+        Action("jump", "arcade.jump", p1("Tekken Button 5")),
+        Action("card", "arcade.cardTap", p1("Card Tapping")),
+    ) + twoPlayerCabinet()
 
     private val taiko: List<Action> = listOf(
-        Action("donL", "arcade.donLeft", both("Taiko Hit Center Left")),
-        Action("donR", "arcade.donRight", both("Taiko Hit Center Right")),
-        Action("kaL", "arcade.kaLeft", both("Taiko Hit Side Left")),
-        Action("kaR", "arcade.kaRight", both("Taiko Hit Side Right")),
-        Action("start", "arcade.start", both("Enter/Start")),
-    ) + dirs("menu") + cabinet(::both)
+        Action("donL", "arcade.donLeft", p1("Taiko Hit Center Left")),
+        Action("donR", "arcade.donRight", p1("Taiko Hit Center Right")),
+        Action("kaL", "arcade.kaLeft", p1("Taiko Hit Side Left")),
+        Action("kaR", "arcade.kaRight", p1("Taiko Hit Side Right")),
+        Action("start", "arcade.start", p1("Enter/Start")),
+    ) + dirs("menu") + twoPlayerCabinet()
 
     // Gun games read the guns as USIO players 3 (1P) and 4 (2P); see usio.yml.
     private fun gun(extra: List<Action> = emptyList()): List<Action> = listOf(
@@ -123,13 +132,13 @@ object ArcadeControls {
     ) + cabinet(::gunCab)
 
     val games: List<Game> = listOf(
-        Game("T6AR00000", ArcadeGames.names.getValue("T6AR00000"), fighter),
-        Game("T6BR00000", ArcadeGames.names.getValue("T6BR00000"), fighter),
-        Game("TTT2A0000", ArcadeGames.names.getValue("TTT2A0000"), fighter),
-        Game("TTT2U0000", ArcadeGames.names.getValue("TTT2U0000"), fighter),
-        Game("DBZBR0000", ArcadeGames.names.getValue("DBZBR0000"), dbz),
-        Game("EXVSFB000", ArcadeGames.names.getValue("EXVSFB000"), gundam),
-        Game("TAIKOGRN0", ArcadeGames.names.getValue("TAIKOGRN0"), taiko),
+        Game("T6AR00000", ArcadeGames.names.getValue("T6AR00000"), fighter, twoPlayer = true),
+        Game("T6BR00000", ArcadeGames.names.getValue("T6BR00000"), fighter, twoPlayer = true),
+        Game("TTT2A0000", ArcadeGames.names.getValue("TTT2A0000"), fighter, twoPlayer = true),
+        Game("TTT2U0000", ArcadeGames.names.getValue("TTT2U0000"), fighter, twoPlayer = true),
+        Game("DBZBR0000", ArcadeGames.names.getValue("DBZBR0000"), dbz, twoPlayer = true),
+        Game("EXVSFB000", ArcadeGames.names.getValue("EXVSFB000"), gundam, twoPlayer = true),
+        Game("TAIKOGRN0", ArcadeGames.names.getValue("TAIKOGRN0"), taiko, twoPlayer = true),
         Game("DE4D00000", ArcadeGames.names.getValue("DE4D00000"), gun(listOf(Action("mode3d", "arcade.mode3d", listOf(Target(3, "Tekken Button 1")))))),
         Game("DPSE00000", ArcadeGames.names.getValue("DPSE00000"), gun()),
         Game("SZAKB0000", ArcadeGames.names.getValue("SZAKB0000"), gun()),
@@ -137,6 +146,21 @@ object ArcadeControls {
     )
 
     fun game(id: String?): Game? = games.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
+    private const val P2 = "p2."
+
+    /** Player 2's own copies of [g]'s player 1 controls (key "p2.<key>"); empty for a one-player game.
+     *  Each follows player 1's choice until player 2 has one of its own. */
+    fun player2(g: Game): List<Action> =
+        if (!g.twoPlayer) emptyList()
+        else g.actions.filter { a -> a.targets.all { it.player == 1 } }
+            .map { a -> a.copy(key = P2 + a.key, targets = a.targets.map { it.copy(player = 2) }) }
+
+    private fun allActions(g: Game) = g.actions + player2(g)
+
+    /** The player 1 control a player 2 copy follows, or null. */
+    private fun followed(g: Game, actionKey: String): Action? =
+        if (!actionKey.startsWith(P2)) null else g.actions.firstOrNull { it.key == actionKey.removePrefix(P2) }
 
     // --- the player's choices (prefs) ---
 
@@ -146,7 +170,7 @@ object ArcadeControls {
         MainActivityRuntime.prefs.getString(prefKey(gameId, actionKey), null)
 
     fun hasOverrides(gameId: String): Boolean =
-        game(gameId)?.actions?.any { override(gameId, it.key) != null } == true
+        game(gameId)?.let { g -> allActions(g).any { override(gameId, it.key) != null } } == true
 
     fun set(gameId: String, actionKey: String, button: String?) {
         MainActivityRuntime.prefs.edit {
@@ -157,7 +181,7 @@ object ArcadeControls {
 
     fun reset(gameId: String) {
         val g = game(gameId) ?: return
-        MainActivityRuntime.prefs.edit { g.actions.forEach { remove(prefKey(gameId, it.key)) } }
+        MainActivityRuntime.prefs.edit { allActions(g).forEach { remove(prefKey(gameId, it.key)) } }
         revision.intValue++
     }
 
@@ -192,8 +216,10 @@ object ArcadeControls {
             parse(text)
         }
 
-    /** What an action is on in the shipped layout, e.g. "LT / X / A". */
+    /** What an action is on by default, e.g. "LT / X / A": the shipped layout, or for a player 2
+     *  control, player 1's choice when there is one. */
     fun shippedLabel(context: Context, gameId: String, action: Action): String {
+        game(gameId)?.let { g -> followed(g, action.key) }?.let { p1 -> override(gameId, p1.key)?.let { return label(it) } }
         val t = action.targets.first()
         val player = shippedLayout(context, gameId).firstOrNull { it.first == "Player ${t.player}" }?.second ?: return "?"
         val bound = listOfNotNull(player[t.function], player["${t.function} 2"], player["${t.function} 3"])
@@ -204,8 +230,10 @@ object ArcadeControls {
 
     /** The pad button (yml name) an action is on now: the player's choice, else the shipped one. Null when unbound. */
     fun boundButton(context: Context, gameId: String, actionKey: String): String? {
-        val action = game(gameId)?.actions?.firstOrNull { it.key == actionKey } ?: return null
+        val g = game(gameId) ?: return null
+        val action = allActions(g).firstOrNull { it.key == actionKey } ?: return null
         override(gameId, actionKey)?.let { return it.takeIf { b -> b != NONE } }
+        followed(g, actionKey)?.let { p1 -> override(gameId, p1.key)?.let { return it.takeIf { b -> b != NONE } } }
         val t = action.targets.first()
         val player = runCatching { shippedLayout(context, gameId) }.getOrNull()
             ?.firstOrNull { it.first == "Player ${t.player}" }?.second ?: return null
@@ -232,10 +260,13 @@ object ArcadeControls {
             }
             val layout = shippedLayout(context, g.id).map { (name, keys) -> name to LinkedHashMap(keys) }
             val changed = mutableListOf<String>()
-            g.actions.forEach { action ->
+            // Player 1's choices first; player 2's own copies then replace what they follow.
+            allActions(g).forEach { action ->
                 val button = override(g.id, action.key) ?: return@forEach
-                changed += "${action.label}=${label(button)}"
-                action.targets.forEach { t ->
+                changed += "${if (action.key.startsWith(P2)) "P2 " else ""}${action.label}=${label(button)}"
+                // A player 1 choice is player 2's too until player 2 picks its own.
+                val follower = player2(g).firstOrNull { it.key == P2 + action.key }?.takeIf { override(g.id, it.key) == null }
+                (action.targets + follower?.targets.orEmpty()).forEach { t ->
                     val player = layout.firstOrNull { it.first == "Player ${t.player}" }?.second ?: return@forEach
                     player[t.function] = button
                     player["${t.function} 2"] = NONE

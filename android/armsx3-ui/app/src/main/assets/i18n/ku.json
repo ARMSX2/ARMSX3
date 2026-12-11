@@ -1679,5 +1679,9 @@
  "arcade.opUp": "Menuya operator: jor",
  "arcade.opDown": "Menuya operator: jêr",
  "arcade.fire": "Teqandin",
- "arcade.pedal": "Pedal"
+ "arcade.pedal": "Pedal",
+ "arcade.controls.player1": "Kontrolên lîstikvan 1",
+ "arcade.controls.player2": "Kontrolên lîstikvan 2",
+ "arcade.controls.p2Help": "Lîstikvan 2 bi kontrolera duyem dilîze. Her kontrol wek ya lîstikvan 1 e heta ku tu li vir biguherînî.",
+ "arcade.controls.gunHelp": "Kontrolera duyem çeka lîstikvan 2 bi heman rêzkirina lîstikvan 1 bi rê ve dibe. Bi yek kontrolerê, lîstikvan 2 bişkokên lîstikvan 2 yên li jêr bikar tîne."
 }

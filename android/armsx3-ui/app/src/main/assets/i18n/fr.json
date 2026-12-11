@@ -1679,5 +1679,9 @@
  "arcade.opUp": "Menu opérateur : haut",
  "arcade.opDown": "Menu opérateur : bas",
  "arcade.fire": "Tir",
- "arcade.pedal": "Pédale"
+ "arcade.pedal": "Pédale",
+ "arcade.controls.player1": "Commandes du joueur 1",
+ "arcade.controls.player2": "Commandes du joueur 2",
+ "arcade.controls.p2Help": "Le joueur 2 joue avec la deuxième manette. Chaque commande reprend celle du joueur 1 tant que vous ne la changez pas ici.",
+ "arcade.controls.gunHelp": "Une deuxième manette contrôle le pistolet du joueur 2, avec la même disposition que le joueur 1. Avec une seule manette, le joueur 2 utilise les boutons du joueur 2 ci-dessous."
 }

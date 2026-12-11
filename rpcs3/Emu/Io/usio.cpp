@@ -7,6 +7,7 @@
 #include "Emu/Io/usio_config.h"
 #include "Emu/IdManager.h"
 #include "Emu/system_config.h"
+#include "Emu/System.h"
 
 LOG_CHANNEL(usio_log, "USIO");
 
@@ -316,6 +317,15 @@ void usb_device_usio::translate_input_taiko()
 	std::memcpy(response.data() + 16, &m_io_status[0].coin_counter, sizeof(u16));
 }
 
+// Arcade: a second controller is driving pad slot 2 during a two-gun Namco game.
+bool arcade_second_gun_controller(pad_thread* handler)
+{
+	if (!handler || g_cfg.io.usio_mode != usio_handler_mode::shooter_games || Emu.GetTitleID() == "RZST00000")
+		return false;
+	const auto& pads = handler->GetPads();
+	return pads.size() > 1 && pads[1] && pads[1]->is_connected() && !pads[1]->is_copilot();
+}
+
 void usb_device_usio::translate_input_tekken()
 {
 	std::lock_guard lock(pad::g_pad_mutex);
@@ -341,7 +351,19 @@ void usb_device_usio::translate_input_tekken()
 		const usz io_index = player / 2;
 		auto& status = m_io_status[io_index];
 		auto& input = digital_input[io_index];
-		const auto& cfg = ::at32(g_cfg_usio.players, player);
+
+		// Arcade (from cAmSX3 by Psy3d): which pad slot feeds this USIO player. The desktop setups for the Namco gun games
+		// (Dark Escape, Deadstorm, Sailor Zombie, Razing Storm) put the one physical pad into pad slots
+		// 3 AND 4 and leave slots 1 and 2 empty. Android feeds the controller (or the touch overlay)
+		// into pad slot 1, so in Shooter Games mode USIO players 3 and 4 both read pad slot 1 (usio.yml
+		// gives them different sticks/triggers) and players 1 and 2 read nothing. Fighting stays 1:1.
+		// With a second controller in pad slot 2, player 2's gun (USIO player 4) reads it instead,
+		// with player 1's gun layout, so each player has a controller of their own. Razing Storm keeps
+		// slot 1: its USIO player 4 is player 1's pedal, not a second gun.
+		const bool shooter = g_cfg.io.usio_mode == usio_handler_mode::shooter_games;
+		const bool second_gun = shooter && player == 3 && arcade_second_gun_controller(handler);
+		const usz pad_number = !shooter ? player : second_gun ? usz{1} : (player >= 2 ? usz{0} : umax);
+		const auto& cfg = ::at32(g_cfg_usio.players, second_gun ? usz{2} : player);
 
 		const auto input_callback = [&](const auto& value, bool& /*abort*/)
 			{
@@ -445,14 +467,6 @@ void usb_device_usio::translate_input_tekken()
 			std::memcpy(response.data() - io_index * 0x80 + 0x100 + 41 + player_index * sizeof(s16), &status.vital_sensors[player_index], sizeof(s8));
 			std::memcpy(response.data() - io_index * 0x80 + 0x100 + 48, &status.wheel_rotation, sizeof(s8));
 		};
-
-		// Arcade (from cAmSX3 by Psy3d): which pad slot feeds this USIO player. The desktop setups for the Namco gun games
-		// (Dark Escape, Deadstorm, Sailor Zombie, Razing Storm) put the one physical pad into pad slots
-		// 3 AND 4 and leave slots 1 and 2 empty. Android feeds the controller (or the touch overlay)
-		// into pad slot 1, so in Shooter Games mode USIO players 3 and 4 both read pad slot 1 (usio.yml
-		// gives them different sticks/triggers) and players 1 and 2 read nothing. Fighting stays 1:1.
-		const bool shooter = g_cfg.io.usio_mode == usio_handler_mode::shooter_games;
-		const usz pad_number = !shooter ? player : (player >= 2 ? usz{0} : umax);
 
 		if (pad_number == umax)
 		{
