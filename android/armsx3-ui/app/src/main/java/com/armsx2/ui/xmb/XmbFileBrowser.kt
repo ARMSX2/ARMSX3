@@ -1,13 +1,10 @@
 package com.armsx2.ui.xmb
 
+import com.armsx2.ui.common.directoryCompat
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.os.storage.StorageManager
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,15 +37,14 @@ import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import com.armsx2.BuildConfig
 import com.armsx2.i18n.str
-import com.armsx2.ui.common.SystemPickers
 import com.armsx2.ui.common.canBrowse
+import com.armsx2.ui.common.rememberAllFilesRequest
 import com.armsx2.ui.common.defaultBrowseRoot
 import com.armsx2.ui.settings.SettingsControllerNav
 import com.armsx2.ui.settings.controllerFocusable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The XMB's own way to files and folders, in place of the system's pickers: [pick] opens ARMSX3's
@@ -89,27 +85,12 @@ internal class XmbPicker(private val controller: XmbController, private val ask:
 
 @Composable
 internal fun rememberXmbPicker(controller: XmbController): XmbPicker {
-    val context = LocalContext.current
-    // What to open once All files access has been answered: the browser, else the system picker.
-    val pending = remember { AtomicReference<Pair<() -> Unit, () -> Unit>?>(null) }
-    val allFiles = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        val (open, otherwise) = pending.getAndSet(null) ?: return@rememberLauncherForActivityResult
-        if (canBrowse()) open() else otherwise()
-    }
-    return remember(controller) {
+    val requestAllFiles = rememberAllFilesRequest()
+    return remember(controller, requestAllFiles) {
         XmbPicker(controller) { open, otherwise ->
             when {
                 canBrowse() -> open()
-                BuildConfig.STORAGE_ALL_FILES -> {
-                    pending.set(open to otherwise)
-                    SystemPickers.launchWithFallback(
-                        allFiles,
-                        Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")),
-                    ) {
-                        pending.set(null)
-                        otherwise()
-                    }
-                }
+                BuildConfig.STORAGE_ALL_FILES -> requestAllFiles { if (canBrowse()) open() else otherwise() }
                 else -> otherwise()
             }
         }
@@ -264,7 +245,7 @@ private fun rowId(f: File) = "xmb.browse.${f.path}"
 private fun storage(context: Context): List<Pair<String, File>> {
     val sm = context.getSystemService(StorageManager::class.java) ?: return emptyList()
     return sm.storageVolumes.filter { it.state == Environment.MEDIA_MOUNTED }.mapNotNull { v ->
-        v.directory?.takeIf { it.canRead() }?.let { v.getDescription(context) to it }
+        v.directoryCompat()?.takeIf { it.canRead() }?.let { v.getDescription(context) to it }
     }
 }
 

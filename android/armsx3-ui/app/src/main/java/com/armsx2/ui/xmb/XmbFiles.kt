@@ -1,5 +1,6 @@
 package com.armsx2.ui.xmb
 
+import com.armsx2.ui.common.directoryCompat
 import android.content.Context
 import android.os.storage.StorageManager
 import java.io.File
@@ -12,7 +13,7 @@ object XmbFiles {
     /** Each storage the app can read by path (internal, an SD card, a USB drive) under the name Android gives it. */
     fun roots(context: Context): List<Pair<String, File>> = runCatching {
         context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { volume ->
-            val dir = volume.directory?.takeIf { it.canRead() } ?: return@mapNotNull null
+            val dir = volume.directoryCompat()?.takeIf { it.canRead() } ?: return@mapNotNull null
             volume.getDescription(context) to dir
         }
     }.getOrDefault(emptyList())

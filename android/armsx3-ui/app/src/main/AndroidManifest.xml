@@ -31,8 +31,10 @@
          between packets (Android requires this permission for any Wi-Fi lock). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Android 10 only: on the github build this, with requestLegacyExternalStorage, is what All
+         files access is from Android 11 (ui/common/AllFilesAccess.kt). -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28"
+        android:maxSdkVersion="29"
         tools:ignore="ScopedStorage" />
 
     <!-- All-files access, so ARMSX3 can browse storage IN-APP (firmware, games)

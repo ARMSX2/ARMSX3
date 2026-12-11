@@ -2,8 +2,6 @@ package com.armsx2.data.library
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
 import android.os.ParcelFileDescriptor
 import androidx.core.content.edit
 import androidx.core.net.toUri
@@ -1421,8 +1419,7 @@ class GameLibraryRepository(private val context: Context) {
             }
     }
 
-    private fun canUseRawStorage(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+    private fun canUseRawStorage(): Boolean = com.armsx2.ui.common.AllFilesAccess.granted(context)
 
     data class CachedLibrary(val key: String?, val games: List<GameInfo>)
 

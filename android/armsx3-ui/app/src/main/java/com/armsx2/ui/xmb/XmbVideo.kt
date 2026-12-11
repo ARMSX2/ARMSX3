@@ -1,5 +1,6 @@
 package com.armsx2.ui.xmb
 
+import com.armsx2.ui.common.directoryCompat
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -222,7 +223,7 @@ object XmbVideos {
     fun volumes(context: Context): List<Volume> {
         val sm = context.getSystemService(StorageManager::class.java) ?: return emptyList()
         return sm.storageVolumes.filter { it.isRemovable && it.state == android.os.Environment.MEDIA_MOUNTED }.map { v ->
-            val dir = v.directory
+            val dir = v.directoryCompat()
             val description = v.getDescription(context)
             Volume(
                 title = description,
@@ -411,7 +412,8 @@ fun xmbVideoColumn(controller: XmbController, shown: Boolean = false): XmbColumn
         }
     }
     // A USB drive or a card going in or out shows at once, as the console's USB device does.
-    DisposableEffect(Unit) {
+    // Android 11+: Android 10 has no volume callback, and its list catches up when the column is shown.
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) DisposableEffect(Unit) {
         val sm = context.getSystemService(StorageManager::class.java)
         val callback = object : StorageManager.StorageVolumeCallback() {
             override fun onStateChanged(volume: android.os.storage.StorageVolume) {

@@ -1946,8 +1946,7 @@ open class MainActivityRuntime : ComponentActivity() {
                 .filter { it.isReadPermission }
                 .map { it.uri.toString() }
                 .toHashSet()
-            val allFiles = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                android.os.Environment.isExternalStorageManager()
+            val allFiles = com.armsx2.ui.common.AllFilesAccess.granted(context)
             // R+ scoped storage: a /storage path is only TRULY readable with all-files.
             // File.canRead() FALSE-POSITIVES there — it returns true for a path whose
             // contents scoped storage then refuses to list — which silently defeated this

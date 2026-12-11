@@ -294,7 +294,7 @@ class EmulationSurface(context: Context) :
                     Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                     Surface.CHANGE_FRAME_RATE_ALWAYS,
                 )
-            } else {
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 @Suppress("DEPRECATION")
                 holder.surface.setFrameRate(max.refreshRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
             }

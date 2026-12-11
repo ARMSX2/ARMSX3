@@ -141,17 +141,8 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = viewModel()) {
     // which is a different app on top of ours and is where Android is most
     // likely to destroy this Activity.
     var showFirmwareBrowser by remember { mutableStateOf(false) }
-    val firmwarePermLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { if (com.armsx2.ui.common.canBrowse()) showFirmwareBrowser = true }
-
-    val allFilesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
-            android.os.Environment.isExternalStorageManager()
-        ) {
-            customFolderPicker()
-        }
-    }
+    // All files access (Android 11+) or the storage permission (Android 10), github build only.
+    val requestAllFiles = com.armsx2.ui.common.rememberAllFilesRequest()
     val onCustomStorage: () -> Unit = {
         // STORAGE_ALL_FILES is false on the Play build, where MANAGE_EXTERNAL_STORAGE is not in
         // the manifest at all. Sending someone to the all-files settings screen there hands them
@@ -162,20 +153,9 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = viewModel()) {
         // screen opens, it is the permission inside it that cannot be granted, so a catch around
         // launch() never fires.
         if (com.armsx2.BuildConfig.STORAGE_ALL_FILES &&
-            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
-            !android.os.Environment.isExternalStorageManager()
+            !com.armsx2.ui.common.AllFilesAccess.granted(context)
         ) {
-            val manageIntent = android.content.Intent(
-                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                android.net.Uri.parse("package:${context.packageName}"),
-            )
-            // launchWithFallback, not runCatching: MainActivityRuntime now catches a missing screen
-            // itself, so the exception that used to bring up the general screen never arrives.
-            com.armsx2.ui.common.SystemPickers.launchWithFallback(allFilesLauncher, manageIntent) {
-                allFilesLauncher.launch(
-                    android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
-                )
-            }
+            requestAllFiles { granted -> if (granted) customFolderPicker() }
         } else {
             customFolderPicker()
         }
@@ -248,7 +228,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = viewModel()) {
                                 WizardPage(page, state, viewModel, biosPicker = {
                                     openFirmwarePicker(
                                         context, { showFirmwareBrowser = true },
-                                        firmwarePermLauncher, biosPicker, biosFilePicker,
+                                        requestAllFiles, biosPicker, biosFilePicker,
                                     )
                                 }, folderPicker = folderPicker, onCustomStorage = onCustomStorage)
                             }
@@ -291,7 +271,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = viewModel()) {
                             WizardPage(page, state, viewModel, biosPicker = {
                                 openFirmwarePicker(
                                     context, { showFirmwareBrowser = true },
-                                    firmwarePermLauncher, biosPicker, biosFilePicker,
+                                    requestAllFiles, biosPicker, biosFilePicker,
                                 )
                             }, folderPicker = folderPicker, onCustomStorage = onCustomStorage)
                         }
@@ -862,7 +842,7 @@ private fun NavigationBar(
 private fun openFirmwarePicker(
     context: android.content.Context,
     showBrowser: () -> Unit,
-    permLauncher: androidx.activity.result.ActivityResultLauncher<android.content.Intent>,
+    requestAllFiles: ((Boolean) -> Unit) -> Unit,
     safPicker: androidx.activity.result.ActivityResultLauncher<android.net.Uri?>,
     filePicker: androidx.activity.result.ActivityResultLauncher<Array<String>>,
 ) {
@@ -880,20 +860,9 @@ private fun openFirmwarePicker(
         return
     }
 
-    if (com.armsx2.BuildConfig.STORAGE_ALL_FILES &&
-        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
-    ) {
-        val intent = android.content.Intent(
-            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-            android.net.Uri.parse("package:${context.packageName}"),
-        )
-        // As above: the activity catches a missing screen, so the fallback has to be armed rather
-        // than waiting on an exception.
-        com.armsx2.ui.common.SystemPickers.launchWithFallback(permLauncher, intent) {
-            safPicker.launch(null)
-        }
-        return
+    // Ask, then browse in-app; if access is still missing (declined, or a ROM without the
+    // settings screen), the system picker always works.
+    requestAllFiles {
+        if (com.armsx2.ui.common.canBrowse()) showBrowser() else safPicker.launch(null)
     }
-
-    safPicker.launch(null)
 }

@@ -88,7 +88,8 @@ fun rememberFolderPicker(
     val system = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let(onTree)
     }
-    val allFiles = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+    val requestAllFiles = rememberAllFilesRequest()
+    val afterRequest: (Boolean) -> Unit = {
         if (canBrowse()) {
             browsing = true
         } else {
@@ -112,18 +113,7 @@ fun rememberFolderPicker(
         SystemPickers.launchWithFallback(system, null) {
             when {
                 canBrowse() -> browsing = true
-                BuildConfig.STORAGE_ALL_FILES && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-                    SystemPickers.launchWithFallback(
-                        allFiles,
-                        Intent(
-                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            Uri.parse("package:${context.packageName}"),
-                        ),
-                    ) {
-                        // Some ROMs have only the general screen. If that is missing as well, the
-                        // activity's catch tells the user.
-                        allFiles.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                    }
+                BuildConfig.STORAGE_ALL_FILES -> requestAllFiles(afterRequest)
                 else ->
                     Toast.makeText(context, I18n.get("browse.noSystemPicker"), Toast.LENGTH_LONG).show()
             }

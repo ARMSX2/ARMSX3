@@ -20,7 +20,12 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
 
-    <application>
+    <!-- Android 10's version of the same: the storage permission (WRITE_EXTERNAL_STORAGE is in the
+         main manifest, up to API 29) with legacy external storage, which Android 10 honours. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
+    <application android:requestLegacyExternalStorage="true">
         <!-- Hands the downloaded update APK to the system package installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"

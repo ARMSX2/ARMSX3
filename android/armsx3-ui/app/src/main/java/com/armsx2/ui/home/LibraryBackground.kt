@@ -1,5 +1,6 @@
 package com.armsx2.ui.home
 
+import com.armsx2.ui.common.directoryCompat
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -586,7 +587,7 @@ object LibraryBackground {
         if (lookedForThemes) return emptyList()
         lookedForThemes = true
         val missing = saved.value.filter(::lacksXmbAssets)
-        if (missing.isEmpty() || !android.os.Environment.isExternalStorageManager()) return emptyList()
+        if (missing.isEmpty() || !com.armsx2.ui.common.AllFilesAccess.granted(context)) return emptyList()
         val files = themeFiles(context)
         val titles = files.associateWith { f -> runCatching { withFile(f, P3tTheme::name) }.getOrNull() }
         val restored = ArrayList<Saved>()
@@ -637,7 +638,7 @@ object LibraryBackground {
     /** The .p3t files in [THEME_FOLDERS] on every storage volume. Blocking. */
     private fun themeFiles(context: Context): List<File> {
         val roots = context.getSystemService(android.os.storage.StorageManager::class.java)
-            ?.storageVolumes?.mapNotNull { it.directory }.orEmpty()
+            ?.storageVolumes?.mapNotNull { it.directoryCompat() }.orEmpty()
         val found = ArrayList<File>()
         var seen = 0
         fun walk(dir: File, depth: Int) {

@@ -3,6 +3,7 @@ package com.armsx3
 import android.content.Context
 import android.os.Build
 import android.os.PerformanceHintManager
+import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,14 +53,21 @@ object AdpfHinter {
         }
     }
 
+    // Only ever has a session on Android 12+ (setEnabled returns before that).
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun closeSession() {
+        runCatching { session?.close() }
+    }
+
     fun stop() {
         job?.cancel()
         job = null
-        runCatching { session?.close() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) closeSession()
         session = null
         sessionTid = 0
     }
 
+    @RequiresApi(Build.VERSION_CODES.S)
     private fun tick(manager: PerformanceHintManager) {
         val periodNs = ARMSX3.instance.getFramePeriodNs()
         val workNs = ARMSX3.instance.getFrameWorkNs()
