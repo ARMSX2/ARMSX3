@@ -97,36 +97,22 @@ set_source_files_properties("${_armsx3_zerofg_adapter}"
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # On iOS, ZeroFG frame generation, built as android/CMakeLists.txt builds it: the pinned engine and
-# the repository's portable host kit, which runs the presenter on ZeroFG's own device B. The kit is
-# Android-only upstream, so zerofg-apple.patch is applied to a copy of it: on MoltenVK the frames
-# cross to device B as Metal textures and every wait is a Metal shared event.
+# the repository's portable host kit, which runs the presenter on ZeroFG's own device B. Since
+# ZeroFG 3ed50ec (J1coding's Apple path, once ios/core/zerofg-apple.patch) the kit has its own iOS
+# path: on MoltenVK the frames cross to device B as Metal textures and every wait is a Metal shared
+# event. So the pinned commit is built as it is, no patch.
 if(IOS)
     target_sources(rpcs3_emu PRIVATE "${CMAKE_SOURCE_DIR}/rpcs3/Emu/RSX/VK/ZeroFG/VKZeroFGLog.cpp")
 
     include(FetchContent)
-    # Fetched only: the patched copy below is what gets built.
+    # Fetched only: the add_subdirectory calls below build it.
     FetchContent_Declare(armsx3_zerofg
         GIT_REPOSITORY https://github.com/hy300leosquizz-ctrl/ZeroFG.git
-        # The commit android/CMakeLists.txt pins (ZeroFG 1.2.2). Move both together.
-        GIT_TAG 7f7774937d338f91ffb383de3efecf30456e181b
+        # The commit android/CMakeLists.txt pins (ZeroFG 1.3.0). Move both together.
+        GIT_TAG 1e4b887c535d68d94051a9603026d04f60994e0b
         SOURCE_SUBDIR fetch-only)
     FetchContent_MakeAvailable(armsx3_zerofg)
-    set(_armsx3_zerofg_patch "${CMAKE_CURRENT_SOURCE_DIR}/zerofg-apple.patch")
-    file(SHA256 "${_armsx3_zerofg_patch}" _armsx3_zerofg_patch_hash)
-    set(_armsx3_zerofg_root "${CMAKE_BINARY_DIR}/zerofg-apple")
-    if(NOT EXISTS "${_armsx3_zerofg_root}/.patched-${_armsx3_zerofg_patch_hash}")
-        file(REMOVE_RECURSE "${_armsx3_zerofg_root}")
-        file(COPY "${armsx3_zerofg_SOURCE_DIR}/" DESTINATION "${_armsx3_zerofg_root}" PATTERN ".git" EXCLUDE)
-        execute_process(
-            COMMAND patch -s -N -F 0 -p1 -d "${_armsx3_zerofg_root}" -i "${_armsx3_zerofg_patch}"
-            RESULT_VARIABLE _armsx3_zerofg_patch_rc)
-        if(NOT _armsx3_zerofg_patch_rc EQUAL 0)
-            message(FATAL_ERROR "ios/core/zerofg-apple.patch no longer applies to the pinned ZeroFG "
-                "(patch exit ${_armsx3_zerofg_patch_rc}). Refresh the patch for the new commit.")
-        endif()
-        file(TOUCH "${_armsx3_zerofg_root}/.patched-${_armsx3_zerofg_patch_hash}")
-    endif()
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_armsx3_zerofg_patch}")
+    set(_armsx3_zerofg_root "${armsx3_zerofg_SOURCE_DIR}")
 
     set(ZEROFG_VULKAN_HEADERS_DIR "${ARMSX3_MOLTENVK_INCLUDE_DIR}" CACHE PATH "" FORCE)
     set(ZEROFG_HOST_VULKAN_HEADERS_DIR "${ARMSX3_MOLTENVK_INCLUDE_DIR}" CACHE PATH "" FORCE)

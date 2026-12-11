@@ -2934,7 +2934,7 @@ namespace VKZeroFG
 			result.completion_owner_stats = context.owner_stats;
 			result.submit_time_ns = NowNs();
 #if defined(__APPLE__) && TARGET_OS_IPHONE
-			// The timeline point above is the completion the presenter observes (zerofg-apple.patch).
+			// The timeline point above is the completion the presenter observes (ZeroFG's Apple path in host/presenter).
 			result.acquire_fence_exported = true;
 			return true;
 #else
