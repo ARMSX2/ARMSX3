@@ -446,7 +446,19 @@ void usb_device_usio::translate_input_tekken()
 			std::memcpy(response.data() - io_index * 0x80 + 0x100 + 48, &status.wheel_rotation, sizeof(s8));
 		};
 
-		if (const auto& pad = ::at32(handler->GetPads(), player); pad->is_connected() && !pad->is_copilot())
+		// Arcade (from cAmSX3 by Psy3d): which pad slot feeds this USIO player. The desktop setups for the Namco gun games
+		// (Dark Escape, Deadstorm, Sailor Zombie, Razing Storm) put the one physical pad into pad slots
+		// 3 AND 4 and leave slots 1 and 2 empty. Android feeds the controller (or the touch overlay)
+		// into pad slot 1, so in Shooter Games mode USIO players 3 and 4 both read pad slot 1 (usio.yml
+		// gives them different sticks/triggers) and players 1 and 2 read nothing. Fighting stays 1:1.
+		const bool shooter = g_cfg.io.usio_mode == usio_handler_mode::shooter_games;
+		const usz pad_number = !shooter ? player : (player >= 2 ? usz{0} : umax);
+
+		if (pad_number == umax)
+		{
+			// Nothing plugged into this slot (idle gun).
+		}
+		else if (const auto& pad = ::at32(handler->GetPads(), pad_number); pad->is_connected() && !pad->is_copilot())
 		{
 			cfg->handle_input(pad, false, input_callback);
 
@@ -513,6 +525,7 @@ void usb_device_usio::translate_input_tekken()
 	std::memcpy(response.data(), &digital_input_lm, sizeof(u16));
 
 	response[2] = 0b00010000; // DIP switches, 8 in total
+
 }
 
 void usb_device_usio::emulate_card_reader(std::vector<u8>& buf, u16 reg)
@@ -832,8 +845,14 @@ void usb_device_usio::interrupt_transfer(u32 buf_size, u8* buf, u32 endpoint, Us
 	}
 	case usio_endpoint::response_in:
 	{
-		const u32 size = std::min(buf_size, static_cast<u32>(response.size() - response_seek));
-		memcpy(buf, response.data() + response_seek, size);
+		// Arcade (from cAmSX3 by Psy3d): response_seek is a function static, so it outlives the device and carries the
+		// last session's offset into a new boot whose response is still empty. Unchecked, the
+		// subtraction wrapped and memcpy read from response.data() (null) + seek: a SIGSEGV on
+		// the game's first board read (seen booting Dark Escape on Android, 2026-12-05).
+		const u32 avail = response_seek < response.size() ? static_cast<u32>(response.size() - response_seek) : 0;
+		const u32 size = std::min(buf_size, avail);
+		if (size)
+			memcpy(buf, response.data() + response_seek, size);
 		response_seek += size;
 		transfer->expected_count = size;
 		break;

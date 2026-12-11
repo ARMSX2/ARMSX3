@@ -3,6 +3,8 @@
 #include "Emu/Memory/vm_ptr.h"
 #include "Emu/System.h"
 #include "Emu/VFS.h"
+#include "Emu/vfs_config.h"
+#include "Emu/arcade_log.h"
 #include "Emu/IdManager.h"
 
 #include "Crypto/unedat.h"
@@ -456,9 +458,65 @@ static void disarm_exitspawn_restart()
 }
 
 #endif
+
+// Arcade (from cAmSX3 by Psy3d): Tekken 6 / Bloodline Rebellion BOOT_202.SELF checks the USB key with a one-shot usbmem
+// thread that races the libusbd attach. When it wins, it starts BOOT.SELF with
+// "game idpath=/dev_usbNNN/USBID.DAT usbid=<serial> usbnum=1 tid=..."; when it loses (often on a
+// phone) it passes only "game tid=..." and the game later shows USB KEY ERROR : NOT FOUND, although
+// the key is plugged in. If the key arguments are missing and the game's key is mounted, add them.
+static void arcade_fix_tekken6_key_args(std::vector<std::string>& argv)
+{
+	if (argv.empty() || !argv[0].ends_with("/USRDIR/BOOT.SELF"))
+		return;
+
+	u16 want_pid = 0;
+	if (argv[0].find("/T6AR00000/") != umax)
+		want_pid = 0x0026;
+	else if (argv[0].find("/T6BR00000/") != umax)
+		want_pid = 0x0027;
+	else
+		return;
+
+	if (std::find(argv.begin(), argv.end(), "game") == argv.end())
+		return;
+
+	for (const auto& arg : argv)
+	{
+		if (arg.starts_with("usbid=") || arg.starts_with("idpath="))
+			return;
+	}
+
+	for (const auto& [key, info] : g_cfg_vfs.dev_usb.get_map())
+	{
+		const auto [vid, pid] = info.get_usb_ids();
+		if (vid != 0x0693 || pid != want_pid || info.serial.empty())
+			continue;
+
+		const std::string idpath = key + "/USBID.DAT";
+		if (!fs::is_file(vfs::get(idpath)))
+		{
+			arcade_log::write(fmt::format("USB: Tekken 6 key check failed and %s is missing - cannot fix the boot arguments", idpath));
+			return;
+		}
+
+		auto pos = std::find_if(argv.begin(), argv.end(), [](const std::string& a) { return a.starts_with("tid="); });
+		pos = argv.insert(pos, "idpath=" + idpath);
+		pos = argv.insert(pos + 1, "usbid=" + info.serial);
+		argv.insert(pos + 1, "usbnum=1");
+
+		sys_process.warning("Arcade: added Tekken 6 USB key arguments (idpath=%s usbid=%s usbnum=1)", idpath, info.serial);
+		arcade_log::write(fmt::format("USB: Tekken 6 key check lost its race - added the key arguments for BOOT.SELF (idpath=%s usbid=%s)", idpath, info.serial));
+		return;
+	}
+
+	arcade_log::write("USB: Tekken 6 key check failed and no matching key is configured in vfs.yml");
+}
+
 void lv2_exitspawn(ppu_thread& ppu, std::vector<std::string>& argv, std::vector<std::string>& envp, std::vector<u8>& data)
 {
 	ppu.state += cpu_flag::wait;
+
+	arcade_fix_tekken6_key_args(argv);
 
 	// sys_sm_shutdown
 	const bool is_real_reboot = (ppu.gpr[11] == 379);

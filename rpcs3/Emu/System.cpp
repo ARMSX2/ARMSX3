@@ -16,6 +16,7 @@
 #include "Emu/perf_meter.hpp"
 #include "Emu/perf_monitor.hpp"
 #include "Emu/vfs_config.h"
+#include "Emu/arcade_log.h"
 #include "Emu/IPC_config.h"
 #include "Emu/savestate_utils.hpp"
 #include "Emu/cache_utils.hpp"
@@ -707,6 +708,94 @@ void Emulator::Init()
 	g_cfg_vfs.load();
 	sys_log.notice("Using VFS config:\n%s", g_cfg_vfs.to_string());
 
+	// Namco System 357/369 arcade games read a USB key (dongle) and check it by USB IDs and serial.
+	// When one of them boots, /dev_usb000-007 become the eight keys, for this boot only: every other
+	// game keeps the USB folders vfs.yml gives it. TTT2 Unlimited reads TTT2's key and Gundam borrows
+	// one of the others, so all eight are offered whichever game boots.
+	//
+	// A key is a folder: <emulator dir>/usb_keys/<ID>/ (the app fills it from the game's own DONGLE
+	// folder), or the booted game's own <ID>/DONGLE/ when that one holds data (games write to their
+	// keys) or the usb_keys copy is missing.
+	//
+	// Arcade support ported from cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3), where vfs.yml
+	// carried these keys for every game.
+	{
+		struct arcade_key
+		{
+			std::string_view id, serial, vid, pid;
+		};
+
+		static constexpr std::array<arcade_key, 8> arcade_keys
+		{{
+			{"DE4D00000", "268611070717", "0b9a", "0c00"},
+			{"T6AR00000", "76C0D0000001", "0693", "0026"},
+			{"T6BR00000", "026450800000", "0693", "0027"},
+			{"RZST00000", "026391000000", "0693", "0030"},
+			{"SZAKB0000", "271711000000", "0b9a", "0c10"},
+			{"DBZBR0000", "267210030110", "0b9a", "0c02"},
+			{"TTT2A0000", "267910000000", "0b9a", "0c04"},
+			{"TAIKOGRN0", "268411060021", "0b9a", "0c03"},
+		}};
+
+		static constexpr std::array<std::string_view, 11> arcade_games
+		{
+			"DE4D00000", "DPSE00000", "RZST00000", "SZAKB0000", "T6AR00000", "T6BR00000",
+			"TTT2A0000", "TTT2U0000", "DBZBR0000", "EXVSFB000", "TAIKOGRN0",
+		};
+
+		const std::string boot_path = fmt::replace_all(m_path, "\\", "/");
+		const auto booted_id = std::find_if(arcade_games.begin(), arcade_games.end(), [&](std::string_view id)
+		{
+			return boot_path.find(fmt::format("/%s/", id)) != umax;
+		});
+
+		if (!boot_path.empty() && booted_id != arcade_games.end())
+		{
+			const auto has_entries = [](const std::string& dir)
+			{
+				fs::dir d(dir);
+				if (!d)
+					return false;
+				for (const auto& entry : d)
+				{
+					if (entry.name != "." && entry.name != "..")
+						return true;
+				}
+				return false;
+			};
+
+			cfg::map_of_type<cfg::device_info> usb_map;
+
+			for (usz slot = 0; slot < arcade_keys.size(); slot++)
+			{
+				const arcade_key& k = arcade_keys[slot];
+				std::string path = emu_dir + fmt::format("usb_keys/%s/", k.id);
+
+				// The booted game's own DONGLE folder, beside its USRDIR
+				if (const usz pos = boot_path.find(fmt::format("/%s/", k.id)); pos != umax)
+				{
+					const std::string own = boot_path.substr(0, pos + k.id.size() + 2) + "DONGLE/";
+
+					if (has_entries(own) || (!has_entries(path) && (fs::is_dir(own) || fs::create_path(own))))
+					{
+						path = own;
+					}
+				}
+
+				if (!fs::is_dir(path) && fs::is_dir(fs::get_parent_dir(path.substr(0, path.size() - 1))))
+				{
+					fs::create_path(path);
+				}
+
+				usb_map[fmt::format("/dev_usb%03u", slot)] = cfg::device_info{.path = path, .serial = std::string(k.serial), .vid = std::string(k.vid), .pid = std::string(k.pid)};
+				arcade_log::write(fmt::format("USB key for %s on /dev_usb%03u: %s [%s]", k.id, slot, path, fs::is_dir(path) ? "folder OK" : "folder missing, not plugged in"));
+			}
+
+			g_cfg_vfs.dev_usb.set_map(std::move(usb_map));
+			arcade_log::write(fmt::format("%s boots with the arcade USB keys", *booted_id));
+		}
+	}
+
 	// Mount all devices
 	const std::string elf_dir = fs::get_parent_dir(m_path);
 	const std::string dev_bdvd = g_cfg_vfs.get(g_cfg_vfs.dev_bdvd, emu_dir); // Only used for make_path
@@ -798,6 +887,16 @@ void Emulator::Init()
 		{
 			sys_log.fatal("Failed to access global config: %s (%s)", cfg_path, fs::g_tls_error);
 		}
+	}
+
+	// The I/O board's button layout (fighting, Taiko and Gundam vs light-gun games) is a per-game
+	// choice, never a global one: a gun game's Shooter Games in the global config would give every
+	// later game gun buttons. The arcade games' own config files set it after this.
+	// (Arcade support ported from cAmSX3 by Psy3d.)
+	if (g_cfg.io.usio_mode != usio_handler_mode::fighting_games)
+	{
+		sys_log.warning("Ignoring global 'USIO handler mode: %s' (per-game setting only)", g_cfg.io.usio_mode.get());
+		g_cfg.io.usio_mode.from_default();
 	}
 
 	// Disable incompatible settings

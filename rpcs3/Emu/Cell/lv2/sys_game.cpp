@@ -174,9 +174,18 @@ error_code _sys_game_watchdog_start(u32 timeout)
 {
 	sys_game.trace("sys_game_watchdog_start(timeout=%d)", timeout);
 
-	// According to disassembly
-	timeout *= 1'000'000;
+	// Arcade (from cAmSX3 by Psy3d): arcade titles (TTT2, TTT2 Unlimited, Dragon Ball Zenkai Battle, ...) arm a ~10 s
+	// watchdog and restart themselves when it is not cleared in time. On Android the first
+	// seconds of a game are spent compiling SPU/PPU code and shaders, so the main loop misses
+	// the deadline and the game reboots into the same stall forever (EBOOT -> GAME.SELF ->
+	// "Watchdog timeout! Restarting the game..." -> EBOOT ...). Stretch the deadline: 10x the
+	// game's value, at least 180 s. A real hang still restarts, just later.
+	const u32 requested = timeout;
+	u64 timeout_us = std::max<u64>(u64{timeout} * 10'000'000, 180'000'000);
+	timeout_us = std::min<u64>(timeout_us, 0xffffffc0u);
+	timeout = static_cast<u32>(timeout_us);
 	timeout &= -64;
+	sys_game.notice("sys_game_watchdog_start(): game asked for %u s, using %u s (arcade stretch)", requested, timeout / 1'000'000);
 
 	if (!g_fxo->get<named_thread<watchdog_t>>().control.fetch_op([&](watchdog_t::control_t& data)
 	{

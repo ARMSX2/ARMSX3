@@ -8,6 +8,7 @@
 #include "Emu/system_config.h"
 #include "Emu/IdManager.h"
 #include "Emu/vfs_config.h"
+#include "Emu/arcade_log.h"
 
 #include "Emu/Cell/PPUThread.h"
 #include "Emu/Cell/ErrorCodes.h"
@@ -155,6 +156,11 @@ public:
 
 	shared_mutex mutex;
 	atomic_t<bool> is_init = false;
+	// Arcade (from cAmSX3 by Psy3d): host time (get_system_time) of the last SYS_USBD_ATTACH sent to the game.
+	atomic_t<u64> last_attach_time = 0;
+	// Arcade (from cAmSX3 by Psy3d): bit N set = handled device N is a Namco arcade device (I/O board / USB key),
+	// which skips the Guitar Hero 5 ms delay after ATTACH.
+	atomic_t<u64> arcade_device_mask = 0;
 
 	// sys_usbd_receive_event PPU Threads
 	shared_mutex mutex_sq;
@@ -560,12 +566,20 @@ usb_handler_thread::usb_handler_thread()
 	if (int res = libusb_init(&ctx); res < 0)
 #endif
 	{
-		sys_usbd.error("Failed to initialize sys_usbd: %s", libusb_error_name(res));
-		return;
+		// Arcade (from cAmSX3 by Psy3d): if libusb can't start, real-device passthrough can't work, but the emulated
+		// devices (USIO board, VFS USB keys/dongles) don't need libusb at all, so keep going
+		// instead of returning with an empty device list ("no USB key" in the arcade games).
+		sys_usbd.error("Failed to initialize sys_usbd: %s (continuing with emulated devices only)", libusb_error_name(res));
+		arcade_log::write(fmt::format("USB: libusb init FAILED (%s) - continuing with emulated devices only", libusb_error_name(res)));
+		ctx = nullptr;
+	}
+	else
+	{
+		arcade_log::write("USB: libusb init OK");
 	}
 
 #if SYS_USBD_HOTPLUG_SUPPORTED
-	if (libusb_has_capability(LIBUSB_CAP_HAS_HOTPLUG))
+	if (ctx && libusb_has_capability(LIBUSB_CAP_HAS_HOTPLUG))
 	{
 		if (int res = libusb_hotplug_register_callback(ctx, static_cast<libusb_hotplug_event>(LIBUSB_HOTPLUG_EVENT_DEVICE_ARRIVED |
 			LIBUSB_HOTPLUG_EVENT_DEVICE_LEFT), static_cast<libusb_hotplug_flag>(0), LIBUSB_HOTPLUG_MATCH_ANY, LIBUSB_HOTPLUG_MATCH_ANY,
@@ -589,9 +603,20 @@ usb_handler_thread::usb_handler_thread()
 		transfers[index].transfer_id = index;
 	}
 
+	// Arcade (from cAmSX3 by Psy3d): a game can carry its own USIO button layout in config/usio_<TITLE_ID>.yml
+	// (desktop RPCS3 does this with per-game pad profiles). Falls back to usio.yml.
+	{
+		const std::string title_id = Emu.GetTitleID();
+		const std::string per_game_id = "usio_" + title_id;
+		g_cfg_usio.cfg_id = (!title_id.empty() && fs::is_file(fs::get_config_dir(true) + per_game_id + ".yml")) ? per_game_id : "usio";
+		sys_usbd.notice("USIO config file: %s.yml", g_cfg_usio.cfg_id);
+		arcade_log::write(fmt::format("USB: game %s - USIO handler mode: %s, USIO button file: %s.yml", title_id, g_cfg.io.usio_mode.get(), g_cfg_usio.cfg_id));
+	}
+
 	if (!g_cfg_usio.load())
 	{
 		sys_usbd.notice("Could not load usio config. Using defaults.");
+		arcade_log::write("USB: USIO button file missing/unreadable - using built-in defaults");
 	}
 
 	sys_usbd.notice("USIO config=\n", g_cfg_usio.to_string());
@@ -626,7 +651,10 @@ usb_handler_thread::usb_handler_thread()
 		sys_usbd.notice("Buzz config=\n", g_cfg_buzz.to_string());
 	}
 
-	perform_scan();
+	if (ctx)
+	{
+		perform_scan();
+	}
 
 	// Set up emulated devices for any devices that are not already being passed through
 	std::map<usb_allow_list_entry, int> passthrough_usb_device_counts;
@@ -651,6 +679,7 @@ usb_handler_thread::usb_handler_thread()
 			for (int i = count; i < entry.max_device_count(); i++)
 			{
 				sys_usbd.success("Emulating device: %s (%d)", std::basic_string(entry.device_name), i + 1);
+				arcade_log::write(fmt::format("USB: emulating %s (%d)", std::basic_string(entry.device_name), i + 1));
 				auto usb_dev = entry.make_instance(i, get_new_location());
 				connect_usb_device(usb_dev, true);
 			}
@@ -683,8 +712,17 @@ usb_handler_thread::usb_handler_thread()
 	{
 		const auto usb_info = g_cfg_vfs.get_device(g_cfg_vfs.dev_usb, fmt::format("/dev_usb%03d", i));
 		if (fs::is_dir(usb_info.path))
+		{
 			usb_devices.push_back(std::make_shared<usb_device_vfs>(usb_info, get_new_location()));
+			arcade_log::write(fmt::format("USB: key /dev_usb%03d PLUGGED IN  VID=%s PID=%s Serial=%s  <- %s", i, usb_info.vid, usb_info.pid, usb_info.serial, usb_info.path));
+		}
+		else if (!usb_info.path.empty())
+		{
+			arcade_log::write(fmt::format("USB: key /dev_usb%03d NOT plugged in, folder missing: %s", i, usb_info.path));
+		}
 	}
+
+	arcade_log::write(fmt::format("USB: %d USB device(s) visible to the game", usb_devices.size()));
 
 	const std::string midi_devices = g_cfg.io.midi_devices.to_string();
 	const std::vector<std::string_view> devices_list = fmt::split_sv(midi_devices, { "@@@" });
@@ -750,10 +788,11 @@ void usb_handler_thread::operator()()
 	{
 		usb_hotplug_timeout = get_system_time() + 4'000'000ull;
 	}
-	while (ctx && thread_ctrl::state() != thread_state::aborting)
+	// Arcade (from cAmSX3 by Psy3d): keep running without libusb so emulated devices (USIO, USB keys) still get their transfers.
+	while (thread_ctrl::state() != thread_state::aborting)
 	{
 		const u64 now = get_system_time();
-		if (now > usb_hotplug_timeout)
+		if (ctx && now > usb_hotplug_timeout)
 		{
 			// If we did the hotplug scan each cycle the game performance was significantly degraded, so we only perform this scan
 			// every 4 seconds.
@@ -763,7 +802,8 @@ void usb_handler_thread::operator()()
 		}
 
 		// Process asynchronous requests that are pending
-		libusb_handle_events_timeout_completed(ctx, &lusb_tv, nullptr);
+		if (ctx)
+			libusb_handle_events_timeout_completed(ctx, &lusb_tv, nullptr);
 
 		u64 delay = 1'000;
 
@@ -1078,7 +1118,17 @@ void usb_handler_thread::connect_usb_device(std::shared_ptr<usb_device> dev, boo
 			dev->read_descriptors();
 			dev->assigned_number = dev_counter++; // assign current dev_counter, and atomically increment0
 			handled_devices.emplace(dev->assigned_number, std::pair(UsbInternalDevice{0x00, narrow<u8>(dev->assigned_number), 0x02, 0x40}, dev));
+			if (dev->assigned_number < 64)
+			{
+				const u64 bit = 1ull << dev->assigned_number;
+				const u16 vid = dev->device._device.idVendor;
+				if (vid == 0x0693 || vid == 0x0b9a)
+					arcade_device_mask |= bit;
+				else
+					arcade_device_mask &= ~bit;
+			}
 			send_message(SYS_USBD_ATTACH, dev->assigned_number);
+			last_attach_time = get_system_time();
 			sys_usbd.success("USB device(VID=0x%04x, PID=0x%04x) matches up with LDD <%s>, assigned as handled_device=0x%x", dev->device._device.idVendor, dev->device._device.idProduct, name, dev->assigned_number);
 			return;
 		}
@@ -1338,16 +1388,36 @@ error_code sys_usbd_register_extra_ldd(ppu_thread& ppu, u32 handle, vm::cptr<cha
 
 	auto& usbh = g_fxo->get<named_thread<usb_handler_thread>>();
 
-	std::lock_guard lock(usbh.mutex);
-	if (!usbh.is_init)
-		return CELL_EINVAL;
+	const u64 attach_before = usbh.last_attach_time;
+	{
+		std::lock_guard lock(usbh.mutex);
+		if (!usbh.is_init)
+			return CELL_EINVAL;
 
-	std::string_view product{s_product.get_ptr(), slen_product};
+		std::string_view product{s_product.get_ptr(), slen_product};
 
-	if (usbh.add_ldd(product, id_vendor, id_product_min, id_product_max))
-		return CELL_OK;
+		if (!usbh.add_ldd(product, id_vendor, id_product_min, id_product_max))
+			return CELL_EEXIST;
+	}
 
-	return CELL_EEXIST;
+	// Arcade (from cAmSX3 by Psy3d): registering this LDD attached a device. Namco arcade games (Tekken 6 / BR USB key
+	// "PS3A-USBMEM") start a thread right after this call that checks the device ONCE and gives up if
+	// the ATTACH hasn't been processed yet -> "USB KEY NOT FOUND" about half the time on a phone. Let the
+	// game's libusbd threads process the ATTACH before the caller continues (a real attach isn't instant).
+	if (id_vendor == 0x0693 || id_vendor == 0x0b9a)
+	{
+		if (usbh.last_attach_time != attach_before)
+		{
+			lv2_obj::sleep(ppu);
+			if (!lv2_obj::wait_timeout(100'000, &ppu, true, true))
+			{
+				ppu.state += cpu_flag::again;
+				return {};
+			}
+		}
+	}
+
+	return CELL_OK;
 }
 
 error_code sys_usbd_unregister_extra_ldd(ppu_thread& ppu, u32 handle, vm::cptr<char> s_product, u16 slen_product)
@@ -1357,6 +1427,28 @@ error_code sys_usbd_unregister_extra_ldd(ppu_thread& ppu, u32 handle, vm::cptr<c
 	sys_usbd.trace("sys_usbd_unregister_extra_ldd(handle=0x%x, s_product=%s, slen_product=%d)", handle, s_product, slen_product);
 
 	auto& usbh = g_fxo->get<named_thread<usb_handler_thread>>();
+
+	// Arcade (from cAmSX3 by Psy3d): Tekken 6 / BR BOOT_202 registers the USB-key LDD ("PS3A-USBMEM") and unregisters it ~8 ms
+	// later. Its usbmem thread must see the ATTACH in that window, or the game later says USB KEY NOT FOUND.
+	// Keep the device attached for at least 250 ms after the ATTACH.
+	{
+		constexpr u64 min_attached_us = 250'000;
+		const u64 attached_at = usbh.last_attach_time;
+		const u64 now = get_system_time();
+		if (attached_at && now >= attached_at && now - attached_at < min_attached_us)
+		{
+			const u64 wait_us = min_attached_us - (now - attached_at);
+			sys_usbd.notice("sys_usbd_unregister_extra_ldd: device attached %u us ago, waiting %u us so the game sees it", now - attached_at, wait_us);
+			arcade_log::write(fmt::format("USB: device released %u ms after attach - held it until 250 ms so the game sees it", (now - attached_at) / 1000));
+			// Sleep the way sys_timer_usleep does, so the lv2 scheduler runs the game's other PPU threads.
+			lv2_obj::sleep(ppu);
+			if (!lv2_obj::wait_timeout(wait_us, &ppu, true, true))
+			{
+				ppu.state += cpu_flag::again;
+				return {};
+			}
+		}
+	}
 
 	std::lock_guard lock(usbh.mutex);
 	if (!usbh.is_init)
@@ -1536,7 +1628,8 @@ error_code sys_usbd_receive_event(ppu_thread& ppu, u32 handle, vm::ptr<u64> arg1
 		{
 			// hack for Guitar Hero Live
 			// Attaching the device too fast seems to result in a nullptr along the way
-			if (*arg1 == SYS_USBD_ATTACH)
+			// (arcade, from cAmSX3 by Psy3d: not for the Namco I/O board / USB keys, where the delay loses races)
+			if (*arg1 == SYS_USBD_ATTACH && !(*arg2 < 64 && (usbh.arcade_device_mask >> *arg2) & 1))
 				lv2_obj::sleep(ppu), lv2_obj::wait_timeout(5000);
 
 			return CELL_OK;
@@ -1579,7 +1672,7 @@ error_code sys_usbd_receive_event(ppu_thread& ppu, u32 handle, vm::ptr<u64> arg1
 	*arg2 = ppu.gpr[5];
 	*arg3 = ppu.gpr[6];
 
-	if (*arg1 == SYS_USBD_ATTACH)
+	if (*arg1 == SYS_USBD_ATTACH && !(*arg2 < 64 && (usbh.arcade_device_mask >> *arg2) & 1))
 		lv2_obj::sleep(ppu), lv2_obj::wait_timeout(5000);
 
 	return CELL_OK;

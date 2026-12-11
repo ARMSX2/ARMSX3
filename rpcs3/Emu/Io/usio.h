@@ -34,4 +34,5 @@ private:
 	std::vector<u8> response;
 
 	std::array<usio_io_status, 2> m_io_status;
+
 };

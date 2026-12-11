@@ -1,6 +1,8 @@
 #include <sys/prctl.h>
 #include <array>
 #include <charconv>
+#include <cmath>
+#include <numbers>
 #include <fstream>
 #include <cstring>
 #include "Crypto/unpkg.h"
@@ -2993,8 +2995,15 @@ static bool initVirtualPad(const std::shared_ptr<Pad> &pad) {
   // conflated them: every port came up CONNECTED, so games saw SEVEN pads permanently attached.
   // Reported on LittleBigPlanet 2, which reacts to the connected count -- it behaved as though
   // 4+ controllers were present at all times.
+  //
+  // Namco light-gun arcade games (USIO "Shooter Games") send their gun recoil to pads 3 and 4 with
+  // cellPadSetActDirect, which drops it for a pad that is not connected. Those two report connected
+  // for those games, so the recoil reaches _armsx3_getPadRumble, which folds it into pad 1.
+  // (Arcade support ported from cAmSX3 by Psy3d.)
+  const bool arcade_gun_pad = g_cfg.io.usio_mode == usio_handler_mode::shooter_games &&
+                              (pad->m_player_id == 2 || pad->m_player_id == 3);
   const u32 initial_status =
-      pad->m_player_id == 0 ? CELL_PAD_STATUS_CONNECTED : 0;
+      (pad->m_player_id == 0 || arcade_gun_pad) ? CELL_PAD_STATUS_CONNECTED : 0;
 
   // Say what this port is about to claim to be.
   //
@@ -3215,6 +3224,23 @@ extern "C" bool _armsx3_overlayPadData(int port, int digital1, int digital2,
 
   const auto &pressure = g_virtual_pad_pressure[port];
 
+  // Gundam Extreme Vs. Full Boost (EXVSFB000, arcade) plays with the desktop "Gundam" pad profile:
+  // the left stick is the arcade lever (it presses the D-pad and reads as no stick), and R3 also
+  // presses R2. (Arcade support ported from cAmSX3 by Psy3d.)
+  if (port == 0 && Emu.GetTitleID() == "EXVSFB000") {
+    constexpr int lever_threshold = 64; // stick values are 0..255, 128 = centre
+    if (leftStickX < 128 - lever_threshold) digital1 |= CELL_PAD_CTRL_LEFT;
+    if (leftStickX > 128 + lever_threshold) digital1 |= CELL_PAD_CTRL_RIGHT;
+    if (leftStickY < 128 - lever_threshold) digital1 |= CELL_PAD_CTRL_UP;
+    if (leftStickY > 128 + lever_threshold) digital1 |= CELL_PAD_CTRL_DOWN;
+    leftStickX = 128;
+    leftStickY = 128;
+    if (digital1 & CELL_PAD_CTRL_R3) {
+      digital1 &= ~CELL_PAD_CTRL_R3;
+      digital2 |= CELL_PAD_CTRL_R2;
+    }
+  }
+
   for (auto &btn : pad->m_buttons) {
     if (btn.m_offset == CELL_PAD_BTN_OFFSET_DIGITAL1) {
       btn.m_pressed = (digital1 & btn.m_outKeyCode) != 0;
@@ -3245,6 +3271,28 @@ extern "C" bool _armsx3_overlayPadData(int port, int digital1, int digital2,
   pad->m_sticks[1].m_value = leftStickY;
   pad->m_sticks[2].m_value = rightStickX;
   pad->m_sticks[3].m_value = rightStickY;
+
+  // The stick angle, as every desktop pad handler sets it (PadHandlerBase::get_mapping). The arcade
+  // I/O board turns its change into wheel rotation: Deadstorm Pirates' ship wheel is turned by
+  // spinning a stick in circles, and without it the wheel never moved. Same math as
+  // ConvertToSquirclePoint + ConvertAngleToU8, on the stick values before the Y flip the desktop
+  // handlers apply (y = 255 - m_sticks[odd]). (Arcade support ported from cAmSX3 by Psy3d.)
+  const auto stick_angle = [](int x_value, int y_value) -> u8 {
+    constexpr f32 radius = 127.5f;
+    const f32 x = (static_cast<f32>(x_value) - radius) / radius;
+    const f32 y = (static_cast<f32>(255 - y_value) - radius) / radius;
+    if (std::sqrt(x * x + y * y) < 0.5f) {
+      return 0;
+    }
+    constexpr f32 two_pi = std::numbers::pi_v<f32> * 2;
+    f32 angle = -std::atan2(y, x);
+    if (angle < 0) {
+      angle += two_pi;
+    }
+    return static_cast<u8>(std::round(angle / two_pi * 0x100));
+  };
+  pad->m_angles[0] = stick_angle(leftStickX, leftStickY);
+  pad->m_angles[1] = stick_angle(rightStickX, rightStickY);
   return true;
 }
 
@@ -7272,6 +7320,8 @@ extern "C" void _armsx3_setPadDeviceClasses(const int *classes, int count) {
 // running, so a caller that keeps polling after the game stops simply sees silence.
 //
 // Fix contributed by mariobob (PR #200)
+u32 cams_held_rumble(u32 port_no); // cellPad.cpp
+
 extern "C" int _armsx3_getPadRumble(int port) {
   std::lock_guard lock(g_virtual_pad_mutex);
 
@@ -7290,8 +7340,35 @@ extern "C" int _armsx3_getPadRumble(int port) {
   }
 
   const cfg_pad &config = g_cfg_input.player[port]->config;
-  const int large = config.get_large_motor_speed(pad->m_vibrate_motors);
-  const int small = config.get_small_motor_speed(pad->m_vibrate_motors);
+  int large = config.get_large_motor_speed(pad->m_vibrate_motors);
+  int small = config.get_small_motor_speed(pad->m_vibrate_motors);
+
+  // Namco light-gun arcade games send their recoil to pad slots 3/4, while the one real controller
+  // is slot 1: slot 1 gets the strongest request of any slot, and each recoil kick stays on for at
+  // least 150 ms (cellPad.cpp), so one shorter than the app's poll interval is still felt.
+  // (Arcade support ported from cAmSX3 by Psy3d.)
+  if (port == 0 && g_cfg.io.usio_mode == usio_handler_mode::shooter_games) {
+    for (const auto &other : g_virtual_pads) {
+      if (!other || other == pad || other->m_vibrate_motors.size() < 2) {
+        continue;
+      }
+      large = std::max(large, static_cast<int>(config.get_large_motor_speed(other->m_vibrate_motors)));
+      small = std::max(small, static_cast<int>(config.get_small_motor_speed(other->m_vibrate_motors)));
+    }
+
+    for (u32 i = 0; i < g_virtual_pads.size(); i++) {
+      const u32 held = cams_held_rumble(i);
+      if (!held) {
+        continue;
+      }
+      std::array<VibrateMotor, 2> motors{VibrateMotor(true), VibrateMotor(false)};
+      motors[0].value = static_cast<u8>(held >> 8);
+      motors[1].value = static_cast<u8>(held & 0xff);
+      large = std::max(large, static_cast<int>(config.get_large_motor_speed(motors)));
+      small = std::max(small, static_cast<int>(config.get_small_motor_speed(motors)));
+    }
+  }
+
   return (large << 8) | small;
 }
 
