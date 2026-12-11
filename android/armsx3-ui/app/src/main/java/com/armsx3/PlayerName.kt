@@ -170,7 +170,8 @@ object PlayerName {
         fun fail(key: String, vararg args: Any) = Result.failure<ByteArray>(IllegalArgumentException(I18n.get(key).format(*args)))
         val s = Normalizer.normalize(input.trim(), Normalizer.Form.NFC)
         if (s.isEmpty()) return fail("arcade.cardName.empty")
-        s.firstOrNull(::badChar)?.let { return fail("arcade.cardName.badChar", it.toString()) }
+        // Named whole: an emoji is two chars, and half of one would show as "?".
+        s.indexOfFirst(::badChar).takeIf { it >= 0 }?.let { return fail("arcade.cardName.badChar", String(Character.toChars(s.codePointAt(it)))) }
         val out = if (r.fullwidth) {
             // DBZ needs full-width forms: plain letters make it say the player name is not set.
             val fw = s.map { c ->
