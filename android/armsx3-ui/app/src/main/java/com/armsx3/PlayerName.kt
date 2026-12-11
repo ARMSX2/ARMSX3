@@ -7,7 +7,6 @@ import com.armsx2.i18n.I18n
 import java.io.File
 import java.security.MessageDigest
 import java.text.Normalizer
-import java.util.zip.CRC32C
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -226,10 +225,7 @@ object PlayerName {
         for (o in lay.names) name.copyInto(out, o)
         for (c in lay.crcs) {
             // [crc offset, data start, stored length, frame length]: frames are stored without their zero tail.
-            val crc = CRC32C()
-            crc.update(out, c[1], c[2])
-            crc.update(ByteArray(c[3] - c[2]))
-            val v = crc.value
+            val v = Crc32c.of(out, c[1], c[2], zeroTail = c[3] - c[2])
             out[c[0]] = (v ushr 24).toByte(); out[c[0] + 1] = (v ushr 16).toByte()
             out[c[0] + 2] = (v ushr 8).toByte(); out[c[0] + 3] = v.toByte()
         }
@@ -313,5 +309,25 @@ object PlayerName {
         // Into patches/ now if the core is up; boot does it anyway.
         runCatching { com.armsx2.Ps3PatchRepo.ensureBundledPatches(context) }
         if (count == 0) DEFAULT else shown
+    }
+}
+
+/**
+ * CRC-32C (Castagnoli), the same value java.util.zip.CRC32C gives. That class is Android 14+ only,
+ * and the card name has to work on every Android ARMSX3 installs on.
+ */
+internal object Crc32c {
+    private val table = IntArray(256) { n ->
+        var c = n
+        repeat(8) { c = if (c and 1 != 0) (c ushr 1) xor 0x82F63B78.toInt() else c ushr 1 }
+        c
+    }
+
+    /** CRC of [len] bytes of [data] from [off], followed by [zeroTail] zero bytes. */
+    fun of(data: ByteArray, off: Int, len: Int, zeroTail: Int = 0): Long {
+        var c = -1
+        for (i in off until off + len) c = table[(c xor data[i].toInt()) and 0xff] xor (c ushr 8)
+        repeat(zeroTail) { c = table[c and 0xff] xor (c ushr 8) }
+        return (c.inv().toLong()) and 0xffffffffL
     }
 }
