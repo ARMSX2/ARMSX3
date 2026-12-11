@@ -149,18 +149,22 @@ object ArcadePack {
      * TTT2's key, Gundam borrows one). Key images are mostly zeros, so they are copied as sparse
      * files. A key folder that already has files is left alone (games write to their keys).
      */
+    @Synchronized
     private fun collectUsbKeys(configDir: File) {
         val keyRoot = File(configDir, KEY_DIR)
         val gameRoot = File(configDir, "dev_hdd0/game")
         val ready = mutableListOf<String>()
         val missing = mutableListOf<String>()
+        val library = libraryFolders
 
         KEY_GAMES.forEach { id ->
             val target = File(keyRoot, id)
             target.mkdirs()
             if (!hasFiles(target)) {
-                val source = File(gameRoot, "$id/DONGLE")
-                if (hasFiles(source)) {
+                // The installed copy, else the game's folder in the library (a ROM folder).
+                val source = listOfNotNull(File(gameRoot, "$id/DONGLE"), library[id]?.let { File(it, "DONGLE") })
+                    .firstOrNull { runCatching { hasFiles(it) }.getOrDefault(false) }
+                if (source != null) {
                     runCatching { copySparseTree(source, target) }
                         .onSuccess { log(configDir, "  usb_keys/$id: copied from ${source.absolutePath}") }
                         .onFailure { log(configDir, "  usb_keys/$id: copy from ${source.absolutePath} FAILED: ${it.message}") }
@@ -174,6 +178,39 @@ object ArcadePack {
             "  usb_keys: ${ready.size}/${KEY_GAMES.size} key folders have data in ${keyRoot.absolutePath}" +
                 (if (missing.isNotEmpty()) " (empty: ${missing.joinToString()}; a booted game's own DONGLE folder is used instead)" else ""),
         )
+    }
+
+    /** Arcade title ID to its game folder, from the last library scan. */
+    @Volatile private var libraryFolders: Map<String, File> = emptyMap()
+
+    /**
+     * After every library scan: note where the arcade games are and fill any empty `usb_keys/<ID>/`
+     * from their DONGLE folders, so a game that reads another game's key (TTT2 Unlimited, Gundam)
+     * finds it wherever the games are kept. Off the main thread.
+     */
+    fun onLibraryLoaded(games: List<com.armsx2.GameInfo>) {
+        val found = games.mapNotNull { g ->
+            val id = ArcadeGames.id(g) ?: return@mapNotNull null
+            gameFolder(g, id)?.let { id to it }
+        }.toMap()
+        if (found.isEmpty()) return
+        libraryFolders = found
+        val configDir = File(com.armsx3.core.ARMSX3.rootDirectory, "config")
+        Thread({ runCatching { collectUsbKeys(configDir) } }, "arcade-usb-keys").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    /** The folder named [id] that [game]'s library entry is in or is. */
+    private fun gameFolder(game: com.armsx2.GameInfo, id: String): File? {
+        val path = when (game.uri.scheme) {
+            "file", null -> game.uri.path
+            "content" -> com.armsx2.storage.ContentUri.sharedStoragePath(game.uri)
+            else -> null
+        } ?: return null
+        return generateSequence(File(path)) { it.parentFile }.take(4)
+            .firstOrNull { it.name.equals(id, ignoreCase = true) && it.isDirectory }
     }
 
     private fun hasFiles(dir: File): Boolean =

@@ -169,6 +169,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     state.value.copy(allGames = games, scanning = false, initialized = true),
                 )
                 com.armsx2.RaLibrary.onLibraryLoaded(games)
+                // Namco arcade games kept in a ROM folder: collect their USB keys (ArcadePack).
+                com.armsx3.ArcadePack.onLibraryLoaded(games)
                 // Catches what the install screens do not see: a title copied into
                 // dev_hdd0/game by hand, or one installed before a folder was picked.
                 com.armsx2.packages.FrontendExport.requestSync(getApplication())
