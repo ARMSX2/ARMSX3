@@ -81,6 +81,11 @@
 #include "llvm/Config/llvm-config.h"
 #endif
 
+namespace rsx::prof
+{
+	void wait_for_sampler_walk(); // rsx_profiler.cpp
+}
+
 LOG_CHANNEL(sys_log, "SYS");
 
 // Preallocate 32 MiB
@@ -4991,6 +4996,9 @@ void Emulator::Kill(bool allow_autoexit, bool savestate, savestate_stage* save_s
 			cpu_thread::cleanup();
 
 			lv2_obj::cleanup();
+
+			// The RSX profiler's sampler may be walking the id maps reset frees.
+			rsx::prof::wait_for_sampler_walk();
 
 			g_fxo->reset();
 

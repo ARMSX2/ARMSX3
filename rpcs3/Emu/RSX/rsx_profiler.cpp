@@ -18,6 +18,7 @@
 #include "Emu/Cell/lv2/sys_semaphore.h"
 #include "Emu/Cell/lv2/sys_cond.h"
 #include "Emu/system_config.h"
+#include "Emu/System.h"
 
 extern atomic_t<u64> g_spu_group_susp_us;
 extern atomic_t<u64> g_spu_group_susp_count;
@@ -179,6 +180,36 @@ namespace rsx::prof
 	// call. stop_sampler() is the only thing that may destroy it.
 	std::unique_ptr<named_thread<std::function<void()>>> g_sampler;
 
+	// The sampler walks the game's PPU and SPU threads (idm::select), and it outlives the game.
+	// idm::select locks the id manager, but stopping a game frees the id maps themselves
+	// (g_fxo->reset) without that lock, so a walk still in progress read freed memory: the
+	// RSX Sampler crashed quitting Persona 5 after a full SD card had stopped it (12-11).
+	// A walk starts only while the game is not stopping, and the reset waits for one in flight
+	// (wait_for_sampler_walk, from Emulator). Both sides are seq_cst, so either the walk sees
+	// the stopping state or the reset sees the walk.
+	std::atomic<u32> g_sampler_walks{0};
+
+	bool begin_sampler_walk()
+	{
+		g_sampler_walks.fetch_add(1);
+
+		if (Emu.IsStopped() || Emu.IsStarting())
+		{
+			g_sampler_walks.fetch_sub(1);
+			return false;
+		}
+
+		return true;
+	}
+
+	void wait_for_sampler_walk()
+	{
+		while (g_sampler_walks.load())
+		{
+			std::this_thread::yield();
+		}
+	}
+
 	void start_sampler()
 	{
 		auto& s_sampler = g_sampler;
@@ -194,13 +225,15 @@ namespace rsx::prof
 			{
 				const bool enabled = g_enabled.load();
 
-				if (enabled)
+				if (enabled && begin_sampler_walk())
 				{
 					sample_guest_pc();
 
 					// Self-rate-limited to once per 5s. Driven from here, not the frame path:
 					// a hang is precisely when no frame arrives to drive anything.
 					poll_stall();
+
+					g_sampler_walks.fetch_sub(1);
 				}
 
 				// 5ms: fast enough for a useful sample count over a 300-frame window, slow enough
