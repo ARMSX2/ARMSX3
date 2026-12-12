@@ -2262,6 +2262,9 @@ u8* spu_thread::map_ls(utils::shm& shm, void* ptr)
 	return ls;
 }
 
+// Plain copy of spu_trust_enabled() for the hot LS-write hook; set before any SPU thread exists
+static bool s_trust_on_fast = false;
+
 bool spu_trust_enabled()
 {
 #if defined(__ANDROID__) && defined(ARCH_ARM64)
@@ -2271,6 +2274,7 @@ bool spu_trust_enabled()
 		const bool on = !(v && v[0] == '0');
 		const char* sv = std::getenv("ARMSX3_SPU_TRUST_VERIFY");
 		spu_log.notice("SPU code trust: %s%s", on ? "on" : "off (ARMSX3_SPU_TRUST=0)", on && sv && sv[0] == '1' ? ", shadow compare on" : "");
+		s_trust_on_fast = on;
 		return on;
 	}();
 	return s_on;
@@ -2286,7 +2290,7 @@ static inline u8 trust_map_load(const u8* p)
 
 void spu_thread::note_ls_write(u32 lsa, u32 size, bool remote)
 {
-	if (!size || !spu_trust_enabled())
+	if (!size || !s_trust_on_fast)
 	{
 		return;
 	}
