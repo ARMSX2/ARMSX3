@@ -2224,6 +2224,8 @@ void spu_thread::init_ls_trust(u8* ls)
 	}
 
 	utils::memory_commit(ls - SIGNED_LS_SIZE * 3, sizeof(spu_ls_trust));
+	// The reserved slot above the mirrors holds each marked granule's bytes as they were checked
+	utils::memory_commit(ls + SIGNED_LS_SIZE * 3, SPU_LS_SIZE);
 	static const bool s_shadow = [] { const char* v = std::getenv("ARMSX3_SPU_TRUST_VERIFY"); return v && v[0] == '1'; }();
 	reinterpret_cast<spu_ls_trust*>(ls - SIGNED_LS_SIZE * 3)->shadow = s_shadow;
 }
@@ -2328,42 +2330,40 @@ void spu_thread::note_ls_write_slow(u32 lsa, u32 size, bool remote)
 		return;
 	}
 
-	// Scan the granule bytes 8 at a time: large DMA writes cover up to 128 of them
+	// Only a real change counts. SPURS loads the same job code into the same place over and over;
+	// a write that leaves every marked granule as it was when its code was checked changes nothing.
+	// Each marked granule kept a copy of its bytes from that moment (spu_trust_mark).
 	const u32 g0 = lsa >> 7, g1 = (last >> 7) + 1;
+	const u8* const code_copy = ls + 3 * SPU_LS_SIZE;
 	bool hit = false;
-	u32 g = g0;
 
-	for (; g < g1 && (g & 7); g++)
+	for (u32 g = g0; g < g1;)
 	{
-		if (trust_map_load(&t.code_map[g]))
+		if (!(g & 7) && g + 8 <= g1)
+		{
+			// Skip 8 unmarked granules at once (plain load: the marker's fence covers the race)
+			u64 word;
+			std::memcpy(&word, &t.code_map[g], sizeof(word));
+
+			if (!word)
+			{
+				g += 8;
+				continue;
+			}
+		}
+
+		if (trust_map_load(&t.code_map[g]) && std::memcmp(ls + g * 128, code_copy + g * 128, 128) != 0)
 		{
 			hit = true;
 			break;
 		}
-	}
 
-	for (; !hit && g + 8 <= g1; g += 8)
-	{
-		// A plain load: racing with a marker is covered by the marker's fence and re-check
-		u64 word;
-		std::memcpy(&word, &t.code_map[g], sizeof(word));
-
-		if (word)
-		{
-			hit = true;
-		}
-	}
-
-	for (; !hit && g < g1; g++)
-	{
-		if (trust_map_load(&t.code_map[g]))
-		{
-			hit = true;
-		}
+		g++;
 	}
 
 	if (!hit)
 	{
+		t.same_writes++;
 		return;
 	}
 
@@ -2426,8 +2426,8 @@ void spu_thread::dump_trust_stats() const
 	}
 
 	const auto& t = *trust();
-	spu_log.notice("SPU trust [%s]: fills=%llu bumps local=%llu remote=%llu store_calls=%llu get_calls=%llu throttled=%u shadow hits=%llu STALE=%llu",
-		*spu_tname.load(), t.fills, t.bumps_local, t.bumps_remote, t.store_calls, t.get_calls, t.fill_off, t.hits_shadow, t.stale);
+	spu_log.notice("SPU trust [%s]: fills=%llu bumps local=%llu remote=%llu unchanged writes=%llu store_calls=%llu get_calls=%llu throttles=%llu shadow hits=%llu STALE=%llu",
+		*spu_tname.load(), t.fills, t.bumps_local, t.bumps_remote, t.same_writes, t.store_calls, t.get_calls, t.throttles, t.hits_shadow, t.stale);
 }
 
 // Called from a program's entry stub when its slot missed: mark its code, then return the generation
@@ -2483,8 +2483,12 @@ extern "C" u64 spu_trust_mark(spu_thread* spu, u32 start, u32 size)
 	start &= SPU_LS_SIZE - 1;
 	const u32 last = start + size - 1;
 
+	u8* const code_copy = spu->ls + 3 * SPU_LS_SIZE;
+
 	for (u32 g = start >> 7; g <= last >> 7; g++)
 	{
+		// The bytes this check is about to accept: a later write that leaves them so is no change
+		std::memcpy(code_copy + (g & 2047) * 128, spu->ls + (g & 2047) * 128, 128);
 		__atomic_store_n(&t.code_map[g & 2047], u8{1}, __ATOMIC_RELAXED);
 		__atomic_fetch_or(&t.code_pages, 1ull << ((g >> 5) & 63), __ATOMIC_RELAXED);
 	}

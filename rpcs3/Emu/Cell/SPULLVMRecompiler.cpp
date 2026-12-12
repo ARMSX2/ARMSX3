@@ -10900,11 +10900,11 @@ public:
 
 		if (m_trust_codegen)
 		{
-			// Code trust: a store into a 4 KiB page holding checked code reports itself (cold call)
+			// Code trust: a store into a 128-byte granule holding checked code reports itself (cold call).
+			// Granule, not page: SPURS jobs keep data next to their code, and those stores stay inline.
 			const auto a32 = m_ir->CreateAnd(m_ir->CreateTrunc(addr.value, get_type<u32>()), 0x3fff0);
-			const auto tb = m_ir->CreateGEP(get_type<u8>(), m_lsptr, m_ir->getInt64(-3 * s64{SPU_LS_SIZE}));
-			const auto pages = m_ir->CreateLoad(get_type<u64>(), tb);
-			const auto bit = m_ir->CreateAnd(m_ir->CreateLShr(pages, m_ir->CreateZExt(m_ir->CreateLShr(a32, 12), get_type<u64>())), 1);
+			const auto tb = m_ir->CreateGEP(get_type<u8>(), m_lsptr, m_ir->getInt64(-3 * s64{SPU_LS_SIZE} + 0x800));
+			const auto bit = m_ir->CreateLoad(get_type<u8>(), m_ir->CreateGEP(get_type<u8>(), tb, m_ir->CreateZExt(m_ir->CreateLShr(a32, 7), get_type<u64>())));
 			const auto label_note = llvm::BasicBlock::Create(m_context, "TrustStore", m_function);
 			const auto label_next = llvm::BasicBlock::Create(m_context, "", m_function);
 			m_ir->CreateCondBr(m_ir->CreateIsNotNull(bit), label_note, label_next, m_md_unlikely);

@@ -163,7 +163,8 @@ struct spu_ls_trust
 	u64 store_calls;
 	u64 get_calls;
 	u64 throttles;
-	u8 pad2[0x800 - 0x100];
+	u64 same_writes;           // +0x100 writes to checked code that left it as it was
+	u8 pad2[0x800 - 0x108];
 	u8 code_map[2048];         // +0x800 one byte per 128 bytes: 1 = checked code lives here
 	struct slot_t
 	{
