@@ -166,6 +166,16 @@ namespace rsx::parked_jump
 
 	early take_early(rsx::thread* rsx, u32 next_cmd, u32& jump)
 	{
+		// Ridge Racer 7 alone, like the rewrite rule in stood(): it is the one game shown to need the
+		// fetcher's run-ahead. Elsewhere the acquire waits and the run loop takes the JUMP after it,
+		// as upstream does. Pro Evolution Soccer 2013 (BLUS31029) took it 6 to 9 times a session and
+		// lost the GPU minutes later on two Turnip builds (Adreno 650, 12-12). Asked each time: a
+		// static would keep the first game's answer.
+		if (!is_ridge_racer_7())
+		{
+			return early::none;
+		}
+
 		auto& fifo = *rsx->fifo_ctrl;
 		const u32 put = rsx->ctrl->put & ~3u;
 
