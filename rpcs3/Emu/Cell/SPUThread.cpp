@@ -2262,8 +2262,7 @@ u8* spu_thread::map_ls(utils::shm& shm, void* ptr)
 	return ls;
 }
 
-// Plain copy of spu_trust_enabled() for the hot LS-write hook; set before any SPU thread exists
-static bool s_trust_on_fast = false;
+bool g_spu_trust_on = false;
 
 bool spu_trust_enabled()
 {
@@ -2274,7 +2273,7 @@ bool spu_trust_enabled()
 		const bool on = !(v && v[0] == '0');
 		const char* sv = std::getenv("ARMSX3_SPU_TRUST_VERIFY");
 		spu_log.notice("SPU code trust: %s%s", on ? "on" : "off (ARMSX3_SPU_TRUST=0)", on && sv && sv[0] == '1' ? ", shadow compare on" : "");
-		s_trust_on_fast = on;
+		g_spu_trust_on = on;
 		return on;
 	}();
 	return s_on;
@@ -2288,9 +2287,9 @@ static inline u8 trust_map_load(const u8* p)
 	return __atomic_load_n(p, __ATOMIC_RELAXED);
 }
 
-void spu_thread::note_ls_write(u32 lsa, u32 size, bool remote)
+void spu_thread::note_ls_write_slow(u32 lsa, u32 size, bool remote)
 {
-	if (!size || !s_trust_on_fast)
+	if (!size || !g_spu_trust_on)
 	{
 		return;
 	}
@@ -2345,7 +2344,11 @@ void spu_thread::note_ls_write(u32 lsa, u32 size, bool remote)
 
 	for (; !hit && g + 8 <= g1; g += 8)
 	{
-		if (__atomic_load_n(reinterpret_cast<const u64*>(&t.code_map[g]), __ATOMIC_RELAXED))
+		// A plain load: racing with a marker is covered by the marker's fence and re-check
+		u64 word;
+		std::memcpy(&word, &t.code_map[g], sizeof(word));
+
+		if (word)
 		{
 			hit = true;
 		}
@@ -2388,7 +2391,7 @@ void spu_thread::note_ls_write(u32 lsa, u32 size, bool remote)
 
 	for (; c + 8 <= g1; c += 8)
 	{
-		__atomic_store_n(reinterpret_cast<u64*>(&t.code_map[c]), u64{0}, __ATOMIC_RELAXED);
+		std::memset(&t.code_map[c], 0, 8);
 	}
 
 	for (; c < g1; c++)

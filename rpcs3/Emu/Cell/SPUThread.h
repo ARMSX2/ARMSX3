@@ -182,6 +182,9 @@ class spu_thread;
 bool spu_poll_park_enabled();
 void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 size);
 
+// Plain copy of spu_trust_enabled() for the LS-write hook; set before any SPU thread exists
+extern bool g_spu_trust_on;
+
 enum : u32
 {
 	SYS_SPU_THREAD_BASE_LOW  = 0xf0000000,
@@ -1042,7 +1045,32 @@ public:
 	}
 
 	// Report a write into this thread's local storage (remote: from another thread)
-	void note_ls_write(u32 lsa, u32 size, bool remote = false);
+	// Called for every write into local storage from outside the JIT (DMA, GETLLAR, interpreter
+	// stores). Most land on pages with no checked code, so that test is inline; the rest go out of line.
+	void note_ls_write(u32 lsa, u32 size, bool remote = false)
+	{
+		if (!g_spu_trust_on || !size)
+		{
+			return;
+		}
+
+		const u32 l = lsa & (SPU_LS_SIZE - 1);
+
+		if (!remote && size <= 0x4000 && l + size <= SPU_LS_SIZE)
+		{
+			// Pages p0..p1; at p1 == 63 the shift wraps to 0 and the subtraction still gives the mask
+			const u64 pages = (2ull << ((l + size - 1) >> 12)) - (1ull << (l >> 12));
+
+			if (!(__atomic_load_n(&trust()->code_pages, __ATOMIC_RELAXED) & pages))
+			{
+				return;
+			}
+		}
+
+		note_ls_write_slow(lsa, size, remote);
+	}
+
+	void note_ls_write_slow(u32 lsa, u32 size, bool remote);
 
 	// Forget every checked program (the whole local storage was replaced)
 	void note_ls_reset();
