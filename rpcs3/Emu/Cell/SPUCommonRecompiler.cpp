@@ -3717,6 +3717,27 @@ static bool spu_async_dispatch(spu_thread& spu, std::unique_ptr<spu_recompiler_b
 }
 
 #endif
+#if defined(ARCH_ARM64) && defined(__ANDROID__)
+// Direct-branch slot of a branch patchpoint: pp+4, the first of the three nops, 12 bytes before rip.
+// adr x21 at pp+0 has already set x21 = rip when it runs, so a `b target` there reaches the target
+// stub exactly as the ldr/br below it does, without the literal load and the indirect branch. NOP and
+// B are both on the ARMv8 list of instructions that may be swapped while other cores run them.
+static void spu_patchpoint_set_direct(u8* rip, u64 target)
+{
+	u8* const slot = rip - 12;
+	const s64 off = static_cast<s64>(target) - reinterpret_cast<s64>(slot);
+	u32 insn = 0xD503201F; // nop
+
+	if (target && !(off & 3) && off >= -(s64{1} << 27) && off < (s64{1} << 27))
+	{
+		insn = 0x14000000 | (static_cast<u32>(off >> 2) & 0x3ffffff);
+	}
+
+	atomic_storage<u32>::release(*reinterpret_cast<u32*>(slot), insn);
+	asmjit::VirtMem::flushInstructionCache(slot, 4);
+}
+#endif
+
 void spu_recompiler_base::dispatch(spu_thread& spu, void*, u8* rip)
 {
 	// If code verification failed from a patched patchpoint, clear it with a dispatcher jump
@@ -3759,6 +3780,10 @@ void spu_recompiler_base::dispatch(spu_thread& spu, void*, u8* rip)
 
 		const u64 target = reinterpret_cast<u64>(spu_runtime::tr_all);
 		std::memcpy(bytes + 8, &target, 8);
+#if defined(__ANDROID__)
+		// The direct slot still points at the stub that just failed: back to the literal path first
+		spu_patchpoint_set_direct(rip, 0);
+#endif
 #if defined(__APPLE__) && !TARGET_OS_IPHONE && !defined(ARCH_ARM64)
 		pthread_jit_write_protect_np(false);
 #endif
@@ -3982,6 +4007,9 @@ void spu_recompiler_base::branch(spu_thread& spu, void*, u8* rip)
 	// See the matching site above: real icache maintenance for the rewritten
 	// 16-byte branch site.
 	asmjit::VirtMem::flushInstructionCache(rip, 16);
+#if defined(__ANDROID__)
+	spu_patchpoint_set_direct(rip, reinterpret_cast<u64>(func));
+#endif
 #else
 #error "Unimplemented"
 #endif
