@@ -392,6 +392,10 @@ class spu_llvm_recompiler : public spu_recompiler_base, public cpu_translator
 	// Current function or chunk
 	function_info* m_finfo = nullptr;
 
+	// The block that branches to the chunk's first SPU block: the entry block, or the last block of the
+	// Safe+ return guard. Register PHIs at the first SPU block take their incoming value from it.
+	llvm::BasicBlock* m_entry_pred = nullptr;
+
 	// Reduced Loop Pattern information (if available)
 	std::shared_ptr<reduced_loop_t> m_reduced_loop_info;
 
@@ -3346,6 +3350,7 @@ public:
 				m_ir->SetInsertPoint(label_go);
 			}
 
+			m_entry_pred = m_ir->GetInsertBlock();
 			m_ir->CreateBr(add_block(m_entry));
 
 			// Emit instructions for basic blocks
@@ -3462,7 +3467,7 @@ public:
 								m_ir->SetInsertPoint(m_function->getEntryBlock().getTerminator());
 								const auto value = m_finfo && m_finfo->load[i] ? m_finfo->load[i] : m_ir->CreateLoad(get_reg_type(i), regptr);
 								m_ir->SetInsertPoint(cblock);
-								_phi->addIncoming(value, &m_function->getEntryBlock());
+								_phi->addIncoming(value, m_entry_pred ? m_entry_pred : &m_function->getEntryBlock());
 							}
 						}
 						else if (src < SPU_LS_SIZE)
@@ -4805,6 +4810,7 @@ public:
 		for (const auto& func : m_functions)
 		{
 			const auto f = func.second.fn ? func.second.fn : func.second.chunk;
+
 			fpm.run(*f, fam);
 		}
 
