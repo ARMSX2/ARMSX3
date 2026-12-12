@@ -186,6 +186,15 @@ void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 si
 // Plain copy of spu_trust_enabled() for the LS-write hook; set before any SPU thread exists
 extern bool g_spu_trust_on;
 
+// Safe+: Safe block size, but a program also holds the code after each of its calls and the call
+// returns straight into it. The return is taken only when the code-trust slot of the program still
+// matches (nothing has written to its code since it was checked) and the thread has no pending state;
+// otherwise it goes through the dispatcher as in Safe. Needs code trust. ARMSX3_SPU_SAFE_PLUS=0 turns it off.
+bool spu_safe_plus_enabled();
+
+// True when compiled programs hold the code after their calls and return into it (Mega, Giga, Safe+)
+bool spu_ret_chunks();
+
 enum : u32
 {
 	SYS_SPU_THREAD_BASE_LOW  = 0xf0000000,

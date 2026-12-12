@@ -128,6 +128,8 @@ void spu_llvm_set_compile_context(spu_llvm_compile_context* context) noexcept
 
 // Code trust helpers (SPUThread.cpp)
 extern "C" u64 spu_trust_mark(spu_thread* spu, u32 start, u32 size);
+extern "C" void spu_safe_plus_fallback(spu_thread* spu);
+extern "C" void spu_safe_plus_verify(spu_thread* spu, u32 start, const u32* data, u32 words);
 extern "C" void spu_trust_stale(spu_thread* spu);
 extern "C" void spu_trust_store(spu_thread* spu, u32 lsa);
 extern "C" void spu_trust_get(spu_thread* spu, u32 lsa, u32 size);
@@ -3283,6 +3285,67 @@ public:
 				m_ir->CreateStore(m_ir->getInt64((m_hash_start & -65536) | (m_entry >> 2)), spu_ptr(&spu_thread::block_hash));
 
 			m_finfo = &m_functions[m_entry];
+
+			// Safe+: a return lands here straight from the callee (stack mirror). Take it only when this
+			// program's code-trust slot still holds (its bytes were compared at entry and nothing has
+			// written to them since) and the thread has nothing pending; otherwise leave through the
+			// dispatcher at this pc, exactly as a Safe return would. 1 in 256 taken returns also compare
+			// the program's bytes in full and log a mismatch (test builds).
+			if (g_cfg.core.spu_block_size == spu_block_size_type::safe && m_ret_info[m_entry / 4] && m_entry != start)
+			{
+				const auto i8 = get_type<u8>();
+				const auto i64 = get_type<u64>();
+				const auto label_fast = BasicBlock::Create(m_context, "SafePlusFast", m_function);
+				const auto label_fail = BasicBlock::Create(m_context, "SafePlusFail", m_function);
+				const auto label_verify = BasicBlock::Create(m_context, "SafePlusVerify", m_function);
+				const auto label_go = BasicBlock::Create(m_context, "SafePlusGo", m_function);
+				llvm::Value* ok = m_ir->getFalse();
+
+				if (use_trust)
+				{
+					const auto tb = m_ir->CreateGEP(i8, m_lsptr, m_ir->getInt64(-3 * s64{SPU_LS_SIZE}));
+					const auto abs_start = m_ir->CreateAnd(get_pc(start), 0x3ffff);
+					const auto abs_last = m_ir->CreateAnd(get_pc(end - 1), 0x3ffff);
+					const auto z0 = m_ir->CreateZExt(m_ir->CreateAnd(m_ir->CreateLShr(abs_start, 14), 15), i64);
+					const auto z1 = m_ir->CreateZExt(m_ir->CreateAnd(m_ir->CreateLShr(abs_last, 14), 15), i64);
+					const auto gen_at = [&](llvm::Value* z)
+					{
+						return m_ir->CreateLoad(i64, m_ir->CreateGEP(i8, tb, m_ir->CreateAdd(m_ir->getInt64(0x40), m_ir->CreateShl(z, 3))));
+					};
+					const auto gen = m_ir->CreateAdd(gen_at(z0), gen_at(z1));
+					const auto idx = m_ir->CreateAnd(m_ir->CreateXor(m_ir->CreateLShr(m_base_pc, 2), m_ir->getInt32(static_cast<u32>(m_hash_start) & 8191)), 8191);
+					const auto slot = m_ir->CreateGEP(i8, tb, m_ir->CreateAdd(m_ir->getInt64(0x1000), m_ir->CreateShl(m_ir->CreateZExt(idx, i64), 4)));
+					const auto tag = m_ir->CreateOr(m_ir->CreatePtrToInt(main_func, i64), m_ir->CreateShl(m_ir->CreateZExt(m_ir->CreateLShr(m_base_pc, 2), i64), 48));
+					const auto stag = m_ir->CreateLoad(i64, slot);
+					const auto sgen = m_ir->CreateLoad(i64, m_ir->CreateGEP(i8, slot, m_ir->getInt64(8)));
+					const auto state = spu_context_attr(m_ir->CreateLoad(get_type<u32>(), spu_ptr(&spu_thread::state)));
+					ok = m_ir->CreateAnd(m_ir->CreateAnd(m_ir->CreateICmpEQ(stag, tag), m_ir->CreateICmpEQ(sgen, gen)), m_ir->CreateIsNull(state));
+				}
+
+				m_ir->CreateCondBr(ok, label_fast, label_fail, m_md_likely);
+
+				m_ir->SetInsertPoint(label_fail);
+				m_ir->CreateStore(m_ir->CreateAnd(get_pc(m_entry), 0x3fffc), spu_ptr(&spu_thread::pc));
+				call("spu_safe_plus_fallback", &spu_safe_plus_fallback, m_thread);
+				tail_chunk(m_dispatch);
+
+				m_ir->SetInsertPoint(label_fast);
+				const auto pbc = spu_ptr(&spu_thread::block_counter);
+				const auto bc = m_ir->CreateAdd(m_ir->CreateLoad(i64, pbc), m_ir->getInt64(1));
+				m_ir->CreateStore(bc, pbc);
+				m_ir->CreateCondBr(m_ir->CreateIsNull(m_ir->CreateAnd(bc, 255)), label_verify, label_go, m_md_unlikely);
+
+				m_ir->SetInsertPoint(label_verify);
+				{
+					const auto data_ty = llvm::ArrayType::get(get_type<u32>(), func.data.size());
+					const auto data_init = llvm::ConstantDataArray::get(m_context, llvm::ArrayRef<u32>(func.data.data(), func.data.size()));
+					const auto gv = new llvm::GlobalVariable(*m_module, data_ty, true, llvm::GlobalValue::InternalLinkage, data_init, fmt::format("__spu-sp-data-%05x", m_entry));
+					call("spu_safe_plus_verify", &spu_safe_plus_verify, m_thread, m_ir->CreateAnd(get_pc(start), 0x3fffc), m_ir->CreateBitCast(gv, get_type<u32*>()), m_ir->getInt32(::size32(func.data)));
+				}
+				m_ir->CreateBr(label_go);
+				m_ir->SetInsertPoint(label_go);
+			}
+
 			m_ir->CreateBr(add_block(m_entry));
 
 			// Emit instructions for basic blocks
@@ -11253,7 +11316,7 @@ public:
 		// Load stack addr if necessary
 		value_t<u32> sp;
 
-		if (ret && g_cfg.core.spu_block_size != spu_block_size_type::safe)
+		if (ret && spu_ret_chunks())
 		{
 			if (op.opcode)
 			{
@@ -11281,7 +11344,7 @@ public:
 
 		m_ir->CreateStore(addr.value, spu_ptr(&spu_thread::pc));
 
-		if (ret && g_cfg.core.spu_block_size >= spu_block_size_type::mega)
+		if (ret && spu_ret_chunks())
 		{
 			// Compare address stored in stack mirror with addr
 			const auto stack0 = eval(zext<u64>(sp) + ::offset32(&spu_thread::stack_mirror));
@@ -12014,7 +12077,7 @@ public:
 			return;
 		}
 
-		if (g_cfg.core.spu_block_size >= spu_block_size_type::mega && m_block_info[m_pos / 4 + 1] && m_entry_info[m_pos / 4 + 1])
+		if (spu_ret_chunks() && m_block_info[m_pos / 4 + 1] && m_entry_info[m_pos / 4 + 1])
 		{
 			// Store the return function chunk address at the stack mirror
 			const auto pfunc = add_function(m_pos + 4);

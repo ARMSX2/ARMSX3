@@ -2111,6 +2111,7 @@ static u64 spu_obj_cache_settings()
 #if defined(__ANDROID__) || (defined(__APPLE__) && defined(ARCH_ARM64))
 		| static_cast<u64>(g_cfg.core.spu_inline_interrupt_idioms.get()) << 37
 		| static_cast<u64>(spu_trust_enabled()) << 38
+		| static_cast<u64>(spu_safe_plus_enabled()) << 39
 #endif
 		;
 }
@@ -2292,6 +2293,7 @@ spu_runtime::spu_runtime()
 			(static_cast<u32>(g_cfg.core.rsx_accurate_res_access.get())   << 8) |
 			(static_cast<u32>(g_cfg.savestate.compatible_mode.get())      << 9) |
 			(static_cast<u32>(spu_trust_enabled())                        << 10) |
+			(static_cast<u32>(spu_safe_plus_enabled())                    << 11) |
 			(static_cast<u32>(spu_poll_park_enabled())                    << 16);
 		fold(flags);
 
@@ -4067,8 +4069,8 @@ void spu_recompiler_base::old_interpreter(spu_thread& spu, void* ls, u8* /*rip*/
 		}
 
 		const u32 op = *reinterpret_cast<const be_t<u32>*>(base + spu.pc);
-#ifdef __APPLE__
-		if (spu.interp_fallback && g_cfg.core.spu_block_size != spu_block_size_type::safe)
+#if defined(__APPLE__) || defined(__ANDROID__)
+		if (spu.interp_fallback && spu_ret_chunks())
 		{
 			switch (g_spu_itype.decode(op))
 			{
@@ -5012,7 +5014,7 @@ spu_program spu_recompiler_base::analyse(const be_t<u32>* ls, u32 entry_point, s
 					limit = std::min<u32>(limit, target);
 				}
 
-				if (!is_no_return && sl && g_cfg.core.spu_block_size != spu_block_size_type::safe)
+				if (!is_no_return && sl && spu_ret_chunks())
 				{
 					m_ret_info.set(pos / 4 + 1, true);
 					m_entry_info.set(pos / 4 + 1, true);
@@ -5250,7 +5252,7 @@ spu_program spu_recompiler_base::analyse(const be_t<u32>* ls, u32 entry_point, s
 
 			if (type == spu_itype::BI || sl || is_no_return)
 			{
-				if (type == spu_itype::BI || g_cfg.core.spu_block_size == spu_block_size_type::safe || is_no_return)
+				if (type == spu_itype::BI || !spu_ret_chunks() || is_no_return)
 				{
 					m_targets[pos];
 				}
@@ -5322,7 +5324,7 @@ spu_program spu_recompiler_base::analyse(const be_t<u32>* ls, u32 entry_point, s
 
 			m_targets[pos].push_back(target);
 
-			if (!is_no_return && g_cfg.core.spu_block_size != spu_block_size_type::safe)
+			if (!is_no_return && spu_ret_chunks())
 			{
 				m_ret_info.set(pos / 4 + 1, true);
 				m_entry_info.set(pos / 4 + 1, true);
@@ -7604,7 +7606,7 @@ spu_program spu_recompiler_base::analyse(const be_t<u32>* ls, u32 entry_point, s
 
 				auto& block = infos[bpc];
 
-				if (bpc == entry_point || (g_cfg.core.spu_block_size != spu_block_size_type::safe && (m_ret_info[bpc / 4] || m_entry_info[bpc / 4])))
+				if (bpc == entry_point || (spu_ret_chunks() && (m_ret_info[bpc / 4] || m_entry_info[bpc / 4])))
 				{
 					// Do not allow value passthrough
 					for (reg_state_t& f : block->start_reg_state)
@@ -8051,7 +8053,7 @@ spu_program spu_recompiler_base::analyse(const be_t<u32>* ls, u32 entry_point, s
 			continue;
 		}
 
-		if (g_cfg.core.spu_block_size != spu_block_size_type::safe && (m_ret_info[pos / 4] || m_entry_info[pos / 4] || pos == entry_point))
+		if (spu_ret_chunks() && (m_ret_info[pos / 4] || m_entry_info[pos / 4] || pos == entry_point))
 		{
 			ensure(bpc == pos);
 

@@ -2266,6 +2266,27 @@ u8* spu_thread::map_ls(utils::shm& shm, void* ptr)
 
 bool g_spu_trust_on = false;
 
+bool spu_safe_plus_enabled()
+{
+#if defined(__ANDROID__) && defined(ARCH_ARM64)
+	static const bool s_on = []
+	{
+		const char* v = std::getenv("ARMSX3_SPU_SAFE_PLUS");
+		const bool on = !(v && v[0] == '0') && spu_trust_enabled();
+		spu_log.notice("SPU Safe+: %s", on ? "on (Safe programs return into the code after their calls)" : "off");
+		return on;
+	}();
+	return s_on && g_cfg.core.spu_block_size == spu_block_size_type::safe && g_cfg.core.spu_verification;
+#else
+	return false;
+#endif
+}
+
+bool spu_ret_chunks()
+{
+	return g_cfg.core.spu_block_size != spu_block_size_type::safe || spu_safe_plus_enabled();
+}
+
 bool spu_trust_enabled()
 {
 #if defined(__ANDROID__) && defined(ARCH_ARM64)
@@ -2432,6 +2453,48 @@ void spu_thread::dump_trust_stats() const
 
 // Called from a program's entry stub when its slot missed: mark its code, then return the generation
 // snapshot the stub stores after its full compare passes (~0 = do not record)
+// Safe+ counters (see spu_safe_plus_enabled): returns sent back to the dispatcher, sampled full
+// compares of returns that were taken, and how many of those found the program's bytes changed.
+static atomic_t<u64> s_safe_plus_fallbacks{0}, s_safe_plus_checks{0}, s_safe_plus_stale{0};
+
+extern "C" void spu_safe_plus_fallback(spu_thread*)
+{
+	s_safe_plus_fallbacks++;
+}
+
+extern "C" void spu_safe_plus_verify(spu_thread* spu, u32 start, const u32* data, u32 words)
+{
+	const u8* ls = spu->_ptr<u8>(0);
+	u32 bad = umax;
+
+	for (u32 i = 0; i < words; i++)
+	{
+		// Zero words are holes in the program (not compared at entry either)
+		if (data[i] && std::memcmp(ls + ((start + i * 4) & 0x3fffc), &data[i], 4))
+		{
+			bad = i;
+			break;
+		}
+	}
+
+	if (bad != umax)
+	{
+		const u64 n = ++s_safe_plus_stale;
+
+		if (n <= 20)
+		{
+			spu_log.error("SAFE+ STALE: %s returned into program 0x%05x with word 0x%05x changed (%u words). Report it.", spu->get_name(), start, (start + bad * 4) & 0x3fffc, words);
+		}
+	}
+
+	const u64 c = ++s_safe_plus_checks;
+
+	if ((c & 0xffff) == 0)
+	{
+		spu_log.notice("SAFE+: ~%llu returns taken directly (%llu sampled checks, %llu STALE), %llu returns through the dispatcher", c * 256, c, s_safe_plus_stale.load(), s_safe_plus_fallbacks.load());
+	}
+}
+
 extern "C" u64 spu_trust_mark(spu_thread* spu, u32 start, u32 size)
 {
 	if (spu->get_type() != spu_type::threaded)
@@ -2607,7 +2670,7 @@ spu_thread::spu_thread(lv2_spu_group* group, u32 index, std::string_view name, u
 
 	if (g_cfg.core.spu_decoder == spu_decoder_type::asmjit || g_cfg.core.spu_decoder == spu_decoder_type::llvm)
 	{
-		if (g_cfg.core.spu_block_size != spu_block_size_type::safe)
+		if (spu_ret_chunks())
 		{
 			// Initialize stack mirror
 			std::memset(stack_mirror.data(), 0xff, sizeof(stack_mirror));
@@ -2679,7 +2742,7 @@ spu_thread::spu_thread(utils::serial& ar, lv2_spu_group* group)
 
 	if (g_cfg.core.spu_decoder != spu_decoder_type::_static && g_cfg.core.spu_decoder != spu_decoder_type::dynamic)
 	{
-		if (g_cfg.core.spu_block_size != spu_block_size_type::safe)
+		if (spu_ret_chunks())
 		{
 			// Initialize stack mirror
 			std::memset(stack_mirror.data(), 0xff, sizeof(stack_mirror));
