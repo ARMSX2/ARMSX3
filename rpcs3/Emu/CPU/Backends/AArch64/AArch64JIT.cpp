@@ -419,9 +419,11 @@ namespace aarch64
             !is_faux_function(instruction_info.callee_name))     // Ignore branch patch-points and imposter functions. Their behavior is unreliable.
         {
             // We're making a one-way call. This branch shouldn't even bother linking as it will never return here.
-            ASMBlock c;
-            c.brk(0x99);
-            c.insert(irb, f.getContext());
+            // ARMSX3: nothing goes between the call and the ret any more. The trap that sat there kept the
+            // call out of tail position, so LLVM emitted BL and every block hand-off pushed the return-address
+            // stack (see the GHC case in AArch64ISelLowering.cpp mayTailCallThisCC). Left adjacent, the call
+            // becomes a plain B. If LLVM ever declines the tail call it is still a BL that never comes back
+            // here: every GHC ret reloads x30 from the hypervisor context first.
             return where;
         }
 

@@ -1,0 +1,16 @@
+diff --git a/llvm/lib/Target/AArch64/AArch64ISelLowering.cpp b/llvm/lib/Target/AArch64/AArch64ISelLowering.cpp
+index 8198a053994e..09878271e52b 100644
+--- a/llvm/lib/Target/AArch64/AArch64ISelLowering.cpp
++++ b/llvm/lib/Target/AArch64/AArch64ISelLowering.cpp
+@@ -9694,6 +9694,11 @@ static bool mayTailCallThisCC(CallingConv::ID CC) {
+   case CallingConv::SwiftTail:
+   case CallingConv::Tail:
+   case CallingConv::Fast:
++  // ARMSX3: GHC too. RPCS3's JIT chains guest blocks with ghccc calls that never return; X86
++  // tail-calls them, AArch64 left them as BL, which feeds the return-address stack an entry per
++  // block hand-off and makes every later RET mispredict. GHC preserves no registers and passes
++  // everything in registers, so the sibcall checks below hold for GHC-to-GHC calls.
++  case CallingConv::GHC:
+     return true;
+   default:
+     return false;

@@ -6887,6 +6887,7 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 				arm64_codegen_v14,
 				arm64_llvm_early_cse,
 #endif
+				arm64_codegen_v15, // Android: GHC block hand-offs as tail calls (AArch64JIT.cpp)
 
 				__bitset_enum_max
 			};
@@ -6915,7 +6916,8 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 			if (g_cfg.core.ppu_llvm_early_cse)
 				settings += ppu_settings::arm64_llvm_early_cse;
 #else
-			settings += ppu_settings::arm64_codegen_v12;
+			// v15: block hand-offs became tail calls (AArch64JIT.cpp, LLVM mayTailCallThisCC).
+			settings += ppu_settings::arm64_codegen_v15;
 #endif
 #endif
 			if (g_cfg.core.use_accurate_dfma)
