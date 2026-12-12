@@ -40,6 +40,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.armsx2.i18n.str
 import java.io.File
+import com.armsx2.input.SonyPadKeysHere
 
 /**
  * In-app file browser.
@@ -102,6 +103,7 @@ fun FileBrowserDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        SonyPadKeysHere()
         // Back walks UP a directory before it closes the browser — closing the
         // whole thing from three levels deep is the wrong default.
         BackHandler(enabled = true) {

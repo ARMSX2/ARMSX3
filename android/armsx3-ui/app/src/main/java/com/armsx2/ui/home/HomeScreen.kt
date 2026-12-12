@@ -69,7 +69,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
+import com.armsx2.ui.common.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -137,6 +137,7 @@ import com.armsx2.ui.common.SectionTitle
 import com.armsx2.ui.common.StatusChip
 import com.armsx2.ui.settings.controllerFocusable
 import kotlin.math.abs
+import com.armsx2.input.SonyPadKeysHere
 
 /** How far the bottom toolbar (and the search pinned above it) stands off the bottom edge. */
 private val BottomBarLift = 12.dp
@@ -983,6 +984,7 @@ fun HomeScreen(
             value = com.armsx2.DiscIdentity.resolve(game.uri, game.serial) ?: ""
         }
         ModalBottomSheet(onDismissRequest = { menuGame = null }) {
+            SonyPadKeysHere()
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1153,6 +1155,7 @@ fun HomeScreen(
         var newName by remember(game.uri) { mutableStateOf("") }
         com.armsx2.GameCategories.version.intValue // recompose as boxes are ticked
         ModalBottomSheet(onDismissRequest = { categoriesGame = null }) {
+            SonyPadKeysHere()
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(start = 8.dp, end = 8.dp, bottom = 20.dp),
@@ -1279,6 +1282,7 @@ fun HomeScreen(
     if (categoryPicker) {
         com.armsx2.GameCategories.version.intValue
         ModalBottomSheet(onDismissRequest = { categoryPicker = false }) {
+            SonyPadKeysHere()
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(start = 8.dp, end = 8.dp, bottom = 20.dp),
@@ -1639,6 +1643,7 @@ private fun BackgroundViewer(onClose: () -> Unit) {
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        SonyPadKeysHere()
         val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
         DisposableEffect(window) {
             window?.apply {
@@ -1714,6 +1719,7 @@ private fun LibraryOverflowMenu(
         shadowElevation = 14.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
     ) {
+        SonyPadKeysHere()
         // The background first. Picking one is a sheet of them all (BackgroundSheet): a row each here
         // made the menu longer with every background added.
         OverflowHeader(str("games.background.section"))
@@ -1862,6 +1868,7 @@ private fun BackgroundSheet(
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
+        SonyPadKeysHere()
         Text(
             str("games.background.section"),
             style = MaterialTheme.typography.titleLarge,
@@ -1919,6 +1926,7 @@ private fun CoverSourceSheet(onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(com.armsx2.CoverSource.custom.value) }
     val ok = com.armsx2.CoverSource.valid(text)
     ModalBottomSheet(onDismissRequest = onDismiss) {
+        SonyPadKeysHere()
         Column(
             Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),

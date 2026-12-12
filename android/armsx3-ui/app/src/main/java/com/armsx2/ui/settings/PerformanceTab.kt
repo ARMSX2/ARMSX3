@@ -471,7 +471,7 @@ private fun ClearCacheRow(spuOnly: Boolean) {
     }
 
     if (confirming.value) {
-        androidx.compose.material3.AlertDialog(
+        com.armsx2.ui.common.AlertDialog(
             onDismissRequest = { confirming.value = false },
             title = { Text(str(labelKey)) },
             text = { Text(str(confirmKey)) },
