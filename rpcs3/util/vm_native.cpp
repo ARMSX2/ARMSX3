@@ -261,10 +261,22 @@ namespace utils
 
 		const auto orig_size = size;
 
+#ifdef __ANDROID__
+		// ARMSX3: a JIT reservation (can_be_jit) sized in 2 MiB steps gets 2 MiB alignment,
+		// so the MADV_HUGEPAGE below can give it huge pages. At 64 KiB alignment every 2 MiB chunk straddles
+		// two huge-page frames and stays in 4 KiB pages, and JIT code then pays an instruction-TLB walk for
+		// each 4 KiB of hot code it runs.
+		// Guest memory, SPU local storage and Vulkan host buffers keep 64 KiB: a huge page there could
+		// turn a 4 KiB touch into 2 MiB of RAM.
+		const usz align = can_be_jit && orig_size % 0x200000 == 0 ? 0x200000 : 0x10000;
+#else
+		constexpr usz align = 0x10000;
+#endif
+
 		if (!use_addr)
 		{
 			// Hack: Ensure aligned 64k allocations
-			size += 0x10000;
+			size += align;
 		}
 
 		// Memory mapping regions will be replaced by file-backed MAP_FIXED mappings
@@ -291,15 +303,15 @@ namespace utils
 		if (!use_addr && ptr)
 		{
 			// Continuation of the hack above
-			const auto misalign = reinterpret_cast<uptr>(ptr) % 0x10000;
-			::munmap(ptr, 0x10000 - misalign);
+			const auto misalign = reinterpret_cast<uptr>(ptr) % align;
+			::munmap(ptr, align - misalign);
 
 			if (misalign)
 			{
 				::munmap(static_cast<u8*>(ptr) + size - misalign, misalign);
 			}
 
-			ptr = static_cast<u8*>(ptr) + (0x10000 - misalign);
+			ptr = static_cast<u8*>(ptr) + (align - misalign);
 		}
 
 		if constexpr (c_madv_hugepage != 0)
