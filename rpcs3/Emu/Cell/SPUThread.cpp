@@ -2329,14 +2329,33 @@ void spu_thread::note_ls_write(u32 lsa, u32 size, bool remote)
 		return;
 	}
 
+	// Scan the granule bytes 8 at a time: large DMA writes cover up to 128 of them
+	const u32 g0 = lsa >> 7, g1 = (last >> 7) + 1;
 	bool hit = false;
+	u32 g = g0;
 
-	for (u32 g = lsa >> 7; g <= last >> 7; g++)
+	for (; g < g1 && (g & 7); g++)
 	{
 		if (trust_map_load(&t.code_map[g]))
 		{
 			hit = true;
 			break;
+		}
+	}
+
+	for (; !hit && g + 8 <= g1; g += 8)
+	{
+		if (__atomic_load_n(reinterpret_cast<const u64*>(&t.code_map[g]), __ATOMIC_RELAXED))
+		{
+			hit = true;
+		}
+	}
+
+	for (; !hit && g < g1; g++)
+	{
+		if (trust_map_load(&t.code_map[g]))
+		{
+			hit = true;
 		}
 	}
 
@@ -2360,9 +2379,21 @@ void spu_thread::note_ls_write(u32 lsa, u32 size, bool remote)
 
 	// Only the owner clears, and only after the bump: a granule marked by a program checked before
 	// this write now belongs to a stale generation
-	for (u32 g = lsa >> 7; g <= last >> 7; g++)
+	u32 c = g0;
+
+	for (; c < g1 && (c & 7); c++)
 	{
-		__atomic_store_n(&t.code_map[g], u8{0}, __ATOMIC_RELAXED);
+		__atomic_store_n(&t.code_map[c], u8{0}, __ATOMIC_RELAXED);
+	}
+
+	for (; c + 8 <= g1; c += 8)
+	{
+		__atomic_store_n(reinterpret_cast<u64*>(&t.code_map[c]), u64{0}, __ATOMIC_RELAXED);
+	}
+
+	for (; c < g1; c++)
+	{
+		__atomic_store_n(&t.code_map[c], u8{0}, __ATOMIC_RELAXED);
 	}
 }
 
