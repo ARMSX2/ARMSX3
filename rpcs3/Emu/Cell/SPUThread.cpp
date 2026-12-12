@@ -2453,48 +2453,6 @@ void spu_thread::dump_trust_stats() const
 
 // Called from a program's entry stub when its slot missed: mark its code, then return the generation
 // snapshot the stub stores after its full compare passes (~0 = do not record)
-// Safe+ counters (see spu_safe_plus_enabled): returns sent back to the dispatcher, sampled full
-// compares of returns that were taken, and how many of those found the program's bytes changed.
-static atomic_t<u64> s_safe_plus_fallbacks{0}, s_safe_plus_checks{0}, s_safe_plus_stale{0};
-
-extern "C" void spu_safe_plus_fallback(spu_thread*)
-{
-	s_safe_plus_fallbacks++;
-}
-
-extern "C" void spu_safe_plus_verify(spu_thread* spu, u32 start, const u32* data, u32 words)
-{
-	const u8* ls = spu->_ptr<u8>(0);
-	u32 bad = umax;
-
-	for (u32 i = 0; i < words; i++)
-	{
-		// Zero words are holes in the program (not compared at entry either)
-		if (data[i] && std::memcmp(ls + ((start + i * 4) & 0x3fffc), &data[i], 4))
-		{
-			bad = i;
-			break;
-		}
-	}
-
-	if (bad != umax)
-	{
-		const u64 n = ++s_safe_plus_stale;
-
-		if (n <= 20)
-		{
-			spu_log.error("SAFE+ STALE: %s returned into program 0x%05x with word 0x%05x changed (%u words). Report it.", spu->get_name(), start, (start + bad * 4) & 0x3fffc, words);
-		}
-	}
-
-	const u64 c = ++s_safe_plus_checks;
-
-	if ((c & 0xffff) == 0)
-	{
-		spu_log.notice("SAFE+: ~%llu returns taken directly (%llu sampled checks, %llu STALE), %llu returns through the dispatcher", c * 256, c, s_safe_plus_stale.load(), s_safe_plus_fallbacks.load());
-	}
-}
-
 extern "C" u64 spu_trust_mark(spu_thread* spu, u32 start, u32 size)
 {
 	if (spu->get_type() != spu_type::threaded)
