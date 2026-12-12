@@ -50,6 +50,12 @@ android {
         buildConfigField("boolean", "IN_APP_UPDATER", "true")
         buildConfigField("boolean", "FRAME_GENERATION", "true")
 
+        // Whether this APK's core was compiled -march=armv8.2-a+dotprod+fp16 (the a11/a13/a15
+        // builds). build-variants.sh passes it; anything built without it (a plain gradle build, the
+        // play bundle) reads false, so the "needs the legacy build" screen never shows by accident.
+        buildConfigField("boolean", "NEEDS_DOTPROD",
+            ((project.findProperty("armsx3.needsDotprod") as String?) == "true").toString())
+
         // The URI scheme Discord sign-in returns through. github keeps the SDK's default,
         // discord-<application id>, so DISCORD_AUTH_SCHEME is empty; play overrides both below.
         manifestPlaceholders["discordAuthScheme"] = "discord-1534624714989764829"

@@ -106,11 +106,69 @@ object Rpcs3Bridge {
         }
     }
 
+    /**
+     * This APK is one of the ARMv8.2 builds (a11/a13/a15) and this CPU lacks the dot product
+     * instructions they are compiled with, so the first game to reach one dies with SIGILL. The
+     * legacy build is the right one for it, and the app says so instead of crashing mid-game.
+     *
+     * ARMv8.2 leaves dot product optional and some 8.2 cores left it out: a Snapdragon 845
+     * (Kryo 385) on Android 10 crashed in Sonic 4 on a UDOT the compiler made from a bitset count
+     * (12-12). The in-app updater already sends such phones the legacy APK; this catches a manual
+     * install of the wrong one.
+     *
+     * The kernel's answer settles it when it says yes. When it says no, the core models decide,
+     * because kernels before 4.15 never report dot product even on cores that have it: only a
+     * core known to lack it counts, so an old kernel on a newer chip is never told it is wrong.
+     */
+    @JvmStatic
+    val needsLegacyBuild: Boolean by lazy {
+        if (!com.armsx2.BuildConfig.NEEDS_DOTPROD) return@lazy false
+        // An ARMv8.0 CPU gets remote play only, which is the better answer for it.
+        if (missingCpuFeatures.isNotEmpty()) return@lazy false
+        val caps = kernelHwcap()
+        if (caps != null && (caps and HWCAP_ASIMDDP) != 0L && (caps and HWCAP_ASIMDHP) != 0L) {
+            return@lazy false
+        }
+        val lacking = coreModels().filter { it in CORES_WITHOUT_DOTPROD }
+        if (lacking.isNotEmpty()) {
+            android.util.Log.w("ARMSX3", "CPU check: cores without dot product " +
+                lacking.distinct().joinToString { "0x" + java.lang.Long.toHexString(it) } +
+                ", this build needs it: pointing at the legacy build")
+        }
+        lacking.isNotEmpty()
+    }
+
+    /** (implementer shl 12) or part, as /proc/cpuinfo lists them per core. */
+    private val CORES_WITHOUT_DOTPROD = setOf(
+        // Arm: Cortex-A34, A35, A53, A57, A72, A73
+        0x41d02L, 0x41d04L, 0x41d03L, 0x41d07L, 0x41d08L, 0x41d09L,
+        // Qualcomm: Kryo (820), Kryo 2xx (835/660), Kryo 3xx (845/710/670)
+        0x51201L, 0x51205L, 0x51211L, 0x51800L, 0x51801L, 0x51802L, 0x51803L,
+        // Samsung: Exynos M1, M2, M3
+        0x53001L, 0x53002L, 0x53003L,
+    )
+
+    /** Every listed core's implementer and part from /proc/cpuinfo; empty if it cannot be read. */
+    private fun coreModels(): List<Long> = runCatching {
+        val out = mutableListOf<Long>()
+        var implementer: Long? = null
+        File("/proc/cpuinfo").forEachLine { line ->
+            val value = line.substringAfter(':', "").trim()
+            when {
+                line.startsWith("CPU implementer") -> implementer = java.lang.Long.decode(value)
+                line.startsWith("CPU part") -> implementer?.let { out += (it shl 12) or java.lang.Long.decode(value) }
+            }
+        }
+        out.toList()
+    }.getOrDefault(emptyList())
+
     // arm64 <linux/auxvec.h> and <asm/hwcap.h>
     private const val AT_NULL = 0L
     private const val AT_HWCAP = 16L
     private const val HWCAP_ATOMICS = 1L shl 8
+    private const val HWCAP_ASIMDHP = 1L shl 10
     private const val HWCAP_ASIMDRDM = 1L shl 12
+    private const val HWCAP_ASIMDDP = 1L shl 20
 
     /**
      * AT_HWCAP from /proc/self/auxv, or null if it cannot be read. The file is pairs of

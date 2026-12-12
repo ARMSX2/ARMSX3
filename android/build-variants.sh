@@ -250,7 +250,10 @@ build_variant() {
 
 	# assembleGithubRelease, not assembleRelease: the flavor split means there is no
 	# flavorless release variant any more. The play bundle is built by build-play-aab.sh.
-	( cd "$UI" && ./gradlew --quiet :app:assembleGithubRelease "-Parmsx3.minSdk=$api" )
+	# The app shows "this phone needs the legacy build" only from an APK whose core needs dotprod.
+	local needs_dotprod=false
+	[[ "$march" == *dotprod* ]] && needs_dotprod=true
+	( cd "$UI" && ./gradlew --quiet :app:assembleGithubRelease "-Parmsx3.minSdk=$api" "-Parmsx3.needsDotprod=$needs_dotprod" )
 
 	local out="$OUT_DIR/ARMSX3-$(version_name)-$suffix.apk"
 	[[ "$ARMSX3_PGO" == "generate" ]] && out="$OUT_DIR/ARMSX3-$(version_name)-$suffix-PGO-RECORD.apk"

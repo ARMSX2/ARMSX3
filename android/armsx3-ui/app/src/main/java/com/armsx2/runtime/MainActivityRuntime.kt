@@ -2736,6 +2736,7 @@ open class MainActivityRuntime : ComponentActivity() {
         }
         handleExternalLaunchIntent(intent)
         com.armsx2.remoteplay.RemotePlayOnly.load(this)
+        com.armsx2.remoteplay.LegacyBuildNotice.load(this)
         setContent {
             com.armsx2.ui.theme.Armsx2Theme {
             val themedWindowBackground = androidx.compose.material3.MaterialTheme.colorScheme.background
@@ -2814,6 +2815,22 @@ open class MainActivityRuntime : ComponentActivity() {
                         onRemotePlay = { com.armsx2.remoteplay.RemotePlayOnly.choose(this@MainActivityRuntime) },
                     )
                 }
+            } else if (com.armsx2.remoteplay.LegacyBuildNotice.showing.value) {
+                // An ARMv8.2 build on a CPU without dot product: games would die on the first such
+                // instruction, so point at the legacy build first (Rpcs3Bridge.needsLegacyBuild).
+                com.armsx2.remoteplay.NeedsLegacyBuildScreen(
+                    onOpenReleases = {
+                        runCatching {
+                            startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(com.armsx2.remoteplay.LegacyBuildNotice.RELEASES_URL),
+                                ),
+                            )
+                        }
+                    },
+                    onContinue = { com.armsx2.remoteplay.LegacyBuildNotice.continueAnyway(this@MainActivityRuntime) },
+                )
             } else if (!setupComplete.value || setupEditorVisible.value) {
                 com.armsx2.ui.onboarding.OnboardingScreen()
             } else if (setupComplete.value) {
