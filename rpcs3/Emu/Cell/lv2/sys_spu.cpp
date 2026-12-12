@@ -870,6 +870,7 @@ error_code sys_spu_thread_initialize(ppu_thread& ppu, vm::ptr<u32> thread, u32 g
 	auto& spu = group->threads[inited];
 	ensure(vm::get(vm::spu)->falloc(spu->vm_offset(), SPU_LS_SIZE, &spu->shm, static_cast<u64>(vm::block_size_64k) | static_cast<u64>(vm::alloc_hidden)));
 	spu->map_ls(*spu->shm, spu->ls);
+	spu->note_ls_reset();
 
 	group->args[inited] = {args.arg1, args.arg2, args.arg3, args.arg4};
 	group->imgs[inited].first = image.entry_point;
@@ -1317,6 +1318,7 @@ error_code sys_spu_thread_group_start(ppu_thread& ppu, u32 id)
 
 			write_spu_thread_loader(thread->ls, args);
 			sys_spu_image::deploy(thread->ls, std::span(img.second.data(), img.second.size()), group->stop_count < 5);
+			thread->note_ls_reset();
 
 			thread->cpu_init();
 			thread->gpr[3] = v128::from64(0, args[0]);
@@ -1956,6 +1958,8 @@ error_code sys_spu_thread_write_ls(ppu_thread& ppu, u32 id, u32 lsa, u64 value, 
 	default: fmt::throw_exception("Unreachable");
 	}
 
+	thread->note_ls_write(lsa, type, true);
+
 	return CELL_OK;
 }
 
@@ -2567,6 +2571,7 @@ error_code sys_raw_spu_create(ppu_thread& ppu, vm::ptr<u32> id, vm::ptr<void> at
 	const auto spu = idm::make_ptr<named_thread<spu_thread>>(nullptr, index, "", index);
 	ensure(vm::get(vm::spu)->falloc(spu->vm_offset(), SPU_LS_SIZE, &spu->shm, vm::block_size_64k));
 	spu->map_ls(*spu->shm, spu->ls);
+	spu->note_ls_reset();
 
 	spu_thread::g_raw_spu_id[index] = idm::last_id();
 
@@ -2626,6 +2631,7 @@ error_code sys_isolated_spu_create(ppu_thread& ppu, vm::ptr<u32> id, vm::ptr<voi
 
 	ensure(vm::get(vm::spu)->falloc(thread->vm_offset(), SPU_LS_SIZE, &thread->shm, vm::block_size_64k));
 	thread->map_ls(*thread->shm, thread->ls);
+	thread->note_ls_reset();
 
 	thread->gpr[3] = v128::from64(0, arg1);
 	thread->gpr[4] = v128::from64(0, arg2);

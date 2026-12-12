@@ -664,7 +664,7 @@ bool STOPD(spu_thread& spu, spu_opcode_t)
 template <spu_exec_bit... Flags>
 bool STQX(spu_thread& spu, spu_opcode_t op)
 {
-	spu._ref<v128>((spu.gpr[op.ra]._u32[3] + spu.gpr[op.rb]._u32[3]) & 0x3fff0) = spu.gpr[op.rt];
+	{ const u32 lsa_ = (spu.gpr[op.ra]._u32[3] + spu.gpr[op.rb]._u32[3]) & 0x3fff0; spu._ref<v128>(lsa_) = spu.gpr[op.rt]; spu.note_ls_write(lsa_, 16); }
 	return true;
 }
 
@@ -1865,7 +1865,7 @@ bool BRZ(spu_thread& spu, spu_opcode_t op)
 template <spu_exec_bit... Flags>
 bool STQA(spu_thread& spu, spu_opcode_t op)
 {
-	spu._ref<v128>(spu_ls_target(0, op.i16)) = spu.gpr[op.rt];
+	{ const u32 lsa_ = spu_ls_target(0, op.i16); spu._ref<v128>(lsa_) = spu.gpr[op.rt]; spu.note_ls_write(lsa_, 16); }
 	return true;
 }
 
@@ -1905,7 +1905,7 @@ bool BRHNZ(spu_thread& spu, spu_opcode_t op)
 template <spu_exec_bit... Flags>
 bool STQR(spu_thread& spu, spu_opcode_t op)
 {
-	spu._ref<v128>(spu_ls_target(spu.pc, op.i16)) = spu.gpr[op.rt];
+	{ const u32 lsa_ = spu_ls_target(spu.pc, op.i16); spu._ref<v128>(lsa_) = spu.gpr[op.rt]; spu.note_ls_write(lsa_, 16); }
 	return true;
 }
 
@@ -2067,7 +2067,7 @@ bool AHI(spu_thread& spu, spu_opcode_t op)
 template <spu_exec_bit... Flags>
 bool STQD(spu_thread& spu, spu_opcode_t op)
 {
-	spu._ref<v128>((spu.gpr[op.ra]._s32[3] + (op.si10 * 16)) & 0x3fff0) = spu.gpr[op.rt];
+	{ const u32 lsa_ = (spu.gpr[op.ra]._s32[3] + (op.si10 * 16)) & 0x3fff0; spu._ref<v128>(lsa_) = spu.gpr[op.rt]; spu.note_ls_write(lsa_, 16); }
 	return true;
 }
 

@@ -139,6 +139,44 @@ enum : s32
 	SPU_LS_SIZE = 0x40000,
 };
 
+// ARMSX3: LS code trust. A program entry normally compares the whole program against local storage
+// every time it runs. Every write into local storage now reports to this table, so a program this
+// thread already checked at the same address, with no write to its code since, can skip the compare.
+// It lives in the reserved, otherwise unmapped slot below the local-storage mirrors (ls - 3 * LS
+// size), so spu_thread and cpu_thread keep their layouts, and the JIT reaches it from the LS base.
+struct spu_ls_trust
+{
+	u64 code_pages;            // +0x000 bit p: 4 KiB page p holds checked code (written by the owner)
+	u8 shadow;                 // +0x008 ARMSX3_SPU_TRUST_VERIFY=1: still compare after a trusted entry
+	u8 shadow_pending;         // +0x009 a trusted entry is being compared
+	u8 fill_off;               // +0x00A this thread replaced code too often: stop recording
+	u8 pad0[5];
+	u64 window_fills;          // +0x010
+	u64 window_start_us;       // +0x018
+	u64 pad1[4];
+	u64 zone_gen[16];          // +0x040 one per 16 KiB; any thread bumps it (atomically) on a code write
+	u64 fills;                 // +0x0C0 counters for the test build
+	u64 hits_shadow;
+	u64 stale;
+	u64 bumps_local;
+	u64 bumps_remote;
+	u64 store_calls;
+	u64 get_calls;
+	u64 throttles;
+	u8 pad2[0x800 - 0x100];
+	u8 code_map[2048];         // +0x800 one byte per 128 bytes: 1 = checked code lives here
+	struct slot_t
+	{
+		u64 tag;               // address of the program's entry stub | (pc >> 2) << 48
+		u64 gen;               // zone_gen sum when it was checked
+	};
+	slot_t slot[8192];         // +0x1000
+};
+
+static_assert(sizeof(spu_ls_trust) == 0x21000);
+
+// True when local-storage code trust runs (Android ARM64, ARMSX3_SPU_TRUST not 0)
+bool spu_trust_enabled();
 // ARMSX3: automatic SPU poll parking (SPUThread.cpp); ARMSX3_SPU_POLL_PARK=0 turns it off
 class spu_thread;
 bool spu_poll_park_enabled();
@@ -996,6 +1034,19 @@ public:
 	}
 
 	static u8* map_ls(utils::shm& shm, void* ptr = nullptr);
+
+	spu_ls_trust* trust() const
+	{
+		return reinterpret_cast<spu_ls_trust*>(ls - 3 * SPU_LS_SIZE);
+	}
+
+	// Report a write into this thread's local storage (remote: from another thread)
+	void note_ls_write(u32 lsa, u32 size, bool remote = false);
+
+	// Forget every checked program (the whole local storage was replaced)
+	void note_ls_reset();
+
+	void dump_trust_stats() const;
 
 	// Returns true if reservation existed but was just discovered to be lost
 	// It is safe to use on any address, even if not directly accessed by SPU (so it's slower)

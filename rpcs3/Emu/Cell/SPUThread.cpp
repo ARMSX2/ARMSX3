@@ -2203,6 +2203,8 @@ enum : s64
 
 spu_thread::~spu_thread()
 {
+	dump_trust_stats();
+
 	// Unmap LS and its mirrors
 	for (s64 ls_offs = 0 - SIGNED_LS_SIZE * 2; ls_offs <= SIGNED_LS_SIZE * 2; ls_offs += SIGNED_LS_SIZE)
 	{
@@ -2215,6 +2217,14 @@ spu_thread::~spu_thread()
 u8* spu_thread::map_ls(utils::shm& shm, void* ptr)
 {
 	const auto ls = ptr ? static_cast<u8*>(ptr) : static_cast<u8*>(ensure(utils::memory_reserve(SIGNED_LS_SIZE * 7, nullptr, true))) + SIGNED_LS_SIZE * 3;
+
+	if (!ptr && spu_trust_enabled())
+	{
+		// The code-trust table sits in the reserved slot below the mirrors (see spu_ls_trust)
+		utils::memory_commit(ls - SIGNED_LS_SIZE * 3, sizeof(spu_ls_trust));
+		static const bool s_shadow = [] { const char* v = std::getenv("ARMSX3_SPU_TRUST_VERIFY"); return v && v[0] == '1'; }();
+		reinterpret_cast<spu_ls_trust*>(ls - SIGNED_LS_SIZE * 3)->shadow = s_shadow;
+	}
 
 	vm::writer_lock mlock;
 
@@ -2239,6 +2249,212 @@ u8* spu_thread::map_ls(utils::shm& shm, void* ptr)
 	}
 
 	return ls;
+}
+
+bool spu_trust_enabled()
+{
+#if defined(__ANDROID__) && defined(ARCH_ARM64)
+	static const bool s_on = []
+	{
+		const char* v = std::getenv("ARMSX3_SPU_TRUST");
+		const bool on = !(v && v[0] == '0');
+		const char* sv = std::getenv("ARMSX3_SPU_TRUST_VERIFY");
+		spu_log.notice("SPU code trust: %s%s", on ? "on" : "off (ARMSX3_SPU_TRUST=0)", on && sv && sv[0] == '1' ? ", shadow compare on" : "");
+		return on;
+	}();
+	return s_on;
+#else
+	return false;
+#endif
+}
+
+static inline u8 trust_map_load(const u8* p)
+{
+	return __atomic_load_n(p, __ATOMIC_RELAXED);
+}
+
+void spu_thread::note_ls_write(u32 lsa, u32 size, bool remote)
+{
+	if (!size || !spu_trust_enabled())
+	{
+		return;
+	}
+
+	lsa &= SPU_LS_SIZE - 1;
+
+	if (size >= SPU_LS_SIZE)
+	{
+		lsa = 0;
+		size = SPU_LS_SIZE;
+	}
+	else if (lsa + size > SPU_LS_SIZE)
+	{
+		// Wraps around the end of local storage
+		const u32 first = SPU_LS_SIZE - lsa;
+		note_ls_write(lsa, first, remote);
+		note_ls_write(0, size - first, remote);
+		return;
+	}
+
+	auto& t = *trust();
+
+	if (remote)
+	{
+		// The data is in place; order it before reading which granules hold checked code. The owner
+		// marks granules, fences, then compares local storage, so one of the two sides sees the other.
+		std::atomic_thread_fence(std::memory_order_seq_cst);
+	}
+
+	const u32 last = lsa + size - 1;
+	const u32 p0 = lsa >> 12, p1 = last >> 12;
+	const u64 pages = (p1 == 63 ? ~0ull : (2ull << p1) - 1) & ~((1ull << p0) - 1);
+
+	if (!(__atomic_load_n(&t.code_pages, __ATOMIC_RELAXED) & pages))
+	{
+		return;
+	}
+
+	bool hit = false;
+
+	for (u32 g = lsa >> 7; g <= last >> 7; g++)
+	{
+		if (trust_map_load(&t.code_map[g]))
+		{
+			hit = true;
+			break;
+		}
+	}
+
+	if (!hit)
+	{
+		return;
+	}
+
+	for (u32 z = lsa >> 14; z <= last >> 14; z++)
+	{
+		__atomic_fetch_add(&t.zone_gen[z], 1, __ATOMIC_RELEASE);
+	}
+
+	if (remote)
+	{
+		__atomic_fetch_add(&t.bumps_remote, 1, __ATOMIC_RELAXED);
+		return;
+	}
+
+	t.bumps_local++;
+
+	// Only the owner clears, and only after the bump: a granule marked by a program checked before
+	// this write now belongs to a stale generation
+	for (u32 g = lsa >> 7; g <= last >> 7; g++)
+	{
+		__atomic_store_n(&t.code_map[g], u8{0}, __ATOMIC_RELAXED);
+	}
+}
+
+void spu_thread::note_ls_reset()
+{
+	if (!spu_trust_enabled())
+	{
+		return;
+	}
+
+	auto& t = *trust();
+
+	for (auto& g : t.zone_gen)
+	{
+		__atomic_fetch_add(&g, 1, __ATOMIC_RELEASE);
+	}
+
+	__atomic_store_n(&t.code_pages, 0, __ATOMIC_RELAXED);
+	std::memset(t.code_map, 0, sizeof(t.code_map));
+}
+
+void spu_thread::dump_trust_stats() const
+{
+	if (!spu_trust_enabled() || get_type() != spu_type::threaded)
+	{
+		return;
+	}
+
+	const auto& t = *trust();
+	spu_log.notice("SPU trust [%s]: fills=%llu bumps local=%llu remote=%llu store_calls=%llu get_calls=%llu throttled=%u shadow hits=%llu STALE=%llu",
+		*spu_tname.load(), t.fills, t.bumps_local, t.bumps_remote, t.store_calls, t.get_calls, t.fill_off, t.hits_shadow, t.stale);
+}
+
+// Called from a program's entry stub when its slot missed: mark its code, then return the generation
+// snapshot the stub stores after its full compare passes (~0 = do not record)
+extern "C" u64 spu_trust_mark(spu_thread* spu, u32 start, u32 size)
+{
+	if (spu->get_type() != spu_type::threaded)
+	{
+		return ~0ull;
+	}
+
+	auto& t = *spu->trust();
+
+	if (t.fill_off)
+	{
+		return ~0ull;
+	}
+
+	t.fills++;
+
+	if (++t.window_fills >= 4096)
+	{
+		// Throttle: a thread whose code changes all the time (constant job swaps) would pay for
+		// recording without ever trusting anything. 4096 fills inside 2 ms is about 2 million a second.
+		const u64 now = get_system_time();
+
+		if (t.window_start_us && now - t.window_start_us < 2000)
+		{
+			t.fill_off = 1;
+			t.throttles++;
+			std::memset(t.slot, 0, sizeof(t.slot));
+			spu_log.notice("SPU code trust: %s replaces code too often, trust off for this thread", *spu->spu_tname.load());
+			return ~0ull;
+		}
+
+		t.window_fills = 0;
+		t.window_start_us = now;
+	}
+
+	start &= SPU_LS_SIZE - 1;
+	const u32 last = start + size - 1;
+
+	for (u32 g = start >> 7; g <= last >> 7; g++)
+	{
+		__atomic_store_n(&t.code_map[g & 2047], u8{1}, __ATOMIC_RELAXED);
+		__atomic_fetch_or(&t.code_pages, 1ull << ((g >> 5) & 63), __ATOMIC_RELAXED);
+	}
+
+	std::atomic_thread_fence(std::memory_order_seq_cst);
+
+	const u32 z0 = (start >> 14) & 15, z1 = (last >> 14) & 15;
+	return __atomic_load_n(&t.zone_gen[z0], __ATOMIC_ACQUIRE) + __atomic_load_n(&t.zone_gen[z1], __ATOMIC_ACQUIRE);
+}
+
+// A trusted entry failed its shadow compare: a write reached its code without being reported
+extern "C" void spu_trust_stale(spu_thread* spu)
+{
+	auto& t = *spu->trust();
+	t.shadow_pending = 0;
+
+	if (t.stale++ < 20)
+	{
+		spu_log.error("SPU code trust STALE: %s pc=0x%05x ran trusted code that no longer matches local storage", *spu->spu_tname.load(), spu->pc);
+	}
+}
+
+extern "C" void spu_trust_store(spu_thread* spu, u32 lsa)
+{
+	spu->trust()->store_calls++;
+	spu->note_ls_write(lsa, 16);
+}
+
+extern "C" void spu_trust_get(spu_thread* spu, u32 lsa, u32 size)
+{
+	spu->trust()->get_calls++;
+	spu->note_ls_write(lsa, size);
 }
 
 void spu_thread::init_spu_decoder()
@@ -3073,6 +3289,28 @@ void spu_thread::do_dma_transfer(spu_thread* _this, const spu_mfc_cmd& args, u8*
 	u32 eal = args.eal;
 	u32 lsa = args.lsa & 0x3ffff;
 
+	// Code trust: report the local-storage write once the copy is done, whichever way this returns.
+	// remote_dst is set when a PUT/SDCRZ lands in another SPU's local storage instead.
+	struct trust_note
+	{
+		spu_thread* owner = nullptr;
+		u32 lsa = 0, size = 0;
+		bool remote = false;
+
+		~trust_note()
+		{
+			if (owner)
+			{
+				owner->note_ls_write(lsa, size, remote);
+			}
+		}
+	} trust_note_;
+
+	if (is_get && _this && args.size)
+	{
+		trust_note_ = {_this, lsa, args.size, false};
+	}
+
 	// The SPU half of the PPU store watch. A SPURS job signals completion by writing a flag in
 	// main memory, which reaches it as a PUT and through none of the paths a PPU store takes,
 	// so a field with no PPU writer is expected to turn up here.
@@ -3270,7 +3508,11 @@ void spu_thread::do_dma_transfer(spu_thread* _this, const spu_mfc_cmd& args, u8*
 				if (auto ptr = spu.ls + offset; is_get)
 					src = ptr;
 				else
+				{
 					dst = ptr;
+
+					trust_note_ = {&spu, offset, args.size, &spu != _this};
+				}
 			}
 			else if (!is_get && args.size == 4 && (offset == SYS_SPU_THREAD_SNR1 || offset == SYS_SPU_THREAD_SNR2))
 			{
@@ -4176,6 +4418,22 @@ bool spu_thread::do_list_transfer(spu_mfc_cmd& args)
 
 	auto item_ptr = _ptr<const list_element>(args.eal & 0x3fff8);
 	u32 arg_lsa = args.lsa & 0x3fff0;
+
+	// Code trust: a GET list fills local storage from the first lsa onwards; report what it wrote
+	struct list_trust_note
+	{
+		spu_thread* owner;
+		const u32 start;
+		const u32& cur;
+
+		~list_trust_note()
+		{
+			if (owner && cur != start)
+			{
+				owner->note_ls_write(start, cur - start);
+			}
+		}
+	} list_trust_note_{(args.cmd & MFC_GET_CMD) ? this : nullptr, arg_lsa, arg_lsa};
 	u32 arg_size = args.size;
 
 	u8 optimization_compatible = transfer.cmd & (MFC_GET_CMD | MFC_PUT_CMD);
@@ -6289,7 +6547,7 @@ bool spu_thread::process_mfc_cmd()
 			raddr = last_faddr;
 			last_ftime = 0;
 			spu_watch_ls_write(this, ch_mfc_cmd, ch_mfc_cmd.lsa & 0x3ff80);
-			mov_rdata(_ref<spu_rdata_t>(ch_mfc_cmd.lsa & 0x3ff80), rdata);
+			mov_rdata(_ref<spu_rdata_t>(ch_mfc_cmd.lsa & 0x3ff80), rdata); note_ls_write(ch_mfc_cmd.lsa & 0x3ff80, 128);
 			ch_atomic_stat.set_value(MFC_GETLLAR_SUCCESS);
 			return true;
 		}
@@ -6318,7 +6576,7 @@ bool spu_thread::process_mfc_cmd()
 				if (this_time % 128 == 0 && cmp_rdata(rdata, data))
 				{
 					spu_watch_ls_write(this, ch_mfc_cmd, ch_mfc_cmd.lsa & 0x3ff80);
-					mov_rdata(_ref<spu_rdata_t>(ch_mfc_cmd.lsa & 0x3ff80), rdata);
+					mov_rdata(_ref<spu_rdata_t>(ch_mfc_cmd.lsa & 0x3ff80), rdata); note_ls_write(ch_mfc_cmd.lsa & 0x3ff80, 128);
 					ch_atomic_stat.set_value(MFC_GETLLAR_SUCCESS);
 
 					// Need to check twice for it to be accurate, the code is before and not after this check for:
@@ -6767,7 +7025,7 @@ bool spu_thread::process_mfc_cmd()
 		raddr = addr;
 		rtime = ntime;
 		spu_watch_ls_write(this, ch_mfc_cmd, ch_mfc_cmd.lsa & 0x3ff80);
-		mov_rdata(_ref<spu_rdata_t>(ch_mfc_cmd.lsa & 0x3ff80), rdata);
+		mov_rdata(_ref<spu_rdata_t>(ch_mfc_cmd.lsa & 0x3ff80), rdata); note_ls_write(ch_mfc_cmd.lsa & 0x3ff80, 128);
 
 		ch_atomic_stat.set_value(MFC_GETLLAR_SUCCESS);
 
@@ -9475,6 +9733,7 @@ void spu_thread::fast_call(u32 ls_addr)
 {
 	// LS:0x0: this is originally the entry point of the interrupt handler, but interrupts are not implemented
 	_ref<u32>(0) = 0x00000002; // STOP 2
+	note_ls_write(0, 4);
 
 	auto old_pc = pc;
 	auto old_lr = gpr[0]._u32[3];
@@ -9665,6 +9924,7 @@ bool spu_thread::try_load_debug_capture()
 
 	rewind->set_reading_state();
 	(*rewind)(std::span(ls, SPU_LS_SIZE)); // span serialization doesn't remember size which is what we need
+	note_ls_reset();
 	serialize_common(*rewind);
 	current_rewind_capture_idx--;
 

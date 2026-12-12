@@ -2110,6 +2110,7 @@ static u64 spu_obj_cache_settings()
 		static_cast<u64>(g_cfg.core.spu_debug.get()) << 36
 #if defined(__ANDROID__) || (defined(__APPLE__) && defined(ARCH_ARM64))
 		| static_cast<u64>(g_cfg.core.spu_inline_interrupt_idioms.get()) << 37
+		| static_cast<u64>(spu_trust_enabled()) << 38
 #endif
 		;
 }
@@ -2290,6 +2291,7 @@ spu_runtime::spu_runtime()
 			(static_cast<u32>(g_cfg.core.mfc_debug.get())                 << 7) |
 			(static_cast<u32>(g_cfg.core.rsx_accurate_res_access.get())   << 8) |
 			(static_cast<u32>(g_cfg.savestate.compatible_mode.get())      << 9) |
+			(static_cast<u32>(spu_trust_enabled())                        << 10) |
 			(static_cast<u32>(spu_poll_park_enabled())                    << 16);
 		fold(flags);
 
