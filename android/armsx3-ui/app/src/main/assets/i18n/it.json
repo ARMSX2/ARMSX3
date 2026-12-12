@@ -1000,7 +1000,6 @@
  "cpu.legacy.howTitle": "Scarica la build legacy",
  "cpu.legacy.howBody": "Nella pagina delle release, scarica l'APK con \"legacy\" nel nome e installalo sopra questo. Giochi, salvataggi e impostazioni restano.",
  "cpu.legacy.download": "Apri la pagina delle release",
- "cpu.legacy.continue": "Continua comunque",
  "remoteplay.title": "Gioco a distanza",
  "remoteplay.explain": "Unisciti alla partita di un amico come giocatore 2. Il suo gioco viene trasmesso su questo dispositivo e tu giochi con il tuo controller, sulla stessa rete Wi-Fi o online con un codice. Qui arriva solo lo stream, quindi non ti serve il gioco.",
  "remoteplay.join.code": "Entra con un codice",

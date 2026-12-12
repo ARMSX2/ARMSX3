@@ -251,7 +251,6 @@ val EN: Map<String, String> = mapOf(
     "cpu.legacy.howTitle" to "Get the legacy build",
     "cpu.legacy.howBody" to "On the releases page, download the APK with \"legacy\" in its name and install it over this one. Your games, saves and settings stay.",
     "cpu.legacy.download" to "Open the releases page",
-    "cpu.legacy.continue" to "Continue anyway",
     "remoteplay.title" to "Remote play",
     "remoteplay.explain" to "Play a friend's game as player 2. Their game streams to this device and you play with your controller, on the same Wi-Fi or online with a code. Only the stream runs here, so you don't need the game. To host, start a game, open the in-game menu, tap Friends, then Host on this Wi-Fi or Invite online. The stream goes straight between the two devices, with no server in between, so how well it plays depends on both connections and how far apart you are. Both devices need the same version of ARMSX3.",
     "remoteplay.join.code" to "Join with a code",

@@ -1000,7 +1000,6 @@
  "cpu.legacy.howTitle": "legacy ビルドを入手",
  "cpu.legacy.howBody": "リリースページで、名前に \"legacy\" を含む APK をダウンロードし、このアプリの上からインストールしてください。ゲーム、セーブ、設定はそのまま残ります。",
  "cpu.legacy.download": "リリースページを開く",
- "cpu.legacy.continue": "このまま続ける",
  "remoteplay.title": "リモートプレイ",
  "remoteplay.explain": "友達のゲームにプレイヤー2として参加します。ゲーム画面がこの端末にストリーミングされ、自分のコントローラーで遊べます。同じ Wi-Fi でも、コードを使ってオンラインでも参加できます。この端末ではストリーミングを受けるだけなので、ゲームを持っていなくても大丈夫です。",
  "remoteplay.join.code": "コードで参加",

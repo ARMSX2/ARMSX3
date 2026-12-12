@@ -1000,7 +1000,6 @@
  "cpu.legacy.howTitle": "获取 legacy 版本",
  "cpu.legacy.howBody": "在发布页面下载名称中带有 \"legacy\" 的 APK，并覆盖安装到当前版本上。你的游戏、存档和设置都会保留。",
  "cpu.legacy.download": "打开发布页面",
- "cpu.legacy.continue": "仍然继续",
  "remoteplay.title": "远程游玩",
  "remoteplay.explain": "以玩家 2 的身份玩朋友的游戏。朋友的游戏会串流到这台设备，你用自己的手柄来玩，可以在同一 Wi-Fi 下，也可以用房间码在线游玩。这里只运行串流，所以你不需要拥有这款游戏。",
  "remoteplay.join.code": "用房间码加入",

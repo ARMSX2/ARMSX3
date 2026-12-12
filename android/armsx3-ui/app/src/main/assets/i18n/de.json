@@ -1000,7 +1000,6 @@
  "cpu.legacy.howTitle": "Legacy-Build holen",
  "cpu.legacy.howBody": "Lade auf der Release-Seite die APK mit \"legacy\" im Namen herunter und installiere sie über diese. Deine Spiele, Spielstände und Einstellungen bleiben erhalten.",
  "cpu.legacy.download": "Release-Seite öffnen",
- "cpu.legacy.continue": "Trotzdem fortfahren",
  "remoteplay.title": "Remote Play",
  "remoteplay.explain": "Spielen Sie als Spieler 2 bei einem Freund mit. Sein Spiel wird auf dieses Gerät gestreamt und Sie spielen mit Ihrem Controller, im selben Wi-Fi oder online mit einem Code. Hier läuft nur der Stream, Sie brauchen das Spiel also nicht.",
  "remoteplay.join.code": "Mit Code beitreten",

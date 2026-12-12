@@ -1000,7 +1000,6 @@
  "cpu.legacy.howTitle": "Legacy sürümü edinin",
  "cpu.legacy.howBody": "Sürümler sayfasında adında \"legacy\" geçen APK'yı indirip bunun üzerine kurun. Oyunlarınız, kayıtlarınız ve ayarlarınız korunur.",
  "cpu.legacy.download": "Sürümler sayfasını aç",
- "cpu.legacy.continue": "Yine de devam et",
  "remoteplay.title": "Uzaktan oyun",
  "remoteplay.explain": "Arkadaşınızın oyununu 2. oyuncu olarak, aynı Wi-Fi'da veya çevrimiçi bir kodla oynayın. Oyun bu cihaza aktarılır, siz de kumandanızla oynarsınız. Burada yalnızca yayın çalışır, bu yüzden oyuna sahip olmanız gerekmez.",
  "remoteplay.join.code": "Kodla katıl",

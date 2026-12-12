@@ -1000,7 +1000,6 @@
  "cpu.legacy.howTitle": "Consigue la versión legacy",
  "cpu.legacy.howBody": "En la página de versiones, descarga el APK con \"legacy\" en el nombre e instálalo encima de este. Tus juegos, partidas guardadas y ajustes se conservan.",
  "cpu.legacy.download": "Abrir la página de versiones",
- "cpu.legacy.continue": "Continuar de todos modos",
  "remoteplay.title": "Juego remoto",
  "remoteplay.explain": "Únete a la partida de un amigo como jugador 2. El juego se transmite a este dispositivo y juegas con tu mando, en la misma red Wi-Fi o en línea con un código. Aquí solo llega la transmisión, así que no necesitas el juego.",
  "remoteplay.join.code": "Unirse con un código",

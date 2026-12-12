@@ -103,31 +103,19 @@ fun UnsupportedCpuScreen(onRemotePlay: () -> Unit) {
 
 /**
  * An ARMv8.2 build installed on a CPU without dot product (Rpcs3Bridge.needsLegacyBuild). Shown in
- * place of everything else until the player installs the legacy build or chooses to go on anyway.
+ * place of everything else: games would crash on the first such instruction, so there is no way
+ * past it except installing the legacy build.
  */
 object LegacyBuildNotice {
-    private const val FILE = "remoteplay"
-    private const val KEY = "legacyBuildIgnored"
     const val RELEASES_URL = "https://github.com/ARMSX2/ARMSX3/releases/latest"
 
-    /** Still showing: this phone needs the legacy build and the player has not chosen to go on. */
-    val showing = mutableStateOf(false)
-
-    fun load(context: Context) {
-        showing.value = Rpcs3Bridge.needsLegacyBuild &&
-            !context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY, false)
-    }
-
-    fun continueAnyway(context: Context) {
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY, true).apply()
-        showing.value = false
-    }
+    /** Checked on every launch. */
+    val showing: Boolean get() = Rpcs3Bridge.needsLegacyBuild
 }
 
 /** Says this phone needs the legacy build and links to it. */
 @Composable
-fun NeedsLegacyBuildScreen(onOpenReleases: () -> Unit, onContinue: () -> Unit) {
+fun NeedsLegacyBuildScreen(onOpenReleases: () -> Unit) {
     ArmsBackdrop {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ArmsTopBar(title = str("cpu.legacy.title"))
@@ -154,10 +142,6 @@ fun NeedsLegacyBuildScreen(onOpenReleases: () -> Unit, onContinue: () -> Unit) {
                             onClick = onOpenReleases,
                             modifier = Modifier.controllerFocusable("cpu.legacy.download", onConfirm = onOpenReleases),
                         ) { Text(str("cpu.legacy.download")) }
-                        androidx.compose.material3.TextButton(
-                            onClick = onContinue,
-                            modifier = Modifier.controllerFocusable("cpu.legacy.continue", onConfirm = onContinue),
-                        ) { Text(str("cpu.legacy.continue")) }
                     }
                 }
             }

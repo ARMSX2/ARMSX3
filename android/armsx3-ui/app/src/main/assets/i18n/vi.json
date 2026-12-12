@@ -1000,7 +1000,6 @@
  "cpu.legacy.howTitle": "Tải bản legacy",
  "cpu.legacy.howBody": "Trên trang phát hành, tải APK có chữ \"legacy\" trong tên và cài đè lên bản này. Game, save và cài đặt của bạn vẫn được giữ.",
  "cpu.legacy.download": "Mở trang phát hành",
- "cpu.legacy.continue": "Vẫn tiếp tục",
  "remoteplay.title": "Chơi từ xa",
  "remoteplay.explain": "Chơi game của bạn bè với vai trò người chơi 2. Game được stream đến thiết bị này và bạn chơi bằng tay cầm của mình, qua cùng mạng Wi-Fi hoặc online bằng mã. Máy này chỉ nhận stream nên bạn không cần có game.",
  "remoteplay.join.code": "Tham gia bằng mã",
