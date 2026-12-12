@@ -83,6 +83,16 @@ object CustomDriver {
             "malisx2",
             supports = ::isMaliSX2Supported,
         ),
+        // bmdhacks/armsx2-turnip: Mesa Turnip with the ARMSX2 patches, the driver ARMSX2 installs
+        // on Adreno (axfl3-007 added the Adreno 825/845/850). Each release also carries a Linux
+        // tarball for ROCKNIX, so only the -android.zip pack is offered. Listed first on Adreno.
+        DriverSource(
+            "bmdhacks · ARMSX2 Turnip",
+            "https://api.github.com/repos/bmdhacks/armsx2-turnip/releases",
+            "armsx2turnip",
+            supports = { renderer -> renderer == null || renderer.contains("Adreno", ignoreCase = true) },
+            acceptsAsset = { name -> name.endsWith("-android.zip", ignoreCase = true) },
+        ),
         DriverSource(
             "AdrenoToolsDrivers",
             "https://api.github.com/repos/K11MCH1/AdrenoToolsDrivers/releases",
