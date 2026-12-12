@@ -1034,6 +1034,7 @@ public:
 	}
 
 	static u8* map_ls(utils::shm& shm, void* ptr = nullptr);
+	static void init_ls_trust(u8* ls);
 
 	spu_ls_trust* trust() const
 	{

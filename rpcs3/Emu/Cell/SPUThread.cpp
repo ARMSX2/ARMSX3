@@ -2214,16 +2214,27 @@ spu_thread::~spu_thread()
 	utils::memory_release(ls - SIGNED_LS_SIZE * 3, SIGNED_LS_SIZE * 7);
 }
 
+// The code-trust table sits in the reserved slot below the mirrors (see spu_ls_trust). Every new
+// reservation needs it: the JIT's program entries and stores read it for every thread type.
+void spu_thread::init_ls_trust(u8* ls)
+{
+	if (!spu_trust_enabled())
+	{
+		return;
+	}
+
+	utils::memory_commit(ls - SIGNED_LS_SIZE * 3, sizeof(spu_ls_trust));
+	static const bool s_shadow = [] { const char* v = std::getenv("ARMSX3_SPU_TRUST_VERIFY"); return v && v[0] == '1'; }();
+	reinterpret_cast<spu_ls_trust*>(ls - SIGNED_LS_SIZE * 3)->shadow = s_shadow;
+}
+
 u8* spu_thread::map_ls(utils::shm& shm, void* ptr)
 {
 	const auto ls = ptr ? static_cast<u8*>(ptr) : static_cast<u8*>(ensure(utils::memory_reserve(SIGNED_LS_SIZE * 7, nullptr, true))) + SIGNED_LS_SIZE * 3;
 
-	if (!ptr && spu_trust_enabled())
+	if (!ptr)
 	{
-		// The code-trust table sits in the reserved slot below the mirrors (see spu_ls_trust)
-		utils::memory_commit(ls - SIGNED_LS_SIZE * 3, sizeof(spu_ls_trust));
-		static const bool s_shadow = [] { const char* v = std::getenv("ARMSX3_SPU_TRUST_VERIFY"); return v && v[0] == '1'; }();
-		reinterpret_cast<spu_ls_trust*>(ls - SIGNED_LS_SIZE * 3)->shadow = s_shadow;
+		init_ls_trust(ls);
 	}
 
 	vm::writer_lock mlock;
@@ -2522,6 +2533,7 @@ spu_thread::spu_thread(lv2_spu_group* group, u32 index, std::string_view name, u
 	, lv2_id(lv2_id)
 	, spu_tname(make_single<std::string>(name))
 {
+	init_ls_trust(ls);
 	init_spu_decoder();
 
 #if defined(ARCH_ARM64)
