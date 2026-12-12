@@ -157,7 +157,7 @@ private fun ConfigDatabaseRow() {
     }
 
     if (confirmRemove.value) {
-        androidx.compose.material3.AlertDialog(
+        com.armsx2.ui.common.AlertDialog(
             onDismissRequest = { confirmRemove.value = false },
             title = { Text(str("perf.configDb.remove")) },
             text = { Text(I18n.get("perf.configDb.removeConfirm").format(stored.value)) },

@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import com.armsx2.ui.common.AlertDialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp

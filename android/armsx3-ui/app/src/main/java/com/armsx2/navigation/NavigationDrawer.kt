@@ -187,7 +187,7 @@ private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, on
     // point of the row — quitting mid-session without one loses whatever is not saved.
     val exitConfirm = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     if (exitConfirm.value) {
-        androidx.compose.material3.AlertDialog(
+        com.armsx2.ui.common.AlertDialog(
             onDismissRequest = { exitConfirm.value = false },
             title = { androidx.compose.material3.Text(str("games.exit.title")) },
             text = { androidx.compose.material3.Text(str("games.exit.message")) },

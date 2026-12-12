@@ -28,6 +28,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.armsx2.input.SonyPadKeysHere
 
 object AlertDialogQueue {
     val dialogs = mutableStateListOf<DialogData>()
@@ -67,6 +68,7 @@ object AlertDialogQueue {
                 dismissDialog()
             },
             content = {
+                SonyPadKeysHere()
                 Surface(
                     shape = RoundedCornerShape(28.dp),
                     tonalElevation = 6.dp,
