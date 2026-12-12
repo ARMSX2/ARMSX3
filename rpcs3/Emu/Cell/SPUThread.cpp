@@ -2405,7 +2405,16 @@ extern "C" u64 spu_trust_mark(spu_thread* spu, u32 start, u32 size)
 
 	if (t.fill_off)
 	{
-		return ~0ull;
+		// Throttled: the stub calls in now and then (1 in 1024 entries); re-arm after 2 seconds, so
+		// boot-time compile floods and level loads do not switch trust off for the whole session
+		if (get_system_time() - t.window_start_us < 2'000'000)
+		{
+			return ~0ull;
+		}
+
+		t.fill_off = 0;
+		t.window_fills = 0;
+		t.window_start_us = get_system_time();
 	}
 
 	t.fills++;
@@ -2419,9 +2428,13 @@ extern "C" u64 spu_trust_mark(spu_thread* spu, u32 start, u32 size)
 		if (t.window_start_us && now - t.window_start_us < 2000)
 		{
 			t.fill_off = 1;
-			t.throttles++;
-			std::memset(t.slot, 0, sizeof(t.slot));
-			spu_log.notice("SPU code trust: %s replaces code too often, trust off for this thread", *spu->spu_tname.load());
+			t.window_start_us = now;
+
+			if (t.throttles++ < 5)
+			{
+				spu_log.notice("SPU code trust: %s replaces code too often, trust paused for 2 seconds", *spu->spu_tname.load());
+			}
+
 			return ~0ull;
 		}
 

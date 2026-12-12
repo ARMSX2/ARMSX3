@@ -2324,7 +2324,10 @@ public:
 			// Miss: record unless this thread's trust is throttled off
 			m_ir->SetInsertPoint(label_miss);
 			const auto fill_off = m_ir->CreateLoad(i8, m_ir->CreateGEP(i8, trust_base, m_ir->getInt64(10)));
-			m_ir->CreateCondBr(m_ir->CreateIsNotNull(fill_off), label_verify, label_mark, m_md_unlikely);
+			// While throttled, still call in for 1 in 1024 entries so the helper can re-arm it
+			const auto bc_miss = m_ir->CreateLoad(get_type<u64>(), spu_ptr(&spu_thread::block_counter));
+			const auto poll = m_ir->CreateIsNull(m_ir->CreateAnd(bc_miss, 1023));
+			m_ir->CreateCondBr(m_ir->CreateAnd(m_ir->CreateIsNotNull(fill_off), m_ir->CreateNot(poll)), label_verify, label_mark, m_md_unlikely);
 			m_ir->SetInsertPoint(label_mark);
 			const auto mark = call("spu_trust_mark", &spu_trust_mark, m_thread, abs_start, m_ir->getInt32(end - start));
 			m_ir->CreateBr(label_verify);
