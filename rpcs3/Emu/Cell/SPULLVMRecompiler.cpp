@@ -4559,7 +4559,9 @@ public:
 					}
 
 					// If store isn't erased, try to sink it
-					if (auto& bs = bqbi->store[i]; bs && bqbi->bb->targets.size() > 1 && !bqbi->does_gpr_barrier_proceed_last_store(i))
+					// TEST: ARMSX3_SPU_NO_STORE_SINK=1 keeps each store where it is (shorter live ranges, fewer spills)
+					static const bool s_no_sink = [] { const char* v = std::getenv("ARMSX3_SPU_NO_STORE_SINK"); return v && v[0] == '1'; }();
+					if (auto& bs = bqbi->store[i]; !s_no_sink && bs && bqbi->bb->targets.size() > 1 && !bqbi->does_gpr_barrier_proceed_last_store(i))
 					{
 						if (sucs.empty())
 						{
