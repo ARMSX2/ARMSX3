@@ -2113,8 +2113,24 @@ static u64 spu_obj_cache_settings()
 		| static_cast<u64>(spu_trust_enabled()) << 38
 		| static_cast<u64>(spu_safe_plus_enabled()) << 39
 		| static_cast<u64>(spu_safe_plus_recheck_enabled()) << 40
+		| static_cast<u64>(spu_insert_select_enabled()) << 41
+		| static_cast<u64>(spu_no_store_sink_enabled()) << 42
 #endif
 		;
+}
+
+// SPU codegen switches measured with the offline harness (both in the object cache key above).
+// ARMSX3_SPU_INSERT_SELECT=0 / ARMSX3_SPU_NO_STORE_SINK=0 turn them off.
+bool spu_insert_select_enabled()
+{
+	static const bool s_on = [] { const char* v = std::getenv("ARMSX3_SPU_INSERT_SELECT"); return !(v && v[0] == '0'); }();
+	return s_on;
+}
+
+bool spu_no_store_sink_enabled()
+{
+	static const bool s_on = [] { const char* v = std::getenv("ARMSX3_SPU_NO_STORE_SINK"); return !(v && v[0] == '0'); }();
+	return s_on;
 }
 
 const std::string& spu_runtime::get_obj_cache_path() const
@@ -2297,6 +2313,8 @@ spu_runtime::spu_runtime()
 			(static_cast<u32>(spu_trust_enabled())                        << 10) |
 			(static_cast<u32>(spu_safe_plus_enabled())                    << 11) |
 			(static_cast<u32>(spu_safe_plus_recheck_enabled())            << 12) |
+			(static_cast<u32>(spu_insert_select_enabled())                << 13) |
+			(static_cast<u32>(spu_no_store_sink_enabled())                << 14) |
 			(static_cast<u32>(spu_poll_park_enabled())                    << 16);
 		fold(flags);
 

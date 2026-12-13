@@ -15,6 +15,9 @@
 #include <deque>
 
 // Helper class
+bool spu_insert_select_enabled();
+bool spu_no_store_sink_enabled();
+
 class spu_cache
 {
 	fs::file m_file;

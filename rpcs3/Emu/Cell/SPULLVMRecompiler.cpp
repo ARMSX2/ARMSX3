@@ -4559,8 +4559,8 @@ public:
 					}
 
 					// If store isn't erased, try to sink it
-					// TEST: ARMSX3_SPU_NO_STORE_SINK=1 keeps each store where it is (shorter live ranges, fewer spills)
-					static const bool s_no_sink = [] { const char* v = std::getenv("ARMSX3_SPU_NO_STORE_SINK"); return v && v[0] == '1'; }();
+					// ARMSX3_SPU_NO_STORE_SINK (default on) keeps each store where it is (shorter live ranges, fewer spills)
+					static const bool s_no_sink = spu_no_store_sink_enabled();
 					if (auto& bs = bqbi->store[i]; !s_no_sink && bs && bqbi->bb->targets.size() > 1 && !bqbi->does_gpr_barrier_proceed_last_store(i))
 					{
 						if (sucs.empty())
@@ -4847,12 +4847,12 @@ public:
 			fpm.run(*f, fam);
 		}
 
-		// TEST: ARMSX3_SPU_INSERT_SELECT=1. AArch64 lowers an insertelement at a variable lane through the
+		// ARMSX3_SPU_INSERT_SELECT (default on). AArch64 lowers an insertelement at a variable lane through the
 		// stack (store the vector, store the element, reload the vector), and the reload can't forward from
 		// the narrower store, so it stalls. cbd/chd/cwd/cdd (and SHUFB's fold of them) produce exactly that.
 		// A lane-id compare + select does the same in registers (cmeq + bsl). Done after the passes, so the
 		// IR every matcher saw is unchanged.
-		static const bool s_insert_select = [] { const char* v = std::getenv("ARMSX3_SPU_INSERT_SELECT"); return v && v[0] == '1'; }();
+		static const bool s_insert_select = spu_insert_select_enabled();
 
 		if (s_insert_select)
 		{
