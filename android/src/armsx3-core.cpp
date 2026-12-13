@@ -773,7 +773,12 @@ struct GraphicsFrame : GSFrameBase {
       const u64 now = get_system_time();
 
       m_frames_since_log++;
-      g_presented_frames.fetch_add(1, std::memory_order_relaxed);
+      // While the game is paused (the in-game menu, the sidebar) the core keeps presenting the
+      // last frame and the overlay, which are not the game's frames: counting them made the FPS
+      // jump while nothing ran.
+      if (!Emu.IsPaused()) {
+        g_presented_frames.fetch_add(1, std::memory_order_relaxed);
+      }
 
       if (!m_fps_window_start) {
         m_fps_window_start = now;
