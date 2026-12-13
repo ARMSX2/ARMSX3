@@ -1221,7 +1221,7 @@ namespace rsx
 	}
 
 	// RSXReplay.h. Diagnostic: how many draws repeat the method sequence of a recent draw, and the
-	// skip counters, logged every few seconds. Runs only with ARMSX3_RSX_REPLAY=1, on the RSX thread.
+	// skip counters, logged every few seconds. Runs only with ARMSX3_RSX_REPLAY_STATS=1, on the RSX thread.
 	static void replay_note_command(u32 reg, u32 value)
 	{
 		static u64 s_sequence_hash = 0xcbf29ce484222325ull;
@@ -1285,8 +1285,9 @@ namespace rsx
 
 	void thread::run_FIFO()
 	{
-		// ARMSX3_RSX_REPLAY=1 (RSXReplay.h). Read once.
+		// RSXReplay.h. Read once.
 		static const bool s_replay = rsx::replay::read_switch();
+		static const bool s_replay_stats = s_replay && rsx::replay::read_stats_switch();
 
 		// Explicitly empty rather than default-initialised. read() can return without assigning:
 		// when a packet is still in flight it forwards to read_unsafe, which bails out leaving
@@ -1735,7 +1736,7 @@ namespace rsx
 				m_ctx->draw_state.pending |= draw_state_signals[reg];
 			}
 
-			if (s_replay) [[unlikely]]
+			if (s_replay_stats) [[unlikely]]
 			{
 				replay_note_command(reg, value);
 			}
@@ -1747,7 +1748,7 @@ namespace rsx
 					rsx::prof::g_fifo_ring[slot] = { reg, value };
 				}
 
-				if (s_replay && !value_changed) [[unlikely]]
+				if (s_replay && !value_changed)
 				{
 					// RSXReplay.h: the handler is proven to do nothing for a value equal to the latch
 					if (const u8 skip = unchanged_write_skip[reg];
@@ -1759,7 +1760,7 @@ namespace rsx
 					}
 				}
 
-				if (s_replay) [[unlikely]]
+				if (s_replay_stats) [[unlikely]]
 				{
 					rsx::replay::g_counters.handler_calls++;
 				}

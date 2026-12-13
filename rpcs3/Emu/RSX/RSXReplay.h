@@ -4,7 +4,7 @@
 
 #include <cstdlib>
 
-// ARMSX3: RSX "template replay", off unless ARMSX3_RSX_REPLAY=1 (driver_env.txt).
+// ARMSX3: RSX "template replay", on unless ARMSX3_RSX_REPLAY=0 (driver_env.txt); its log line needs ARMSX3_RSX_REPLAY_STATS=1.
 //
 // Most draws repeat the method sequence of an earlier draw with different values, and a good part
 // of those values are the same ones the registers already hold. The register file is already the
@@ -25,7 +25,15 @@ namespace rsx::replay
 	// result in a function-local static so the hot paths do not re-read it.
 	inline bool read_switch()
 	{
+		// On unless ARMSX3_RSX_REPLAY=0
 		const char* v = std::getenv("ARMSX3_RSX_REPLAY");
+		return !(v && *v == '0');
+	}
+
+	// The per-command sequence hashing and the 5-second log line: ARMSX3_RSX_REPLAY_STATS=1 only
+	inline bool read_stats_switch()
+	{
+		const char* v = std::getenv("ARMSX3_RSX_REPLAY_STATS");
 		return v && *v == '1';
 	}
 
