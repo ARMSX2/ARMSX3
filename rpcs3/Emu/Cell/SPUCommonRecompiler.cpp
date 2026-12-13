@@ -2112,6 +2112,7 @@ static u64 spu_obj_cache_settings()
 		| static_cast<u64>(g_cfg.core.spu_inline_interrupt_idioms.get()) << 37
 		| static_cast<u64>(spu_trust_enabled()) << 38
 		| static_cast<u64>(spu_safe_plus_enabled()) << 39
+		| static_cast<u64>(spu_safe_plus_recheck_enabled()) << 40
 #endif
 		;
 }
@@ -2201,7 +2202,8 @@ spu_runtime::spu_runtime()
 		// absolute host address baked in as movz/movk immediates with no relocation covering them,
 		// so they fault as soon as a later process maps things elsewhere. Disabling the write is
 		// not enough on its own -- what is already on disk would still be read back.
-		constexpr u32 SPU_OBJ_CACHE_VERSION = 3;
+		// v4: Safe+ return chunks can compare their program and go on (ARMSX3_SPU_SAFE_PLUS_RECHECK).
+		constexpr u32 SPU_OBJ_CACHE_VERSION = 4;
 #if defined(__APPLE__) || defined(__ANDROID__)
 		// One big executable builds over 20000 objects; over the cap only the oldest go
 		constexpr usz SPU_OBJ_CACHE_MAX_FILES = 40000;
@@ -2294,6 +2296,7 @@ spu_runtime::spu_runtime()
 			(static_cast<u32>(g_cfg.savestate.compatible_mode.get())      << 9) |
 			(static_cast<u32>(spu_trust_enabled())                        << 10) |
 			(static_cast<u32>(spu_safe_plus_enabled())                    << 11) |
+			(static_cast<u32>(spu_safe_plus_recheck_enabled())            << 12) |
 			(static_cast<u32>(spu_poll_park_enabled())                    << 16);
 		fold(flags);
 

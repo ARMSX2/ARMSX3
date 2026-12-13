@@ -2282,6 +2282,22 @@ bool spu_safe_plus_enabled()
 #endif
 }
 
+bool spu_safe_plus_recheck_enabled()
+{
+#if defined(__ANDROID__) && defined(ARCH_ARM64)
+	static const bool s_on = []
+	{
+		const char* v = std::getenv("ARMSX3_SPU_SAFE_PLUS_RECHECK");
+		const bool on = !(v && v[0] == '0');
+		spu_log.notice("SPU Safe+ recheck: %s", on ? "on (a return that misses its trust slot compares the program instead of leaving)" : "off");
+		return on;
+	}();
+	return s_on && spu_safe_plus_enabled();
+#else
+	return false;
+#endif
+}
+
 bool spu_ret_chunks()
 {
 	return g_cfg.core.spu_block_size != spu_block_size_type::safe || spu_safe_plus_enabled();
@@ -2518,6 +2534,51 @@ extern "C" u64 spu_trust_mark(spu_thread* spu, u32 start, u32 size)
 
 	const u32 z0 = (start >> 14) & 15, z1 = (last >> 14) & 15;
 	return __atomic_load_n(&t.zone_gen[z0], __ATOMIC_ACQUIRE) + __atomic_load_n(&t.zone_gen[z1], __ATOMIC_ACQUIRE);
+}
+
+// Safe+ recheck (spu_safe_plus_recheck_enabled): a return missed its program's trust slot. Mark the
+// program first when trust is recording (as an entry does: mark, fence, then compare, so a racing
+// write is either seen by the compare or bumps the generation after the snapshot), then compare every
+// word of the program with local storage; zero words are holes, skipped as at entry.
+// Returns ~1 when the code changed (leave through the dispatcher), ~0 when it matches but no slot may
+// be recorded, else the generation snapshot to record with the program's tag.
+extern "C" u64 spu_safe_plus_recheck(spu_thread* spu, u32 start, const u32* data, u32 words, u32 trust_size)
+{
+	u64 snap = ~0ull;
+
+	// While trust is throttled the entry stubs re-arm it (they still call in now and then); a return
+	// only compares
+	if (trust_size && !spu->trust()->fill_off)
+	{
+		snap = spu_trust_mark(spu, start, trust_size);
+	}
+
+	const u8* const ls = spu->_ptr<u8>(0);
+	start &= SPU_LS_SIZE - 4;
+	u32 bad = 0;
+
+	if (start + u64{words} * 4 <= SPU_LS_SIZE)
+	{
+		for (u32 i = 0; i < words; i++)
+		{
+			u32 v;
+			std::memcpy(&v, ls + start + i * 4, 4);
+			const u32 d = data[i];
+			bad |= (v ^ d) & (d ? ~0u : 0u);
+		}
+	}
+	else
+	{
+		for (u32 i = 0; i < words; i++)
+		{
+			u32 v;
+			std::memcpy(&v, ls + ((start + i * 4) & (SPU_LS_SIZE - 4)), 4);
+			const u32 d = data[i];
+			bad |= (v ^ d) & (d ? ~0u : 0u);
+		}
+	}
+
+	return bad ? ~1ull : snap;
 }
 
 // A trusted entry failed its shadow compare: a write reached its code without being reported

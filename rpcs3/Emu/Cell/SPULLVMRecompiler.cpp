@@ -128,6 +128,7 @@ void spu_llvm_set_compile_context(spu_llvm_compile_context* context) noexcept
 
 // Code trust helpers (SPUThread.cpp)
 extern "C" u64 spu_trust_mark(spu_thread* spu, u32 start, u32 size);
+extern "C" u64 spu_safe_plus_recheck(spu_thread* spu, u32 start, const u32* data, u32 words, u32 trust_size);
 extern "C" void spu_trust_stale(spu_thread* spu);
 extern "C" void spu_trust_store(spu_thread* spu, u32 lsa);
 extern "C" void spu_trust_get(spu_thread* spu, u32 lsa, u32 size);
@@ -3275,6 +3276,9 @@ public:
 		// Create function table (uninitialized)
 		m_function_table = new llvm::GlobalVariable(*m_module, llvm::ArrayType::get(entry_chunk->chunk->getType(), m_size / 4), true, llvm::GlobalValue::InternalLinkage, nullptr);
 
+		// Safe+ recheck: the program's words, made once for every return chunk that compares them
+		llvm::GlobalVariable* safe_plus_data = nullptr;
+
 		// Create function chunks
 		for (usz fi = 0; fi < m_function_queue.size(); fi++)
 		{
@@ -3291,14 +3295,26 @@ public:
 			// Safe+: a return lands here straight from the callee (stack mirror). Take it only when this
 			// program's code-trust slot still holds (its bytes were compared at entry and nothing has
 			// written to them since) and the thread has nothing pending; otherwise leave through the
-			// dispatcher at this pc, exactly as a Safe return would.
+			// dispatcher at this pc, exactly as a Safe return would. With the recheck on, a missed slot
+			// with nothing pending compares the program's bytes instead (as an entry would), records the
+			// slot again when trust allows, and goes on; only changed code leaves.
 			if (g_cfg.core.spu_block_size == spu_block_size_type::safe && m_ret_info[m_entry / 4] && m_entry != start)
 			{
 				const auto i8 = get_type<u8>();
 				const auto i64 = get_type<u64>();
 				const auto label_fail = BasicBlock::Create(m_context, "SafePlusFail", m_function);
 				const auto label_go = BasicBlock::Create(m_context, "SafePlusGo", m_function);
+				const bool recheck = spu_safe_plus_recheck_enabled();
 				llvm::Value* ok = m_ir->getFalse();
+				llvm::Value* slot = nullptr;
+				llvm::Value* tag = nullptr;
+				llvm::Value* state_ok = nullptr;
+
+				if (use_trust || recheck)
+				{
+					const auto state = spu_context_attr(m_ir->CreateLoad(get_type<u32>(), spu_ptr(&spu_thread::state)));
+					state_ok = m_ir->CreateIsNull(state);
+				}
 
 				if (use_trust)
 				{
@@ -3313,17 +3329,52 @@ public:
 					};
 					const auto gen = m_ir->CreateAdd(gen_at(z0), gen_at(z1));
 					const auto idx = m_ir->CreateAnd(m_ir->CreateXor(m_ir->CreateLShr(m_base_pc, 2), m_ir->getInt32(static_cast<u32>(m_hash_start) & 8191)), 8191);
-					const auto slot = m_ir->CreateGEP(i8, tb, m_ir->CreateAdd(m_ir->getInt64(0x1000), m_ir->CreateShl(m_ir->CreateZExt(idx, i64), 4)));
-					const auto tag = m_ir->CreateOr(m_ir->CreatePtrToInt(main_func, i64), m_ir->CreateShl(m_ir->CreateZExt(m_ir->CreateLShr(m_base_pc, 2), i64), 48));
+					slot = m_ir->CreateGEP(i8, tb, m_ir->CreateAdd(m_ir->getInt64(0x1000), m_ir->CreateShl(m_ir->CreateZExt(idx, i64), 4)));
+					tag = m_ir->CreateOr(m_ir->CreatePtrToInt(main_func, i64), m_ir->CreateShl(m_ir->CreateZExt(m_ir->CreateLShr(m_base_pc, 2), i64), 48));
 					const auto stag = m_ir->CreateLoad(i64, slot);
 					const auto sgen = m_ir->CreateLoad(i64, m_ir->CreateGEP(i8, slot, m_ir->getInt64(8)));
-					const auto state = spu_context_attr(m_ir->CreateLoad(get_type<u32>(), spu_ptr(&spu_thread::state)));
-					ok = m_ir->CreateAnd(m_ir->CreateAnd(m_ir->CreateICmpEQ(stag, tag), m_ir->CreateICmpEQ(sgen, gen)), m_ir->CreateIsNull(state));
+					ok = m_ir->CreateAnd(m_ir->CreateAnd(m_ir->CreateICmpEQ(stag, tag), m_ir->CreateICmpEQ(sgen, gen)), state_ok);
 				}
 
 				m_ir->CreateCondBr(ok, label_go, label_fail, m_md_likely);
-
 				m_ir->SetInsertPoint(label_fail);
+
+				if (recheck)
+				{
+					const auto label_check = BasicBlock::Create(m_context, "SafePlusCheck", m_function);
+					const auto label_matched = BasicBlock::Create(m_context, "SafePlusMatched", m_function);
+					const auto label_leave = BasicBlock::Create(m_context, "SafePlusLeave", m_function);
+
+					// Pending state still leaves, so the dispatcher handles it as in Safe
+					m_ir->CreateCondBr(state_ok, label_check, label_leave, m_md_likely);
+					m_ir->SetInsertPoint(label_check);
+
+					if (!safe_plus_data)
+					{
+						const auto data_ty = llvm::ArrayType::get(get_type<u32>(), func.data.size());
+						const auto data_init = llvm::ConstantDataArray::get(m_context, llvm::ArrayRef<u32>(func.data.data(), func.data.size()));
+						safe_plus_data = new llvm::GlobalVariable(*m_module, data_ty, true, llvm::GlobalValue::InternalLinkage, data_init, "__spu-sp-data");
+					}
+
+					const auto res = call("spu_safe_plus_recheck", &spu_safe_plus_recheck, m_thread, m_ir->CreateAnd(get_pc(start), 0x3fffc),
+						m_ir->CreateBitCast(safe_plus_data, get_type<u32*>()), m_ir->getInt32(::size32(func.data)), m_ir->getInt32(use_trust ? end - start : 0));
+					m_ir->CreateCondBr(m_ir->CreateICmpEQ(res, m_ir->getInt64(~1ull)), label_leave, label_matched, m_md_unlikely);
+					m_ir->SetInsertPoint(label_matched);
+
+					if (use_trust)
+					{
+						// Record the slot as the entry stub does, unless no snapshot was taken (throttled)
+						const auto label_store = BasicBlock::Create(m_context, "SafePlusStore", m_function);
+						m_ir->CreateCondBr(m_ir->CreateICmpNE(res, m_ir->getInt64(-1)), label_store, label_go);
+						m_ir->SetInsertPoint(label_store);
+						m_ir->CreateStore(tag, slot);
+						m_ir->CreateStore(res, m_ir->CreateGEP(i8, slot, m_ir->getInt64(8)));
+					}
+
+					m_ir->CreateBr(label_go);
+					m_ir->SetInsertPoint(label_leave);
+				}
+
 				m_ir->CreateStore(m_ir->CreateAnd(get_pc(m_entry), 0x3fffc), spu_ptr(&spu_thread::pc));
 				tail_chunk(m_dispatch);
 

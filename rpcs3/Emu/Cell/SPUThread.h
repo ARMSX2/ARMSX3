@@ -192,6 +192,12 @@ extern bool g_spu_trust_on;
 // otherwise it goes through the dispatcher as in Safe. Needs code trust. ARMSX3_SPU_SAFE_PLUS=0 turns it off.
 bool spu_safe_plus_enabled();
 
+// Safe+ recheck: a return whose trust slot no longer matches (its zone saw a code write, trust was
+// paused, the slot was taken by another program, or the program is too small or large for trust)
+// compares the program's bytes on the spot instead of leaving through the dispatcher, re-records
+// the slot when trust allows, and goes on. ARMSX3_SPU_SAFE_PLUS_RECHECK=0 turns it off.
+bool spu_safe_plus_recheck_enabled();
+
 // True when compiled programs hold the code after their calls and return into it (Mega, Giga, Safe+)
 bool spu_ret_chunks();
 
