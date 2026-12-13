@@ -2115,6 +2115,7 @@ static u64 spu_obj_cache_settings()
 		| static_cast<u64>(spu_safe_plus_recheck_enabled()) << 40
 		| static_cast<u64>(spu_insert_select_enabled()) << 41
 		| static_cast<u64>(spu_no_store_sink_enabled()) << 42
+		| static_cast<u64>(spu_spill_size_enabled()) << 43
 #endif
 		;
 }
@@ -2131,6 +2132,17 @@ bool spu_no_store_sink_enabled()
 {
 	static const bool s_on = [] { const char* v = std::getenv("ARMSX3_SPU_NO_STORE_SINK"); return !(v && v[0] == '0'); }();
 	return s_on;
+}
+
+bool spu_spill_size_enabled()
+{
+	// Mirrors the ARMSX3_LLVM_SPILL_SIZE switch in Utilities/JITLLVM.cpp (spill placement for size, ARM64)
+#ifdef ARCH_ARM64
+	static const bool s_on = [] { const char* v = std::getenv("ARMSX3_LLVM_SPILL_SIZE"); return !(v && v[0] == '0'); }();
+	return s_on;
+#else
+	return false;
+#endif
 }
 
 const std::string& spu_runtime::get_obj_cache_path() const
@@ -2315,6 +2327,7 @@ spu_runtime::spu_runtime()
 			(static_cast<u32>(spu_safe_plus_recheck_enabled())            << 12) |
 			(static_cast<u32>(spu_insert_select_enabled())                << 13) |
 			(static_cast<u32>(spu_no_store_sink_enabled())                << 14) |
+			(static_cast<u32>(spu_spill_size_enabled())                   << 15) |
 			(static_cast<u32>(spu_poll_park_enabled())                    << 16);
 		fold(flags);
 

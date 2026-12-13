@@ -1624,6 +1624,32 @@ jit_compiler::jit_compiler(const std::unordered_map<std::string, u64>& _link, st
 		jit_log.error("LLVM: -disable-interleaved-load-combine not found; InterleavedLoadCombine stays on");
 		return false;
 	}();
+
+	// Greedy register allocation: place the spill code around split live ranges for size, not
+	// speed. Measured on TLOU's 10,283 profiled SPU programs (offline compile harness on the Odin 3):
+	// 3.1% fewer instructions in all (2,045,233 -> 1,981,096) and vector spill stores 5.10% -> 2.82%
+	// of the profile-weighted instructions; all spill and reload traffic 12.67% -> 11.42%. The
+	// default "speed" mode puts a copy of the spill on every path, which the SPU translator's long
+	// vector live ranges make costly. Process-wide like the option above (PPU code is compiled the
+	// same way); the SPU object cache key holds it (spu_spill_size_enabled). ARMSX3_LLVM_SPILL_SIZE=0 off.
+	[[maybe_unused]] static const bool s_llvm_spill_size = []()
+	{
+		if (const char* v = std::getenv("ARMSX3_LLVM_SPILL_SIZE"); v && v[0] == '0')
+		{
+			return false;
+		}
+
+		auto& options = llvm::cl::getRegisteredOptions();
+
+		if (const auto found = options.find("split-spill-mode"); found != options.end() && !found->second->addOccurrence(0, "split-spill-mode", "size"))
+		{
+			jit_log.notice("LLVM: spill placement for size");
+			return true;
+		}
+
+		jit_log.error("LLVM: -split-spill-mode not found; spill placement stays default");
+		return false;
+	}();
 #endif
 
 	std::string result;
