@@ -165,7 +165,7 @@ struct spu_ls_trust
 	u64 throttles;
 	u64 same_writes;           // +0x100 writes to checked code that left it as it was
 	u8 pad2[0x800 - 0x108];
-	u8 code_map[2048];         // +0x800 one byte per 128 bytes: 1 = checked code lives here
+	u8 code_map[2048];         // +0x800 one byte per 128 bytes, one bit per quadword: 1 = checked code lives there
 	struct slot_t
 	{
 		u64 tag;               // address of the program's entry stub | (pc >> 2) << 48

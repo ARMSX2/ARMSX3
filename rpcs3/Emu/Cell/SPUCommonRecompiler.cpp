@@ -2219,7 +2219,7 @@ spu_runtime::spu_runtime()
 		// so they fault as soon as a later process maps things elsewhere. Disabling the write is
 		// not enough on its own -- what is already on disk would still be read back.
 		// v4: Safe+ return chunks can compare their program and go on (ARMSX3_SPU_SAFE_PLUS_RECHECK).
-		constexpr u32 SPU_OBJ_CACHE_VERSION = 4;
+		constexpr u32 SPU_OBJ_CACHE_VERSION = 5;   // 5: code trust store check per quadword
 #if defined(__APPLE__) || defined(__ANDROID__)
 		// One big executable builds over 20000 objects; over the cap only the oldest go
 		constexpr usz SPU_OBJ_CACHE_MAX_FILES = 40000;

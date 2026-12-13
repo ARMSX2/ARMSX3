@@ -2389,10 +2389,28 @@ void spu_thread::note_ls_write_slow(u32 lsa, u32 size, bool remote)
 			}
 		}
 
-		if (trust_map_load(&t.code_map[g]) && std::memcmp(ls + g * 128, code_copy + g * 128, 128) != 0)
+		// One bit per quadword of the granule: only checked code that this write overlaps counts
+		if (u32 m = trust_map_load(&t.code_map[g]))
 		{
-			hit = true;
-			break;
+			const u32 q0 = g == g0 ? (lsa >> 4) & 7 : 0;
+			const u32 q1 = g + 1 == g1 ? (last >> 4) & 7 : 7;
+			m &= (0x1ffu << q0) & ((2u << q1) - 1);
+
+			for (; m; m &= m - 1)
+			{
+				const u32 q = std::countr_zero(m);
+
+				if (std::memcmp(ls + g * 128 + q * 16, code_copy + g * 128 + q * 16, 16) != 0)
+				{
+					hit = true;
+					break;
+				}
+			}
+
+			if (hit)
+			{
+				break;
+			}
 		}
 
 		g++;
@@ -2524,9 +2542,12 @@ extern "C" u64 spu_trust_mark(spu_thread* spu, u32 start, u32 size)
 
 	for (u32 g = start >> 7; g <= last >> 7; g++)
 	{
-		// The bytes this check is about to accept: a later write that leaves them so is no change
+		// The bytes this check is about to accept: a later write that leaves them so is no change.
+		// Mark only the quadwords the program covers (one bit each).
+		const u32 q0 = g == start >> 7 ? (start >> 4) & 7 : 0;
+		const u32 q1 = g == last >> 7 ? (last >> 4) & 7 : 7;
 		std::memcpy(code_copy + (g & 2047) * 128, spu->ls + (g & 2047) * 128, 128);
-		__atomic_store_n(&t.code_map[g & 2047], u8{1}, __ATOMIC_RELAXED);
+		__atomic_fetch_or(&t.code_map[g & 2047], static_cast<u8>((0xffu << q0) & ((2u << q1) - 1)), __ATOMIC_RELAXED);
 		__atomic_fetch_or(&t.code_pages, 1ull << ((g >> 5) & 63), __ATOMIC_RELAXED);
 	}
 

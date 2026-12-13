@@ -11045,11 +11045,14 @@ public:
 
 		if (m_trust_codegen)
 		{
-			// Code trust: a store into a 128-byte granule holding checked code reports itself (cold call).
-			// Granule, not page: SPURS jobs keep data next to their code, and those stores stay inline.
+			// Code trust: a store into a quadword holding checked code reports itself (cold call).
+			// Quadword, not page or granule: SPURS jobs keep data next to their code (even inside the
+			// same 128 bytes), and those stores stay inline. code_map has one bit per quadword.
 			const auto a32 = m_ir->CreateAnd(m_ir->CreateTrunc(addr.value, get_type<u32>()), 0x3fff0);
 			const auto tb = m_ir->CreateGEP(get_type<u8>(), m_lsptr, m_ir->getInt64(-3 * s64{SPU_LS_SIZE} + 0x800));
-			const auto bit = m_ir->CreateLoad(get_type<u8>(), m_ir->CreateGEP(get_type<u8>(), tb, m_ir->CreateZExt(m_ir->CreateLShr(a32, 7), get_type<u64>())));
+			const auto byte = m_ir->CreateLoad(get_type<u8>(), m_ir->CreateGEP(get_type<u8>(), tb, m_ir->CreateZExt(m_ir->CreateLShr(a32, 7), get_type<u64>())));
+			const auto qbit = m_ir->CreateShl(m_ir->getInt8(1), m_ir->CreateTrunc(m_ir->CreateAnd(m_ir->CreateLShr(a32, 4), 7), get_type<u8>()));
+			const auto bit = m_ir->CreateAnd(byte, qbit);
 			const auto label_note = llvm::BasicBlock::Create(m_context, "TrustStore", m_function);
 			const auto label_next = llvm::BasicBlock::Create(m_context, "", m_function);
 			m_ir->CreateCondBr(m_ir->CreateIsNotNull(bit), label_note, label_next, m_md_unlikely);
