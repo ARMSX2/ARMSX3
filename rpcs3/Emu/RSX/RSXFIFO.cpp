@@ -11,6 +11,7 @@
 #include "util/sysinfo.hpp"
 #include "NV47/HW/context.h"
 #include "rsx_profiler.h"
+#include "RSXReplay.h"
 
 #include "util/asm.hpp"
 
@@ -1219,8 +1220,74 @@ namespace rsx
 		}
 	}
 
+	// RSXReplay.h. Diagnostic: how many draws repeat the method sequence of a recent draw, and the
+	// skip counters, logged every few seconds. Runs only with ARMSX3_RSX_REPLAY=1, on the RSX thread.
+	static void replay_note_command(u32 reg, u32 value)
+	{
+		static u64 s_sequence_hash = 0xcbf29ce484222325ull;
+		static std::array<u64, 256> s_recent_sequences{};
+		static u64 s_last_report_us = 0;
+
+		auto& c = rsx::replay::g_counters;
+		c.commands++;
+		s_sequence_hash = (s_sequence_hash ^ reg) * 0x100000001b3ull;
+
+		if (reg != NV4097_SET_BEGIN_END || value != 0)
+		{
+			return;
+		}
+
+		c.draws++;
+
+		if (u64& slot = s_recent_sequences[(s_sequence_hash ^ (s_sequence_hash >> 29)) & 0xff]; slot == s_sequence_hash)
+		{
+			c.template_hits++;
+		}
+		else
+		{
+			c.template_misses++;
+			slot = s_sequence_hash;
+		}
+
+		s_sequence_hash = 0xcbf29ce484222325ull;
+
+		if ((c.draws & 255) != 0)
+		{
+			return;
+		}
+
+		const u64 now = get_system_time();
+		if (!s_last_report_us)
+		{
+			s_last_report_us = now;
+			return;
+		}
+
+		if (now - s_last_report_us < 5'000'000)
+		{
+			return;
+		}
+
+		const double secs = (now - s_last_report_us) / 1'000'000.;
+		const u64 dispatches = c.handler_calls + c.handler_skips;
+		const u64 dyn_total = c.dyn_calls + c.dyn_skips;
+
+		rsx_log.notice("RSX replay: %.1f s, %llu draws, %llu methods (%.0f per draw). Same method sequence as a recent draw: %llu hits, %llu misses (%.1f%%). "
+			"Handlers skipped for an unchanged value: %llu of %llu (%.1f%%). Vulkan dynamic state calls skipped: %llu of %llu (%.1f%%).",
+			secs, c.draws, c.commands, c.draws ? double(c.commands) / c.draws : 0.,
+			c.template_hits, c.template_misses, c.draws ? 100. * c.template_hits / c.draws : 0.,
+			c.handler_skips, dispatches, dispatches ? 100. * c.handler_skips / dispatches : 0.,
+			c.dyn_skips, dyn_total, dyn_total ? 100. * c.dyn_skips / dyn_total : 0.);
+
+		c = {};
+		s_last_report_us = now;
+	}
+
 	void thread::run_FIFO()
 	{
+		// ARMSX3_RSX_REPLAY=1 (RSXReplay.h). Read once.
+		static const bool s_replay = rsx::replay::read_switch();
+
 		// Explicitly empty rather than default-initialised. read() can return without assigning:
 		// when a packet is still in flight it forwards to read_unsafe, which bails out leaving
 		// `data` untouched if the producer has not written the next word yet. The reg was then
@@ -1668,11 +1735,33 @@ namespace rsx
 				m_ctx->draw_state.pending |= draw_state_signals[reg];
 			}
 
+			if (s_replay) [[unlikely]]
+			{
+				replay_note_command(reg, value);
+			}
+
 			if (auto method = methods[reg])
 			{
 				{
 					const u32 slot = rsx::prof::g_fifo_ring_pos++ % rsx::prof::fifo_ring_size;
 					rsx::prof::g_fifo_ring[slot] = { reg, value };
+				}
+
+				if (s_replay && !value_changed) [[unlikely]]
+				{
+					// RSXReplay.h: the handler is proven to do nothing for a value equal to the latch
+					if (const u8 skip = unchanged_write_skip[reg];
+						skip && (skip == unchanged_write_skip_always ||
+							!(m_ctx->textures.fragment_textures_volatile & (1u << (skip & 0xf)))))
+					{
+						rsx::replay::g_counters.handler_skips++;
+						continue;
+					}
+				}
+
+				if (s_replay) [[unlikely]]
+				{
+					rsx::replay::g_counters.handler_calls++;
 				}
 
 				// Splits the handler bodies out of fifo_decode, which is the enclosing scope of

@@ -15,6 +15,7 @@ namespace rsx
 	std::array<rsx_method_t, 0x10000 / 4> methods{};
 	std::array<u32, 0x10000 / 4> state_signals{};
 	std::array<u8, 0x10000 / 4> draw_state_signals{};
+	std::array<u8, 0x10000 / 4> unchanged_write_skip{};
 
 	void invalid_method(context* ctx, u32 reg, u32 arg)
 	{
@@ -766,6 +767,71 @@ namespace rsx
 		}
 
 		draw_state_signals[NV4097_SET_ALPHA_FUNC] |= fragment_env;
+	}
+
+	template <u32... Units>
+	static void init_unchanged_write_skip_ftex(std::integer_sequence<u32, Units...>)
+	{
+		// util::set_fragment_texture_dirty_bit returns at once when the value equals the latch and the
+		// unit is not volatile. Marked by the handler actually bound, so a rebinding elsewhere drops the mark.
+		auto mark = [](u32 unit, rsx_method_t expected)
+		{
+			const u32 regs[] =
+			{
+				NV4097_SET_TEXTURE_OFFSET + unit * 8, NV4097_SET_TEXTURE_FORMAT + unit * 8,
+				NV4097_SET_TEXTURE_ADDRESS + unit * 8, NV4097_SET_TEXTURE_CONTROL0 + unit * 8,
+				NV4097_SET_TEXTURE_CONTROL1 + unit * 8, NV4097_SET_TEXTURE_FILTER + unit * 8,
+				NV4097_SET_TEXTURE_IMAGE_RECT + unit * 8, NV4097_SET_TEXTURE_BORDER_COLOR + unit * 8,
+				NV4097_SET_TEXTURE_CONTROL2 + unit, NV4097_SET_TEXTURE_CONTROL3 + unit,
+			};
+
+			for (const u32 reg : regs)
+			{
+				if (methods[reg] == expected)
+				{
+					unchanged_write_skip[reg] = static_cast<u8>(unchanged_write_skip_ftex | unit);
+				}
+			}
+		};
+
+		(mark(Units, &nv4097::set_fragment_texture_dirty_bit<Units>::impl), ...);
+	}
+
+	static void init_unchanged_write_skip()
+	{
+		// Handlers whose first action is to return when the written value equals the latch (or, for the
+		// last two, that act only when registers[reg] != latch). With an equal value each is a no-op,
+		// so not calling it is exact. Anything not listed is always called.
+		const rsx_method_t no_op_when_unchanged[] =
+		{
+			nv4097::set_surface_dirty_bit,
+			nv4097::set_zmin_max_control,
+			nv4097::set_surface_format,
+			nv4097::set_surface_options_dirty_bit,
+			nv4097::set_color_mask,
+			nv4097::set_stencil_op,
+			nv4097::set_aa_control,
+			nv4097::set_face_property,
+			nv4097::set_blend_equation,
+			nv4097::set_blend_factor,
+			nv4097::set_shading_mode,
+			nv4097::set_transform_program_start,
+			nv4097::set_vertex_attribute_output_mask,
+		};
+
+		for (u32 reg = 0; reg < ::size32(methods); ++reg)
+		{
+			for (const auto func : no_op_when_unchanged)
+			{
+				if (methods[reg] == func)
+				{
+					unchanged_write_skip[reg] = unchanged_write_skip_always;
+					break;
+				}
+			}
+		}
+
+		init_unchanged_write_skip_ftex(std::make_integer_sequence<u32, 16>{});
 	}
 
 	static void init_state_signals()
@@ -1769,6 +1835,7 @@ namespace rsx
 
 		init_state_signals();
 		init_draw_state_signals();
+		init_unchanged_write_skip();
 
 		return true;
 	}();

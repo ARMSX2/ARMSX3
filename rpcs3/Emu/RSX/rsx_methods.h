@@ -1375,4 +1375,12 @@ namespace rsx
 
 	// Register -> draw_state_t::group bits whose decoded state depends on that register
 	extern std::array<u8, 0x10000 / 4> draw_state_signals;
+
+	// ARMSX3 (RSXReplay.h): registers whose handler does nothing when written with the value the
+	// register already holds (the latch). 0: always call the handler. unchanged_write_skip_always:
+	// skip on an equal value. unchanged_write_skip_ftex | unit: a fragment texture register, skip
+	// on an equal value unless the unit is volatile (set_fragment_texture_dirty_bit).
+	constexpr u8 unchanged_write_skip_always = 0x40;
+	constexpr u8 unchanged_write_skip_ftex = 0x80;
+	extern std::array<u8, 0x10000 / 4> unchanged_write_skip;
 }
