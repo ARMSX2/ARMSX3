@@ -4845,6 +4845,49 @@ public:
 			fpm.run(*f, fam);
 		}
 
+		// TEST: ARMSX3_SPU_INSERT_SELECT=1. AArch64 lowers an insertelement at a variable lane through the
+		// stack (store the vector, store the element, reload the vector), and the reload can't forward from
+		// the narrower store, so it stalls. cbd/chd/cwd/cdd (and SHUFB's fold of them) produce exactly that.
+		// A lane-id compare + select does the same in registers (cmeq + bsl). Done after the passes, so the
+		// IR every matcher saw is unchanged.
+		static const bool s_insert_select = [] { const char* v = std::getenv("ARMSX3_SPU_INSERT_SELECT"); return v && v[0] == '1'; }();
+
+		if (s_insert_select)
+		{
+			for (auto& f : *m_module)
+			{
+				std::vector<llvm::InsertElementInst*> inserts;
+
+				for (auto& bb : f)
+					for (auto& inst : bb)
+						if (auto* ie = llvm::dyn_cast<llvm::InsertElementInst>(&inst); ie && !llvm::isa<llvm::Constant>(ie->getOperand(2)))
+							inserts.push_back(ie);
+
+				for (auto* ie : inserts)
+				{
+					const auto vt = llvm::cast<llvm::FixedVectorType>(ie->getType());
+					const u32 lanes = vt->getNumElements();
+					const u32 bits = vt->getElementType()->getPrimitiveSizeInBits();
+
+					if (!bits || bits * lanes != 128)
+						continue;
+
+					llvm::IRBuilder<> ib(ie);
+					const auto ity = ib.getIntNTy(bits);
+					std::vector<llvm::Constant*> ids;
+
+					for (u32 k = 0; k < lanes; k++)
+						ids.push_back(llvm::ConstantInt::get(ity, k));
+
+					const auto idx = ib.CreateZExtOrTrunc(ie->getOperand(2), ity);
+					const auto hit = ib.CreateICmpEQ(llvm::ConstantVector::get(ids), ib.CreateVectorSplat(lanes, idx));
+					const auto sel = ib.CreateSelect(hit, ib.CreateVectorSplat(lanes, ie->getOperand(1)), ie->getOperand(0));
+					ie->replaceAllUsesWith(sel);
+					ie->eraseFromParent();
+				}
+			}
+		}
+
 		if (m_test_state->use_empty())
 		{
 			m_test_state->eraseFromParent();
