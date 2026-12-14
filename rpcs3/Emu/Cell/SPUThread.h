@@ -139,6 +139,11 @@ enum : s32
 	SPU_LS_SIZE = 0x40000,
 };
 
+// ARMSX3: automatic SPU poll parking (SPUThread.cpp); ARMSX3_SPU_POLL_PARK=0 turns it off
+class spu_thread;
+bool spu_poll_park_enabled();
+void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 size);
+
 enum : u32
 {
 	SYS_SPU_THREAD_BASE_LOW  = 0xf0000000,

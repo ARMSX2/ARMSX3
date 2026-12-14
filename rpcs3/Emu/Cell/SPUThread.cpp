@@ -5977,6 +5977,142 @@ u32 evaluate_spin_optimization(std::span<u8> stats, u64 evaluate_time, const cfg
 	return busy_waiting_switch;
 }
 
+bool spu_poll_park_enabled()
+{
+	static const bool on = []
+	{
+		const char* v = std::getenv("ARMSX3_SPU_POLL_PARK");
+		return !(v && v[0] == '0');
+	}();
+	return on;
+}
+
+// TEST (ARMSX3_SPU_POLL_PARK=0 turns it off): automatic parking of a guest poll. A job manager waiting for work
+// GETs the same few bytes of main memory over and over and finds them unchanged: on a PS3 that loop spins on an
+// SPU nobody else needs, here it spins a host core (Skate 3: about 75% of every SPU thread). When the same GET
+// (address, LS target, size) has brought nothing new, with no other MFC command between, for 100 us of polls
+// less than 5 us apart (a loop doing other work between its reads is slower than that), the thread sleeps in short slices instead, re-reading the source each slice. It wakes
+// as soon as the bytes differ, a mailbox, signal or event arrives, or the thread is asked to stop, and after
+// 1 ms at most it lets the guest loop run once. Nothing here knows a game, a program or an address.
+namespace
+{
+	struct spu_poll_park_state
+	{
+		u32 eal = 0, lsa = 0, size = 0;
+		u64 streak_start = 0, last_ns = 0;
+		u64 parks = 0, parked_ns = 0, report_ns = 0;
+		bool told = false;
+	};
+
+	thread_local spu_poll_park_state s_poll_park;
+
+	u64 poll_park_now_ns()
+	{
+		return static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+	}
+}
+
+static void spu_poll_park_other_cmd()
+{
+	s_poll_park.streak_start = 0;
+}
+
+static void spu_poll_park_get(spu_thread& spu, const spu_mfc_cmd& cmd)
+{
+	auto& st = s_poll_park;
+	const u32 eal = cmd.eal, lsa = cmd.lsa & 0x3fff0, size = cmd.size;
+
+	// small reads of ordinary memory inside one 128-byte line
+	if (size < 4 || size > 128 || (eal & 127) + size > 128 || eal >= 0xe0000000u || (lsa + size) > SPU_LS_SIZE || !vm::check_addr(eal, vm::page_readable, size))
+	{
+		st.streak_start = 0;
+		return;
+	}
+
+	const u64 now = poll_park_now_ns();
+	const u8* src = vm::_ptr<const u8>(eal);
+	u8* dst = spu._ptr<u8>(lsa);
+	const bool same_cmd = st.eal == eal && st.lsa == lsa && st.size == size;
+	const bool unchanged = std::memcmp(src, dst, size) == 0;
+
+	if (!same_cmd || !unchanged || !st.streak_start || now - st.last_ns > 5'000)
+	{
+		st.eal = eal, st.lsa = lsa, st.size = size;
+		st.streak_start = unchanged ? now : 0;
+		st.last_ns = now;
+		return;
+	}
+
+	if (now - st.streak_start >= 100'000)
+	{
+		if (!st.told)
+		{
+			st.told = true;
+			spu_log.notice("SPU poll park: thread '%s' parks its poll of 0x%x (%u bytes to LS 0x%x)", *spu.spu_tname.load(), eal, size, lsa);
+		}
+
+		const u64 t0 = now;
+		spu.state += cpu_flag::wait;
+
+		while (true)
+		{
+			std::this_thread::sleep_for(std::chrono::microseconds(20));
+
+			if (std::memcmp(src, dst, size) != 0 || spu.ch_in_mbox.get_count() || spu.ch_snr1.get_count() || spu.ch_snr2.get_count() ||
+				(spu.ch_events.load().events & spu.ch_events.load().mask) || poll_park_now_ns() - t0 >= 1'000'000)
+			{
+				break;
+			}
+
+			if ((+spu.state) - cpu_flag::wait)
+			{
+				break;
+			}
+		}
+
+		static_cast<void>(spu.test_stopped());
+		const u64 t1 = poll_park_now_ns();
+		st.parks++;
+		st.parked_ns += t1 - t0;
+		st.last_ns = t1;
+		st.streak_start = std::memcmp(src, dst, size) == 0 ? t1 - 100'000 : 0;
+
+		if (t1 - st.report_ns >= 5'000'000'000ull)
+		{
+			if (st.report_ns)
+			{
+				spu_log.notice("SPU poll park: thread '%s' parked %u times in 5 s, %.1f%% of the time", *spu.spu_tname.load(), st.parks, double(st.parked_ns) / double(t1 - st.report_ns) * 100.0);
+			}
+
+			st.report_ns = t1;
+			st.parks = 0;
+			st.parked_ns = 0;
+		}
+
+		return;
+	}
+
+	st.last_ns = now;
+}
+
+// The SPU JIT copies most GETs and PUTs itself, without process_mfc_cmd: it reports each one here first
+void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 size)
+{
+	if (cmd & MFC_GET_CMD)
+	{
+		spu_mfc_cmd c{};
+		c.cmd = static_cast<MFC>(cmd);
+		c.eal = eal;
+		c.lsa = lsa;
+		c.size = size;
+		spu_poll_park_get(spu, c);
+	}
+	else
+	{
+		spu_poll_park_other_cmd();
+	}
+}
+
 bool spu_thread::process_mfc_cmd()
 {
 	// Stall infinitely if MFC queue is full
@@ -6010,6 +6146,18 @@ bool spu_thread::process_mfc_cmd()
 
 	spu::scheduler::concurrent_execution_watchdog watchdog(*this);
 	spu_log.trace("DMAC: (%s)", ch_mfc_cmd);
+
+	if (spu_poll_park_enabled())
+	{
+		if (ch_mfc_cmd.cmd == MFC_GET_CMD || ch_mfc_cmd.cmd == MFC_GETB_CMD || ch_mfc_cmd.cmd == MFC_GETF_CMD)
+		{
+			spu_poll_park_get(*this, ch_mfc_cmd);
+		}
+		else
+		{
+			spu_poll_park_other_cmd();
+		}
+	}
 
 	switch (ch_mfc_cmd.cmd)
 	{

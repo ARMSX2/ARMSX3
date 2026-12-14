@@ -2289,7 +2289,8 @@ spu_runtime::spu_runtime()
 			(static_cast<u32>(g_cfg.core.spu_loop_detection.get())        << 6) |
 			(static_cast<u32>(g_cfg.core.mfc_debug.get())                 << 7) |
 			(static_cast<u32>(g_cfg.core.rsx_accurate_res_access.get())   << 8) |
-			(static_cast<u32>(g_cfg.savestate.compatible_mode.get())      << 9);
+			(static_cast<u32>(g_cfg.savestate.compatible_mode.get())      << 9) |
+			(static_cast<u32>(spu_poll_park_enabled())                    << 16);
 		fold(flags);
 
 #ifdef __APPLE__

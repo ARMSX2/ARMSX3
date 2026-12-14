@@ -5598,6 +5598,11 @@ public:
 	}
 
 #endif
+	static void exec_poll_park_dma(spu_thread* _spu, u32 cmd, u32 eal, u32 lsa, u32 size)
+	{
+		spu_poll_park_inline_dma(*_spu, cmd, eal, lsa, size);
+	}
+
 	static u32 exec_read_dec(spu_thread* _spu)
 	{
 		const u32 res = _spu->read_dec().first;
@@ -6468,6 +6473,14 @@ public:
 					call("spu_exec_mfc_cmd", &exec_mfc_cmd<false>, m_thread);
 					m_ir->CreateBr(next);
 					m_ir->SetInsertPoint(copy);
+
+					// TEST: automatic poll parking (spu_poll_park_get in SPUThread.cpp) sees the transfers this copy
+					// makes without process_mfc_cmd. In the key (spu_poll_park_enabled is a key flag)
+					if (spu_poll_park_enabled() && cmd < MFC_SNDSIG_CMD)
+					{
+						call("spu_poll_park_dma", &exec_poll_park_dma, m_thread, m_ir->getInt32(static_cast<u32>(cmd)), eal.value,
+							(lsa & 0x3ffff).eval(m_ir), m_ir->CreateZExtOrTrunc(size.value, get_type<u32>()));
+					}
 
 					llvm::Type* vtype = get_type<u8[16]>();
 
