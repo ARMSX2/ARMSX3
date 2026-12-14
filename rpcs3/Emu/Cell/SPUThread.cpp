@@ -5988,12 +5988,13 @@ bool spu_poll_park_enabled()
 }
 
 // TEST (ARMSX3_SPU_POLL_PARK=0 turns it off): automatic parking of a guest poll. A job manager waiting for work
-// GETs the same few bytes of main memory over and over and finds them unchanged: on a PS3 that loop spins on an
-// SPU nobody else needs, here it spins a host core (Skate 3: about 75% of every SPU thread). When the same GET
-// (address, LS target, size) has brought nothing new, with no other MFC command between, for 100 us of polls
-// less than 5 us apart (a loop doing other work between its reads is slower than that), the thread sleeps in short slices instead, re-reading the source each slice. It wakes
-// as soon as the bytes differ, a mailbox, signal or event arrives, or the thread is asked to stop, and after
-// 1 ms at most it lets the guest loop run once. Nothing here knows a game, a program or an address.
+// GETs the same few blocks of main memory over and over and finds them unchanged: on a PS3 that loop spins on an
+// SPU nobody else needs, here it spins a host core (Skate 3: about 800,000 GETs a second per thread, half a small
+// header and half a 1-4 KB block, 1.8 GB/s of copying that brings nothing new). When a cycle of up to 4 different
+// GETs (address, LS target, size, up to 4 KB each) has brought nothing new, with no other MFC command between and
+// less than 5 us between reads, for 100 us, the thread sleeps in short slices instead, re-reading every source of
+// the cycle each slice. It wakes as soon as one differs, a mailbox, signal or event arrives, or the thread is asked
+// to stop, and after 1 ms at most it lets the guest loop run once. Nothing here knows a game, a program or an address.
 namespace
 {
 	struct spu_poll_park_state
@@ -6002,6 +6003,16 @@ namespace
 		u64 streak_start = 0, last_ns = 0;
 		u64 parks = 0, parked_ns = 0, report_ns = 0;
 		bool told = false;
+
+		// TEST census: what this thread's DMA is, for the 5 s report
+		u64 gets = 0, get_bytes = 0, puts = 0, put_bytes = 0, unchanged = 0, unchanged_bytes = 0;
+		u64 by_size[5]{};                    // GETs of <= 128 B, 1 KB, 4 KB, 16 KB, more
+		u64 rep_fast = 0, rep_mid = 0, rep_slow = 0; // the same unchanged GET again within 5 us, 5-50 us, later
+		u64 census_ns = 0;
+
+		struct key_t { u32 eal, lsa, size; };
+		std::array<key_t, 4> keys{};
+		u32 nkeys = 0;
 	};
 
 	thread_local spu_poll_park_state s_poll_park;
@@ -6012,9 +6023,36 @@ namespace
 	}
 }
 
+static void spu_poll_park_census(spu_thread& spu, u64 now)
+{
+	auto& st = s_poll_park;
+
+	if (!st.census_ns)
+	{
+		st.census_ns = now;
+		return;
+	}
+
+	if (now - st.census_ns < 5'000'000'000ull)
+	{
+		return;
+	}
+
+	spu_log.notice("SPU DMA census: '%s' in %.1f s: GET %u (%u KB; <=128 B %u, <=1 KB %u, <=4 KB %u, <=16 KB %u, more %u), unchanged GET %u (%u KB; same again <5 us %u, 5-50 us %u, later %u), PUT %u (%u KB), parks %u",
+		*spu.spu_tname.load(), double(now - st.census_ns) / 1e9, st.gets, st.get_bytes / 1024, st.by_size[0], st.by_size[1], st.by_size[2], st.by_size[3], st.by_size[4],
+		st.unchanged, st.unchanged_bytes / 1024, st.rep_fast, st.rep_mid, st.rep_slow, st.puts, st.put_bytes / 1024, st.parks);
+
+	st.census_ns = now;
+	st.gets = st.get_bytes = st.puts = st.put_bytes = st.unchanged = st.unchanged_bytes = 0;
+	st.by_size[0] = st.by_size[1] = st.by_size[2] = st.by_size[3] = st.by_size[4] = 0;
+	st.rep_fast = st.rep_mid = st.rep_slow = 0;
+	st.parks = 0;
+}
+
 static void spu_poll_park_other_cmd()
 {
 	s_poll_park.streak_start = 0;
+	s_poll_park.nkeys = 0;
 }
 
 static void spu_poll_park_get(spu_thread& spu, const spu_mfc_cmd& cmd)
@@ -6022,82 +6060,146 @@ static void spu_poll_park_get(spu_thread& spu, const spu_mfc_cmd& cmd)
 	auto& st = s_poll_park;
 	const u32 eal = cmd.eal, lsa = cmd.lsa & 0x3fff0, size = cmd.size;
 
-	// small reads of ordinary memory inside one 128-byte line
-	if (size < 4 || size > 128 || (eal & 127) + size > 128 || eal >= 0xe0000000u || (lsa + size) > SPU_LS_SIZE || !vm::check_addr(eal, vm::page_readable, size))
+	st.gets++;
+	st.get_bytes += size;
+	st.by_size[size <= 128 ? 0 : size <= 1024 ? 1 : size <= 4096 ? 2 : size <= 16384 ? 3 : 4]++;
+
+	// reads of ordinary memory up to 4 KB
+	if (!size || size > 4096 || eal >= 0xe0000000u || (lsa + size) > SPU_LS_SIZE || !vm::check_addr(eal, vm::page_readable, size))
 	{
 		st.streak_start = 0;
+		st.nkeys = 0;
 		return;
 	}
 
 	const u64 now = poll_park_now_ns();
-	const u8* src = vm::_ptr<const u8>(eal);
-	u8* dst = spu._ptr<u8>(lsa);
+	const bool unchanged = std::memcmp(vm::_ptr<const u8>(eal), spu._ptr<u8>(lsa), size) == 0;
 	const bool same_cmd = st.eal == eal && st.lsa == lsa && st.size == size;
-	const bool unchanged = std::memcmp(src, dst, size) == 0;
 
-	if (!same_cmd || !unchanged || !st.streak_start || now - st.last_ns > 5'000)
+	if (unchanged)
 	{
-		st.eal = eal, st.lsa = lsa, st.size = size;
+		st.unchanged++;
+		st.unchanged_bytes += size;
+
+		if (same_cmd && st.last_ns)
+		{
+			const u64 gap = now - st.last_ns;
+			(gap < 5'000 ? st.rep_fast : gap < 50'000 ? st.rep_mid : st.rep_slow)++;
+		}
+	}
+
+	st.eal = eal, st.lsa = lsa, st.size = size;
+
+	// A cycle of up to 4 different GETs, every one bringing nothing new, each less than 5 us after the last
+	if (!unchanged || !st.streak_start || now - st.last_ns > 5'000)
+	{
 		st.streak_start = unchanged ? now : 0;
+		st.nkeys = 0;
+
+		if (unchanged)
+		{
+			st.keys[st.nkeys++] = {eal, lsa, size};
+		}
+
 		st.last_ns = now;
 		return;
 	}
 
-	if (now - st.streak_start >= 100'000)
+	bool known = false;
+
+	for (u32 i = 0; i < st.nkeys; i++)
 	{
-		if (!st.told)
+		known = known || (st.keys[i].eal == eal && st.keys[i].lsa == lsa && st.keys[i].size == size);
+	}
+
+	if (!known)
+	{
+		if (st.nkeys == st.keys.size())
 		{
-			st.told = true;
-			spu_log.notice("SPU poll park: thread '%s' parks its poll of 0x%x (%u bytes to LS 0x%x)", *spu.spu_tname.load(), eal, size, lsa);
+			// more than 4 different reads: not a small poll loop
+			st.streak_start = now;
+			st.nkeys = 0;
 		}
 
-		const u64 t0 = now;
-		spu.state += cpu_flag::wait;
+		st.keys[st.nkeys++] = {eal, lsa, size};
+	}
 
-		while (true)
-		{
-			std::this_thread::sleep_for(std::chrono::microseconds(20));
-
-			if (std::memcmp(src, dst, size) != 0 || spu.ch_in_mbox.get_count() || spu.ch_snr1.get_count() || spu.ch_snr2.get_count() ||
-				(spu.ch_events.load().events & spu.ch_events.load().mask) || poll_park_now_ns() - t0 >= 1'000'000)
-			{
-				break;
-			}
-
-			if ((+spu.state) - cpu_flag::wait)
-			{
-				break;
-			}
-		}
-
-		static_cast<void>(spu.test_stopped());
-		const u64 t1 = poll_park_now_ns();
-		st.parks++;
-		st.parked_ns += t1 - t0;
-		st.last_ns = t1;
-		st.streak_start = std::memcmp(src, dst, size) == 0 ? t1 - 100'000 : 0;
-
-		if (t1 - st.report_ns >= 5'000'000'000ull)
-		{
-			if (st.report_ns)
-			{
-				spu_log.notice("SPU poll park: thread '%s' parked %u times in 5 s, %.1f%% of the time", *spu.spu_tname.load(), st.parks, double(st.parked_ns) / double(t1 - st.report_ns) * 100.0);
-			}
-
-			st.report_ns = t1;
-			st.parks = 0;
-			st.parked_ns = 0;
-		}
-
+	if (now - st.streak_start < 100'000)
+	{
+		st.last_ns = now;
 		return;
 	}
 
-	st.last_ns = now;
+	auto all_same = [&]()
+	{
+		for (u32 i = 0; i < st.nkeys; i++)
+		{
+			const auto& k = st.keys[i];
+
+			if (std::memcmp(vm::_ptr<const u8>(k.eal), spu._ptr<u8>(k.lsa), k.size) != 0)
+			{
+				return false;
+			}
+		}
+
+		return true;
+	};
+
+	if (!st.told)
+	{
+		st.told = true;
+		spu_log.notice("SPU poll park: thread '%s' parks a poll of %u reads (first 0x%x, %u bytes to LS 0x%x)", *spu.spu_tname.load(), st.nkeys, st.keys[0].eal, st.keys[0].size, st.keys[0].lsa);
+	}
+
+	const u64 t0 = now;
+	spu.state += cpu_flag::wait;
+
+	while (true)
+	{
+		std::this_thread::sleep_for(std::chrono::microseconds(20));
+
+		if (!all_same() || spu.ch_in_mbox.get_count() || spu.ch_snr1.get_count() || spu.ch_snr2.get_count() ||
+			(spu.ch_events.load().events & spu.ch_events.load().mask) || poll_park_now_ns() - t0 >= 1'000'000)
+		{
+			break;
+		}
+
+		if ((+spu.state) - cpu_flag::wait)
+		{
+			break;
+		}
+	}
+
+	static_cast<void>(spu.test_stopped());
+	const u64 t1 = poll_park_now_ns();
+	st.parks++;
+	st.parked_ns += t1 - t0;
+	st.last_ns = t1;
+
+	// still nothing new: the next read of the cycle parks again at once
+	if (!all_same())
+	{
+		st.streak_start = 0;
+		st.nkeys = 0;
+	}
+
+	if (t1 - st.report_ns >= 5'000'000'000ull)
+	{
+		if (st.report_ns)
+		{
+			spu_log.notice("SPU poll park: thread '%s' parked %u times in 5 s, %.1f%% of the time", *spu.spu_tname.load(), st.parks, double(st.parked_ns) / double(t1 - st.report_ns) * 100.0);
+		}
+
+		st.report_ns = t1;
+		st.parked_ns = 0;
+	}
 }
 
 // The SPU JIT copies most GETs and PUTs itself, without process_mfc_cmd: it reports each one here first
 void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 size)
 {
+	spu_poll_park_census(spu, poll_park_now_ns());
+
 	if (cmd & MFC_GET_CMD)
 	{
 		spu_mfc_cmd c{};
@@ -6109,6 +6211,8 @@ void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 si
 	}
 	else
 	{
+		s_poll_park.puts++;
+		s_poll_park.put_bytes += size;
 		spu_poll_park_other_cmd();
 	}
 }
@@ -6149,6 +6253,8 @@ bool spu_thread::process_mfc_cmd()
 
 	if (spu_poll_park_enabled())
 	{
+		spu_poll_park_census(*this, poll_park_now_ns());
+
 		if (ch_mfc_cmd.cmd == MFC_GET_CMD || ch_mfc_cmd.cmd == MFC_GETB_CMD || ch_mfc_cmd.cmd == MFC_GETF_CMD)
 		{
 			spu_poll_park_get(*this, ch_mfc_cmd);
