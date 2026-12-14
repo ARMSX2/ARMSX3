@@ -1,5 +1,8 @@
 package com.armsx2
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import com.armsx2.runtime.MainActivityRuntime
 
 import android.content.Context
@@ -239,6 +242,36 @@ object CustomDriver {
     }
 
     // ---- GitHub release list ------------------------------------------------
+
+    /** The release list, fetched once per process on an app-wide scope: a screen that starts the
+     *  fetch may be gone before it ends (the XMB composes its lists out of sight and drops them),
+     *  and the result must still land. null = not fetched yet. */
+    // Compose state, so any list that reads them (the XMB keeps its first copy of a hosted list's
+    // children lambda) recomposes when the fetch lands
+    var remote by androidx.compose.runtime.mutableStateOf<List<RemoteDriver>?>(null)
+        private set
+    var remoteLoading by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    private val fetchLock = Any()
+    /** App-wide scope for work a screen starts but may not outlive (XMB lists are dropped). */
+    val fetchScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    /** Start the fetch unless one is running or a list is already in (force: fetch again). */
+    fun requestRemote(force: Boolean = false) {
+        synchronized(fetchLock) {
+            if (!force && remote != null) return
+            if (remoteLoading) return
+            remoteLoading = true
+        }
+        fetchScope.launch {
+            val r = runCatching { fetchRemote() }.getOrElse { Log.w(TAG, "fetchRemote failed: ${it.message}"); emptyList() }
+            Log.i(TAG, "fetchRemote: ${r.size} drivers")
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                remote = r
+                remoteLoading = false
+            }
+        }
+    }
 
     /** Fetch every source that supports [renderer] (the system GL_RENDERER, probed once and
      *  cached by GpuInfo) and flatten into one RemoteDriver per .zip asset. Suspending — caller

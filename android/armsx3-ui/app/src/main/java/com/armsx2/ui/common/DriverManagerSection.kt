@@ -56,8 +56,8 @@ fun DriverManagerSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val installed = remember { mutableStateListOf<CustomDriver.InstalledDriver>() }
-    var remote by remember { mutableStateOf<List<CustomDriver.RemoteDriver>?>(null) }
-    var loadingRemote by remember { mutableStateOf(false) }
+    val remote = CustomDriver.remote
+    val loadingRemote = CustomDriver.remoteLoading
     var showRemote by remember { mutableStateOf(false) }
     var busyId by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -93,16 +93,11 @@ fun DriverManagerSection() {
         XmbDriverNodes(
             c, installed, remote, loadingRemote,
             fetch = {
-                if (remote == null && !loadingRemote) {
-                    loadingRemote = true
-                    scope.launch {
-                        val r = withContext(Dispatchers.IO) { CustomDriver.fetchRemote() }
-                        remote = r; loadingRemote = false
-                    }
-                }
+                CustomDriver.requestRemote()
             },
             download = { rd ->
-                scope.launch {
+                // the app-wide scope: this hidden list's own scope may be gone before the download ends
+                CustomDriver.fetchScope.launch(Dispatchers.Main) {
                     val x = com.armsx2.ui.xmb.XmbDialogs.target()
                     busyId = rd.id
                     val d = withContext(Dispatchers.IO) { CustomDriver.download(context, rd) }
@@ -200,24 +195,12 @@ fun DriverManagerSection() {
                     RoundedCornerShape(13.dp),
                     onConfirm = {
                         showRemote = !showRemote
-                        if (showRemote && remote == null && !loadingRemote) {
-                            loadingRemote = true
-                            scope.launch {
-                                val r = withContext(Dispatchers.IO) { CustomDriver.fetchRemote() }
-                                remote = r; loadingRemote = false
-                            }
-                        }
+                        if (showRemote) CustomDriver.requestRemote()
                     },
                 ),
                 onClick = {
                     showRemote = !showRemote
-                    if (showRemote && remote == null && !loadingRemote) {
-                        loadingRemote = true
-                        scope.launch {
-                            val r = withContext(Dispatchers.IO) { CustomDriver.fetchRemote() }
-                            remote = r; loadingRemote = false
-                        }
-                    }
+                    if (showRemote) CustomDriver.requestRemote()
                 },
             ) { Text(if (showRemote) str("backend.driver.hideDownloads") else str("backend.driver.download")) }
             OutlinedButton(
@@ -506,9 +489,11 @@ private fun XmbDriverNodes(
             host = { androidx.compose.runtime.LaunchedEffect(Unit) { fetch() } },
         ) {
             when {
-                loading || remote == null -> listOf(com.armsx2.ui.xmb.XmbNode.Action("xmb.driver.fetching", fetching, c.icon) {})
-                remote.isEmpty() -> listOf(com.armsx2.ui.xmb.XmbNode.Action("xmb.driver.none", none, c.icon) {})
-                else -> remote.groupBy { it.source }.map { (source, drivers) ->
+                // read the shared state here, not the parameters: the XMB keeps this lambda from the
+                // list's first composition, when the fetch had not landed yet
+                CustomDriver.remoteLoading || CustomDriver.remote == null -> listOf(com.armsx2.ui.xmb.XmbNode.Action("xmb.driver.fetching", fetching, c.icon) {})
+                CustomDriver.remote!!.isEmpty() -> listOf(com.armsx2.ui.xmb.XmbNode.Action("xmb.driver.none", none, c.icon) {})
+                else -> CustomDriver.remote!!.groupBy { it.source }.map { (source, drivers) ->
                     com.armsx2.ui.xmb.XmbNode.Folder("xmb.driver.src.$source", source.ifBlank { downloadTitle }, c.icon, "${drivers.size}") {
                         drivers.map { rd ->
                             com.armsx2.ui.xmb.XmbNode.Action(
