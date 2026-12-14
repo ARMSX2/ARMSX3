@@ -2226,7 +2226,8 @@ void spu_thread::init_ls_trust(u8* ls)
 	utils::memory_commit(ls - SIGNED_LS_SIZE * 3, sizeof(spu_ls_trust));
 	// The reserved slot above the mirrors holds each marked granule's bytes as they were checked
 	utils::memory_commit(ls + SIGNED_LS_SIZE * 3, SPU_LS_SIZE);
-	static const bool s_shadow = [] { const char* v = std::getenv("ARMSX3_SPU_TRUST_VERIFY"); return v && v[0] == '1'; }();
+	// TEST: on by default while Skate 3 crashes are traced (every trusted entry still compares; a mismatch is logged and runs correctly)
+	static const bool s_shadow = [] { const char* v = std::getenv("ARMSX3_SPU_TRUST_VERIFY"); return !(v && v[0] == '0'); }();
 	reinterpret_cast<spu_ls_trust*>(ls - SIGNED_LS_SIZE * 3)->shadow = s_shadow;
 }
 
@@ -2271,8 +2272,9 @@ bool spu_safe_plus_enabled()
 #if defined(__ANDROID__) && defined(ARCH_ARM64)
 	static const bool s_on = []
 	{
+		// TEST: off by default while Skate 3 crashes are traced; ARMSX3_SPU_SAFE_PLUS=1 turns it on
 		const char* v = std::getenv("ARMSX3_SPU_SAFE_PLUS");
-		const bool on = !(v && v[0] == '0') && spu_trust_enabled();
+		const bool on = v && v[0] == '1' && spu_trust_enabled();
 		spu_log.notice("SPU Safe+: %s", on ? "on (Safe programs return into the code after their calls)" : "off");
 		return on;
 	}();
@@ -2311,7 +2313,7 @@ bool spu_trust_enabled()
 		const char* v = std::getenv("ARMSX3_SPU_TRUST");
 		const bool on = !(v && v[0] == '0');
 		const char* sv = std::getenv("ARMSX3_SPU_TRUST_VERIFY");
-		spu_log.notice("SPU code trust: %s%s", on ? "on" : "off (ARMSX3_SPU_TRUST=0)", on && sv && sv[0] == '1' ? ", shadow compare on" : "");
+		spu_log.notice("SPU code trust: %s%s", on ? "on" : "off (ARMSX3_SPU_TRUST=0)", on && !(sv && sv[0] == '0') ? ", shadow compare on" : "");
 		g_spu_trust_on = on;
 		return on;
 	}();
