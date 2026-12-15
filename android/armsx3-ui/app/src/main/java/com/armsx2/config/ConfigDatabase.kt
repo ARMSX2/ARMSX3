@@ -427,15 +427,26 @@ object ConfigDatabase {
         // spent ~95% of their time polling each other for tiny jobs (real job work ~1/3 of a core in
         // all); the core now lets only two of them poll at once for every EA job-manager game (SPUThread.cpp).
         // Sleeping GETLLAR polls (busy waiting 0) changed nothing, so it is not set.
-        // Madden NFL 12 and 13 (US discs): the same EA job manager as NHL 12 and Skate 3, so Accurate
+        // Madden NFL 12 and 13 (every disc and digital release, serials from aldostools' title ID list): the same EA job manager as NHL 12 and Skate 3, so Accurate
         // SPU Reservations off, TEST until the tester's runs are in (12-15).
         "BLUS30770" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLAS50503" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPUB30731" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES01603" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLUS90848" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPUB30548" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLAS50363" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES01320" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLUS30973" to "Core:\n  Accurate SPU Reservations: false\n",
-        // Skate 3, US and EU: the same EA job manager. Accurate SPU Reservations off took its memory
+        // Skate 3 (US, EU, Japan): the same EA job manager. Accurate SPU Reservations off took its memory
         // locks from 690,000 to 270,000 per 10 s and it played "really smooth" on the Odin 3 (12-15).
         "BLUS30464" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM60437" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM60296" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLES00760" to "Core:\n  Accurate SPU Reservations: false\n",
         "NPUB30761" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPEB00961" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES01357" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLUS30791" to "Core:\n  Accurate SPU Reservations: false\n",
 
         "NPEA00457" to "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n",

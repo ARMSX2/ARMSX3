@@ -688,13 +688,24 @@ namespace armsx3::bridge::title_config
 		{"BCES01949", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		{"BCUS99245", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		// NHL 12: EA's job manager hammers one shared line with atomics; accurate reservations off (smooth on the Odin 3); the core limits the polling threads itself.
-		// Madden NFL 12 and 13 (US): same EA job manager; accurate reservations off (TEST).
+		// Madden NFL 12 and 13 (all releases): same EA job manager; accurate reservations off (TEST).
 		{"BLUS30770", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLAS50503", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"NPUB30731", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES01603", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLUS90848", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"NPUB30548", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLAS50363", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES01320", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLUS30973", "Core:\n  Accurate SPU Reservations: false\n"},
-		// Skate 3 (US, EU): same EA job manager; accurate reservations off played really smooth.
+		// Skate 3 (US, EU, Japan): same EA job manager; accurate reservations off played really smooth.
 		{"BLUS30464", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLJM60437", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLJM60296", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES00760", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"NPUB30761", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"NPEB00961", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES01357", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLUS30791", "Core:\n  Accurate SPU Reservations: false\n"},
 
 		{"NPEA00457", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
