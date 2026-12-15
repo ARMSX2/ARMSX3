@@ -688,6 +688,14 @@ namespace armsx3::bridge::title_config
 		{"BCES01949", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		{"BCUS99245", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		// NHL 12: EA's job manager hammers one shared line with atomics; accurate reservations off (smooth on the Odin 3); the core limits the polling threads itself.
+		// Fight Night Champion (all releases): same EA job manager; reservations off works nicely.
+		{"BLUS30608", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES01039", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLAS50313", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLJM60267", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLJM60445", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"NPUB30595", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"NPEB00730", "Core:\n  Accurate SPU Reservations: false\n"},
 		// FIFA 13 (all releases): same EA job manager; accurate reservations off played great.
 		{"BLUS30998", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLUS31050", "Core:\n  Accurate SPU Reservations: false\n"},

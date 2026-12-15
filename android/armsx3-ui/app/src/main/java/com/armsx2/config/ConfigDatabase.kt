@@ -427,6 +427,15 @@ object ConfigDatabase {
         // spent ~95% of their time polling each other for tiny jobs (real job work ~1/3 of a core in
         // all); the core now lets only two of them poll at once for every EA job-manager game (SPUThread.cpp).
         // Sleeping GETLLAR polls (busy waiting 0) changed nothing, so it is not set.
+        // Fight Night Champion (every disc and digital release): the same EA job manager (threads "Thread 0"
+        // to "Thread 5"). Reservations off worked nicely on the Odin 3 (12-15).
+        "BLUS30608" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES01039" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLAS50313" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM60267" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM60445" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPUB30595" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPEB00730" to "Core:\n  Accurate SPU Reservations: false\n",
         // FIFA 13 (every disc and digital release): the same EA job manager (threads named "Shared").
         // Reservations off played great on the Odin 3 (12-15).
         "BLUS30998" to "Core:\n  Accurate SPU Reservations: false\n",
