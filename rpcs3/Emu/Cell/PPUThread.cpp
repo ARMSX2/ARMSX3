@@ -68,6 +68,11 @@
 #include "util/v128.hpp"
 #include "util/simd.hpp"
 #include "util/sysinfo.hpp"
+
+#ifdef __ANDROID__
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 #include "util/fnv_hash.hpp"
 #include "util/cctype.hpp"
 
@@ -4645,6 +4650,11 @@ struct jit_core_allocator
 	// of memory waits for this to fall to itself, so the retry really does run alone.
 	atomic_t<u32> compiling{0};
 
+	// Held by the part carrying the symbol resolver while it compiles (Android). Those parts are the
+	// biggest a module has (about 430 MB on the real XMB's main module, against 250 MB at most for any
+	// other), and they queue first, so without this a big module started all of them at once.
+	atomic_t<u32> resolver_claim{0};
+
 	// Enough left for the emulator plus a single worker. Below that, running two workers is
 	// how the process gets killed rather than how it finishes sooner.
 	static bool memory_is_tight()
@@ -4702,6 +4712,40 @@ struct jit_core_allocator
 
 	atomic_t<u32> logged_allowed{0};
 
+#ifdef __ANDROID__
+	// Memory regions (mappings) this process holds now: the lines of /proc/self/maps. 0 if unreadable.
+	static u32 count_mappings()
+	{
+		const int fd = ::open("/proc/self/maps", O_RDONLY | O_CLOEXEC);
+
+		if (fd < 0)
+		{
+			return 0;
+		}
+
+		u32 lines = 0;
+		char buf[65536];
+
+		for (ssize_t n; (n = ::read(fd, buf, sizeof(buf))) > 0;)
+		{
+			lines += static_cast<u32>(std::count(buf, buf + n, '\n'));
+		}
+
+		::close(fd);
+		return lines;
+	}
+
+	// The real XMB's main module (8 parts at once on an Odin 3, 12-15) died with 3.3 GB still free:
+	// Android caps a process at 65,530 mappings, and the allocator's pool for one small block size
+	// ran out, so every further block of that size became a mapping of its own plus a guard. 6,800
+	// mappings went to 64,882 in 20 seconds and every thread's next allocation failed at once.
+	// Normal play holds 5,000 to 12,000. Past the first mark no second module starts; past the
+	// second, nothing new starts until those running have finished and given theirs back.
+	static constexpr u32 c_mappings_one_at_a_time = 24000;
+	static constexpr u32 c_mappings_wait = 40000;
+	atomic_t<bool> logged_mappings{false};
+#endif
+
 	u32 allowed_compiles(u64 avail) const
 	{
 		const u32 most = std::max<s16>(thread_count, 1);
@@ -4721,7 +4765,25 @@ struct jit_core_allocator
 		for (u32 i = 0; i < 6000 && !Emu.IsStopped(); i++)
 		{
 			const u64 avail = utils::get_avail_memory();
-			const u32 allowed = allowed_compiles(avail);
+			u32 allowed = allowed_compiles(avail);
+
+#ifdef __ANDROID__
+			if (const u32 maps = count_mappings(); maps >= c_mappings_one_at_a_time)
+			{
+				if (!logged_mappings.exchange(true))
+				{
+					ppu_log.warning("LLVM: %u memory mappings held (Android allows 65530), compiling %s", maps, maps >= c_mappings_wait ? "nothing new until running modules finish" : "one module at a time");
+				}
+
+				if (maps >= c_mappings_wait && compiling)
+				{
+					std::this_thread::sleep_for(std::chrono::milliseconds(100));
+					continue;
+				}
+
+				allowed = 1;
+			}
+#endif
 
 			if (logged_allowed.exchange(allowed) != allowed)
 			{
@@ -7311,6 +7373,38 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 						{
 							std::this_thread::sleep_for(std::chrono::milliseconds(100));
 						}
+
+#ifdef __ANDROID__
+						// One resolver part at a time; other parts run beside it. Bounded like the claim above,
+						// so a holder that died inside LLVM costs a wait, not the session.
+						struct resolver_guard_t
+						{
+							atomic_t<u32>* owner = nullptr;
+
+							~resolver_guard_t()
+							{
+								if (owner)
+								{
+									owner->release(0);
+									owner->notify_one();
+								}
+							}
+						} resolver_turn;
+
+						if (part.jit_bounds && !alone)
+						{
+							for (u32 i = 0; i < 6000 && !Emu.IsStopped(); i++)
+							{
+								if (allocator.resolver_claim.compare_and_swap_test(0, 1))
+								{
+									resolver_turn.owner = &allocator.resolver_claim;
+									break;
+								}
+
+								allocator.resolver_claim.wait(1, atomic_wait_timeout{100'000'000});
+							}
+						}
+#endif
 
 						const bool slot_taken = !alone && allocator.take_compile_slot();
 
