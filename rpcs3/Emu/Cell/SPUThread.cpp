@@ -930,7 +930,12 @@ namespace spu
 				// sit at one DMA instruction at once and the rest wait their turn, which is what
 				// Preferred SPU Threads 2 did for NHL 12 (whole emulator 690% -> 230% CPU, still
 				// smooth). Job code is spread over many instructions and rarely waits.
-				if (!max_concurrent_instructions && spu_poll_park_thread(spu))
+				//
+				// Only the job manager's own kernel is limited: the top 8 KB of local storage, where the
+				// polling is (NHL 12 0x3f8d0, FIFA 13 0x3f440, SSX 0x3f41c). The jobs it runs live lower
+				// down and are real work. Limiting their DMA too garbled SSX's audio, which EA mixes in
+				// jobs on these same threads (12-15); Preferred SPU Threads 6 brought it back.
+				if (!max_concurrent_instructions && pc >= SPU_LS_SIZE - 0x2000 && spu_poll_park_thread(spu))
 				{
 					max_concurrent_instructions = 2;
 
@@ -938,7 +943,7 @@ namespace spu
 
 					if (!s_logged.exchange(true))
 					{
-						spu_log.notice("EA job manager threads: at most 2 at one DMA instruction at a time (Preferred SPU Threads is Auto; first seen on '%s')", spu.get_name());
+						spu_log.notice("EA job manager threads: at most 2 at one DMA instruction of its kernel at a time (Preferred SPU Threads is Auto; first seen on '%s')", spu.get_name());
 					}
 				}
 
