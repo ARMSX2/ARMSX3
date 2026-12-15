@@ -427,6 +427,17 @@ object ConfigDatabase {
         // spent ~95% of their time polling each other for tiny jobs (real job work ~1/3 of a core in
         // all); the core now lets only two of them poll at once for every EA job-manager game (SPUThread.cpp).
         // Sleeping GETLLAR polls (busy waiting 0) changed nothing, so it is not set.
+        // FIFA 13 (every disc and digital release): the same EA job manager (threads named "Shared").
+        // Reservations off played great on the Odin 3 (12-15).
+        "BLUS30998" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLUS31050" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES01676" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES01677" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLAS50514" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM60514" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM61058" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPUB30835" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPEB01030" to "Core:\n  Accurate SPU Reservations: false\n",
         // Madden NFL 12 and 13 (every disc and digital release, serials from aldostools' title ID list): the same EA job manager as NHL 12 and Skate 3, so Accurate
         // SPU Reservations off, TEST until the tester's runs are in (12-15).
         "BLUS30770" to "Core:\n  Accurate SPU Reservations: false\n",
