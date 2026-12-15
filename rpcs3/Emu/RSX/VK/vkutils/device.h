@@ -245,6 +245,7 @@ namespace vk
 		u32 m_graphics_queue_family = 0;
 		u32 m_present_queue_family = 0;
 		u32 m_transfer_queue_family = 0;
+		u32 m_transfer_queue_index = 0;
 
 		// GPU reset and recovery
 		mutable atomic_t<bool> m_is_lost = false;
@@ -375,6 +376,15 @@ namespace vk
 		u32 get_graphics_queue_family() const { return m_graphics_queue_family; }
 		u32 get_present_queue_family() const { return m_graphics_queue_family; }
 		u32 get_transfer_queue_family() const { return m_transfer_queue_family; }
+		u32 get_transfer_queue_index() const { return m_transfer_queue_index; }
+
+		// The transfer queue is a second queue of the graphics family (no separate transfer+compute
+		// family, but the graphics family has more than one queue). Both queues then share layouts,
+		// ownership and per-family resources, so callers must not treat them as two families.
+		bool transfer_queue_is_spare_graphics_queue() const
+		{
+			return m_transfer_queue_family == m_graphics_queue_family && m_transfer_queue != m_graphics_queue;
+		}
 
 		mem_allocator_base* get_allocator() const { return m_allocator.get(); }
 

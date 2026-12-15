@@ -228,7 +228,11 @@ namespace vk
 
 	vk::buffer* get_scratch_buffer(const vk::command_buffer& cmd, u64 min_required_size, VkPipelineStageFlags dst_stage_flags, VkAccessFlags dst_access, bool zero_memory)
 	{
-		const auto [buf, init_mem] = get_scratch_buffer(cmd.get_queue_family(), min_required_size);
+		// Keyed by queue, not only by family: a spare graphics queue used for async uploads shares
+		// the graphics family, and the two queues' submissions are not ordered against each other,
+		// so they must not hand out the same scratch memory. Queue 0 keeps the old key (the family).
+		const u32 scratch_key = cmd.get_queue_family() | (cmd.get_queue_index() << 16);
+		const auto [buf, init_mem] = get_scratch_buffer(scratch_key, min_required_size);
 
 		if (init_mem || zero_memory)
 		{

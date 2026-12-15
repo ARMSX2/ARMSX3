@@ -919,8 +919,18 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 		}
 	}
 
+	// ARMSX3: Turnip with a second queue in the graphics family (ARMSX2 Turnip builds give each queue
+	// its own KGSL context). Texture uploads recorded on that queue no longer end the render pass that
+	// is open on the graphics queue: the inline path ends it for every upload (prepare_for_transfer in
+	// VKTexture.cpp), and in Arkham City that split ~339 draws into 83-90 passes per frame. The two
+	// contexts share one ringbuffer and run one after the other, so the gain is fewer passes, not
+	// overlap. Turned on by itself for this case (no setting): with any other Turnip pack the
+	// graphics family has one queue and nothing below changes.
+	const bool turnip_spare_gfx_queue = vk::get_driver_vendor() == vk::driver_vendor::TURNIP &&
+		m_device->transfer_queue_is_spare_graphics_queue();
+
 	// Async compute and related operations
-	if (g_cfg.video.vk.asynchronous_texture_streaming)
+	if (g_cfg.video.vk.asynchronous_texture_streaming || turnip_spare_gfx_queue)
 	{
 		// Optimistic, enable async compute
 		m_config.supports_asynchronous_compute = true;
@@ -1003,7 +1013,17 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 		//
 		// Passthrough DMA relies on importing host memory, which no mobile driver
 		// here supports.
-		if (m_config.supports_asynchronous_compute)
+		if (m_config.supports_asynchronous_compute && turnip_spare_gfx_queue)
+		{
+			// Kept on for the reason above (fewer render passes), not for overlap.
+			// Safe mode only: Fast mode makes the graphics queue wait on a vk::event that the other
+			// queue sets (CP_WAIT_REG_MEM on Turnip). Both KGSL contexts are in the same ringbuffer, so
+			// a graphics submission spinning on that event blocks the submission that would set it:
+			// a GPU hang. Safe mode orders the queues with semaphores, which KGSL resolves before it
+			// starts a submission. Local only: the user's config is not rewritten.
+			rsx_log.notice("Turnip has a second graphics queue: asynchronous texture uploads on, 'Safe' scheduler.");
+		}
+		else if (m_config.supports_asynchronous_compute)
 		{
 			rsx_log.notice("Disabling asynchronous compute on a mobile GPU: the compute queue is not independent hardware.");
 			m_config.supports_asynchronous_compute = false;
@@ -1019,6 +1039,11 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 
 	if (m_config.supports_asynchronous_compute)
 	{
+		// Read after the vendor checks above: the NVIDIA case rewrites the config value.
+		const vk_gpu_scheduler_mode async_scheduler_mode = turnip_spare_gfx_queue
+			? vk_gpu_scheduler_mode::safe
+			: g_cfg.video.vk.asynchronous_scheduler.get();
+
 		m_async_compute_memory_barrier =
 		{
 			.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2_KHR,
@@ -1041,11 +1066,11 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 		{
 			// FIXME: This is really, really dumb.
 			// FXO does not support reinit. Maybe don't use it to hold sensitive things.
-			scheduler->reset(g_cfg.video.vk.asynchronous_scheduler, m_async_compute_dependency_info);
+			scheduler->reset(async_scheduler_mode, m_async_compute_dependency_info, true);
 		}
 		else
 		{
-			g_fxo->init<vk::AsyncTaskScheduler>(g_cfg.video.vk.asynchronous_scheduler, m_async_compute_dependency_info);
+			g_fxo->init<vk::AsyncTaskScheduler>(async_scheduler_mode, m_async_compute_dependency_info, true);
 		}
 	}
 

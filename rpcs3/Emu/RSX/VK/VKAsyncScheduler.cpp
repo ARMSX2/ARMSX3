@@ -6,14 +6,14 @@
 
 namespace vk
 {
-	AsyncTaskScheduler::AsyncTaskScheduler(vk_gpu_scheduler_mode mode, const VkDependencyInfoKHR& queue_dependency)
+	AsyncTaskScheduler::AsyncTaskScheduler(vk_gpu_scheduler_mode mode, const VkDependencyInfoKHR& queue_dependency, bool enabled)
 	{
-		reset(mode, queue_dependency);
+		reset(mode, queue_dependency, enabled);
 	}
 
-	void AsyncTaskScheduler::reset(vk_gpu_scheduler_mode mode, const VkDependencyInfoKHR& queue_dependency)
+	void AsyncTaskScheduler::reset(vk_gpu_scheduler_mode mode, const VkDependencyInfoKHR& queue_dependency, bool enabled)
 	{
-		if (g_cfg.video.renderer != video_renderer::vulkan || !g_cfg.video.vk.asynchronous_texture_streaming)
+		if (g_cfg.video.renderer != video_renderer::vulkan || !enabled)
 		{
 			// Invalid renderer combination, do not proceed. This should never happen.
 			// NOTE: If managed by fxo, this object may be created automatically on boot.
@@ -53,7 +53,9 @@ namespace vk
 		ensure(m_options_initialized);
 
 		auto pdev = get_current_renderer();
-		m_command_pool.create(*const_cast<render_device*>(pdev), pdev->get_transfer_queue_family());
+		// The queue index matters when the transfer queue is a spare graphics queue: it keeps this
+		// pool's scratch memory apart from the graphics queue's (see vk::get_scratch_buffer).
+		m_command_pool.create(*const_cast<render_device*>(pdev), pdev->get_transfer_queue_family(), pdev->get_transfer_queue_index());
 
 		if (m_use_host_scheduler)
 		{

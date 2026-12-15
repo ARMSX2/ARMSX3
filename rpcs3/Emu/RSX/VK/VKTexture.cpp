@@ -1114,7 +1114,11 @@ namespace vk
 
 			// Queue transfer stuff. Must release from primary if owned and acquire in secondary.
 			// Ignore queue transfers when running in the hacky "fast" mode. We're already violating spec there.
-			if (dst_image->current_layout != VK_IMAGE_LAYOUT_UNDEFINED && async_scheduler->is_host_mode())
+			// None when the async queue is a spare queue of the graphics family (ARMSX3, Turnip): ownership
+			// is per family, the semaphore between the submissions orders them, and a release recorded on
+			// the primary would end its open render pass, which is what the async path is there to avoid.
+			if (dst_image->current_layout != VK_IMAGE_LAYOUT_UNDEFINED && async_scheduler->is_host_mode() &&
+				pcmd->get_queue_family() != primary_cb.get_queue_family())
 			{
 				// Release barrier
 				dst_image->queue_release(primary_cb, pcmd->get_queue_family(), dst_image->current_layout);
@@ -1502,6 +1506,16 @@ namespace vk
 		{
 			// Release from async chain, the primary chain will acquire later
 			dst_image->queue_release(cmd2, cmd.get_queue_family(), dst_image->current_layout);
+		}
+		else if (&cmd2 != &cmd)
+		{
+			// ARMSX3: async upload on a spare graphics queue (Turnip). Make the image readable here, on
+			// the async command buffer. Left in TRANSFER_DST, the first draw that samples it would record
+			// the transition on the graphics command buffer (validate_image_layout_for_read_access in
+			// VKDraw.cpp), and change_image_layout ends the open render pass: the same split the async
+			// path is meant to remove, only moved from upload time to bind time. Only shader_read
+			// uploads take the async path (upload_image_from_cpu), so this is the layout they need.
+			dst_image->change_layout(cmd2, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 		}
 
 		if (auto rsxthr = static_cast<VKGSRender*>(rsx::get_current_render_backend()))

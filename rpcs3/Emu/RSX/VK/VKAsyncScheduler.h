@@ -45,11 +45,13 @@ namespace vk
 		void insert_sync_event();
 
 	public:
-		AsyncTaskScheduler(vk_gpu_scheduler_mode mode, const VkDependencyInfoKHR& queue_dependency);
+		// 'enabled' is the renderer's decision (supports_asynchronous_compute), which is not always the
+		// config toggle: ARMSX3 turns async uploads on by itself for Turnip with a spare graphics queue.
+		AsyncTaskScheduler(vk_gpu_scheduler_mode mode, const VkDependencyInfoKHR& queue_dependency, bool enabled);
 		~AsyncTaskScheduler();
 
 		// Reuse the scheduler with a new renderer.
-		void reset(vk_gpu_scheduler_mode mode, const VkDependencyInfoKHR& queue_dependency);
+		void reset(vk_gpu_scheduler_mode mode, const VkDependencyInfoKHR& queue_dependency, bool enabled);
 
 		command_buffer* get_current();
 		event* get_primary_sync_label();

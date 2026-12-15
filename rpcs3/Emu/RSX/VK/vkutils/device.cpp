@@ -963,6 +963,7 @@ namespace vk
 		m_graphics_queue_family = graphics_queue_idx;
 		m_present_queue_family = present_queue_idx;
 		m_transfer_queue_family = transfer_queue_idx;
+		m_transfer_queue_index = transfer_queue_sub_index;
 
 		if (graphics_queue_idx != transfer_queue_idx)
 		{

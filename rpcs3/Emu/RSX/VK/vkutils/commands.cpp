@@ -10,10 +10,11 @@ namespace vk
 	// This queue flushing method to be implemented by the backend as behavior depends on config
 	void queue_submit(const queue_submit_t& submit_info, VkBool32 flush);
 
-	void command_pool::create(vk::render_device& dev, u32 queue_family_id)
+	void command_pool::create(vk::render_device& dev, u32 queue_family_id, u32 queue_index_in_family)
 	{
 		owner = &dev;
 		queue_family = queue_family_id;
+		queue_index = queue_index_in_family;
 
 		VkCommandPoolCreateInfo infos = {};
 		infos.flags            = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT | VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;

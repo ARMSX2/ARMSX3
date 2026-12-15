@@ -1529,7 +1529,12 @@ namespace vk
 		if (upload_async && ensure(g_fxo->try_get<AsyncTaskScheduler>())->is_host_mode())
 		{
 			create_flags |= texture_create_flags::do_not_reuse;
-			if (m_device->get_graphics_queue() != m_device->get_transfer_queue())
+
+			// A spare graphics queue is in the graphics family: there is no second family to share the
+			// image with, and CONCURRENT would list the same family twice (invalid). Exclusive in one
+			// family needs no ownership transfer between its queues.
+			if (m_device->get_graphics_queue() != m_device->get_transfer_queue() &&
+				!m_device->transfer_queue_is_spare_graphics_queue())
 			{
 				create_flags |= texture_create_flags::shareable;
 			}
