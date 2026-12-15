@@ -6359,6 +6359,16 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 		constexpr u64 c_resolver_bytes_per_func = 5120;
 		constexpr u64 c_funcs_per_module = 4000;
 
+		// Android stays on 25, the group every release has compiled with. The group decides which
+		// objects exist, so sizing it from free memory at boot moved the boundaries from one boot
+		// to the next and recompiled the parts around them. It also made the resolver parts large
+		// enough to need compiling alone: on Web of Shadows two of them held seven other workers
+		// for 22 s of a 139 s compile.
+		if (true)
+		{
+			return 25;
+		}
+
 		const u64 avail_mem = utils::get_avail_memory();
 
 		if (!avail_mem)
@@ -7263,7 +7273,13 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 						// iOS uses the graduated slots below instead of going alone below 2 GiB.
 						// A part with the symbol resolver declares every function in its JIT group, about
 						// 1 GiB on a large title against tens of MiB for any other part, so it goes alone.
+#ifdef __APPLE__
 						const bool resolver = part.jit_bounds && utils::get_avail_memory();
+#else
+						// Android keeps groups of 25 (above), so a resolver part is a few hundred MB, not
+						// 1 GiB: it takes a slot like any other part and only goes alone when memory is tight.
+						const bool resolver = part.jit_bounds && jit_core_allocator::memory_is_tight();
+#endif
 						const bool alone = allocator.out_of_memory_seen || resolver;
 
 						if (alone)
