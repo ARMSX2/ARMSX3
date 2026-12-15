@@ -894,7 +894,27 @@ namespace spu
 			concurrent_execution_watchdog(spu_thread& spu)
 				:pc(spu.pc)
 			{
-				if (const u32 max_concurrent_instructions = g_cfg.core.preferred_spu_threads)
+				u32 max_concurrent_instructions = g_cfg.core.preferred_spu_threads;
+
+				// EA's job manager (NHL 12, Skate 3 and EA's other sports games of that era) runs six
+				// SPU threads that spend ~95% of their time polling one shared job list at the same few
+				// DMA instructions, so each held a whole host core. On Auto, two of those threads may
+				// sit at one DMA instruction at once and the rest wait their turn, which is what
+				// Preferred SPU Threads 2 did for NHL 12 (whole emulator 690% -> 230% CPU, still
+				// smooth). Job code is spread over many instructions and rarely waits.
+				if (!max_concurrent_instructions && spu_poll_park_thread(spu))
+				{
+					max_concurrent_instructions = 2;
+
+					static atomic_t<bool> s_logged{false};
+
+					if (!s_logged.exchange(true))
+					{
+						spu_log.notice("EA job manager threads: at most 2 at one DMA instruction at a time (Preferred SPU Threads is Auto)");
+					}
+				}
+
+				if (max_concurrent_instructions)
 				{
 					acquire_pc_address(spu, pc, g_cfg.core.spu_delay_penalty, max_concurrent_instructions);
 					active = true;
