@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "Frameskip",
  "perf.llvmPrecompile.description": "Kompiliert Module vor der Ausführung des Spiels und nicht bei Bedarf. Längere Wartezeit beim Booten, weniger Ruckler im Spiel.",
  "perf.llvmPrecompile.label": "LLVM-Vorkompilierung",
- "perf.llvmThreads.description": "Wie viele PS3-Module beim ersten Start eines Spiels gleichzeitig kompiliert werden. Auto nutzt jeden CPU-Kern; das ist am schnellsten, benötigt aber viel Arbeitsspeicher, so viel, dass dem Gerät bei großen Spielen der Speicher ausgehen kann und sie sich schließen. Verringern Sie diesen Wert, wenn ein Spiel während des „Kompilierens von PPU-Modulen“ geschlossen wird.",
+ "perf.llvmThreads.description": "Wie viele PS3-Module beim ersten Start eines Spiels gleichzeitig kompiliert werden. Auto nutzt jeden CPU-Kern und kompiliert weniger gleichzeitig, wenn der Arbeitsspeicher knapp wird. Verringern Sie diesen Wert nur, wenn ein Spiel während des „Kompilierens von PPU-Modulen“ geschlossen wird.",
  "perf.llvmThreads.label": "Max. LLVM-Kompilierungsthreads",
  "perf.maxSpursThreads.description": "Begrenzt, wie viele SPURS-Threads pro Thread-Gruppe ausgeführt werden. 6 ist hardwaregenau. Das Absenken ist ein Hack, der schlecht gefädelten Spielen auf Geräten mit wenigen Kernen helfen kann, auf die Gefahr hin, andere kaputt zu machen.",
  "perf.maxSpursThreads.label": "Max. SPURS-Threads",

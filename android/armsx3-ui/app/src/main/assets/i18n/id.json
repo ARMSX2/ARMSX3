@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "Lewati Frame",
  "perf.llvmPrecompile.description": "Mengompilasi modul sebelum game berjalan, bukan sesuai permintaan. Lebih lama menunggu saat boot, lebih sedikit gangguan saat bermain.",
  "perf.llvmPrecompile.label": "Prakompilasi LLVM",
- "perf.llvmThreads.description": "Berapa banyak modul PS3 yang dikompilasi pada saat yang sama saat game pertama kali di-boot. Otomatis menggunakan setiap inti CPU, yang merupakan yang tercepat namun membutuhkan banyak memori, cukup banyak sampai game besar bisa membuat perangkat kehabisan memori lalu tertutup. Turunkan nilai ini jika game tertutup di tengah proses \"Kompilasi Modul PPU\".",
+ "perf.llvmThreads.description": "Berapa banyak modul PS3 yang dikompilasi pada saat yang sama saat game pertama kali di-boot. Otomatis menggunakan setiap inti CPU dan mengompilasi lebih sedikit sekaligus saat memori menipis. Turunkan nilai ini hanya jika game tertutup di tengah proses \"Kompilasi Modul PPU\".",
  "perf.llvmThreads.label": "Utas Kompilasi LLVM Maks",
  "perf.maxSpursThreads.description": "Membatasi berapa banyak thread SPURS yang dijalankan per grup thread. 6 akurat pada perangkat keras. Menurunkannya adalah peretasan yang dapat membantu game dengan thread buruk di beberapa perangkat inti, dengan risiko merusak perangkat lain.",
  "perf.maxSpursThreads.label": "Thread SPURS Maks",

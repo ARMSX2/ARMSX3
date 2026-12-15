@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "Bỏ qua khung",
  "perf.llvmPrecompile.description": "Biên dịch các mô-đun trước khi trò chơi đang chạy thay vì theo yêu cầu. Chờ khởi động lâu hơn, ít bị giật hơn khi chơi.",
  "perf.llvmPrecompile.label": "Biên dịch trước LLVM",
- "perf.llvmThreads.description": "Số mô-đun PS3 được biên dịch cùng lúc khi trò chơi khởi động lần đầu. Tự động sử dụng mọi lõi CPU, tốc độ nhanh nhất nhưng cần nhiều bộ nhớ, đủ để các trò chơi lớn có thể khiến thiết bị hết bộ nhớ và đóng lại. Giảm mức này nếu trò chơi bị đóng giữa chừng trong quá trình \"Biên dịch mô-đun PPU\".",
+ "perf.llvmThreads.description": "Số mô-đun PS3 được biên dịch cùng lúc khi trò chơi khởi động lần đầu. Tự động sử dụng mọi lõi CPU và biên dịch ít hơn cùng lúc khi bộ nhớ sắp hết. Chỉ giảm mức này nếu trò chơi bị đóng giữa chừng trong quá trình \"Biên dịch mô-đun PPU\".",
  "perf.llvmThreads.label": "Số luồng biên dịch LLVM tối đa",
  "perf.maxSpursThreads.description": "Giới hạn số lượng luồng SPURS chạy trên mỗi nhóm luồng. 6 là chính xác về phần cứng. Hạ thấp nó là một bản hack có thể giúp các trò chơi có luồng kém trên các thiết bị ít lõi, có nguy cơ phá vỡ các trò chơi khác.",
  "perf.maxSpursThreads.label": "Số luồng SPURS tối đa",

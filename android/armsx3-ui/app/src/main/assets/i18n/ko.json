@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "프레임 건너뛰기",
  "perf.llvmPrecompile.description": "주문형 대신 게임 실행에 앞서 모듈을 컴파일합니다. 부팅 시 대기 시간이 길어지고 재생 중 끊김 현상이 줄어듭니다.",
  "perf.llvmPrecompile.label": "LLVM 사전 컴파일",
- "perf.llvmThreads.description": "게임이 처음 부팅될 때 동시에 컴파일되는 PS3 모듈 수입니다. Auto는 가장 빠르지만 많은 메모리가 필요한 모든 CPU 코어를 사용합니다. 이는 대형 게임이 장치를 실행하고 닫을 수 있을 만큼 충분합니다. \"PPU 모듈 컴파일\" 도중에 게임이 종료되는 경우 이 값을 낮추세요.",
+ "perf.llvmThreads.description": "게임이 처음 부팅될 때 동시에 컴파일되는 PS3 모듈 수입니다. Auto는 모든 CPU 코어를 사용하며, 메모리가 부족해지면 한 번에 컴파일하는 수를 줄입니다. \"PPU 모듈 컴파일\" 도중에 게임이 종료되는 경우에만 이 값을 낮추세요.",
  "perf.llvmThreads.label": "최대 LLVM 컴파일 스레드",
  "perf.maxSpursThreads.description": "스레드 그룹당 실행되는 SPURS 스레드 수를 제한합니다. 6은 하드웨어적으로 정확합니다. 이를 낮추는 것은 다른 장치를 손상시킬 위험이 있는 소수 코어 장치에서 스레드가 잘못된 게임을 도울 수 있는 해킹입니다.",
  "perf.maxSpursThreads.label": "최대 SPURS 스레드",

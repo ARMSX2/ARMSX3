@@ -1909,7 +1909,7 @@ val EN: Map<String, String> = mapOf(
     "perf.preferredSpuThreads.label" to "Preferred SPU Threads",
     "perf.preferredSpuThreads.description" to "How many CPU threads are reserved for heavy simultaneous SPU work. Auto lets RPCS3 decide from your core count, which is usually right on a handheld. Setting it too high starves the PPU.",
     "perf.llvmThreads.label" to "Max LLVM Compile Threads",
-    "perf.llvmThreads.description" to "How many PS3 modules are compiled at the same time when a game first boots. Auto uses every CPU core, which is fastest but needs a lot of memory, enough that big games can run the device out of it and close. Lower this if a game closes partway through \"Compiling PPU Modules\".",
+    "perf.llvmThreads.description" to "How many PS3 modules are compiled at the same time when a game first boots. Auto uses every CPU core and compiles fewer at once when memory runs low. Lower this only if a game closes partway through \"Compiling PPU Modules\".",
     "perf.maxSpursThreads.label" to "Max SPURS Threads",
     "perf.maxSpursThreads.description" to "Caps how many SPURS threads run per thread group. 6 is hardware-accurate. Lowering it is a hack that can help badly threaded games on few-core devices, at the risk of breaking others.",
     "perf.clocksScale.label" to "Emulated Clock Speed",

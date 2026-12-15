@@ -85,14 +85,14 @@ data class Ps3Settings(
     val spuBlockSize: Int = 0,
     val ppuThreads: Int = 2,
     /**
-     * Concurrent PPU LLVM module compiles. 0 = one per core (upstream's default).
+     * Concurrent PPU LLVM module compiles. 0 = Auto, one per core (upstream's default).
      *
-     * Defaults to 2 here, not 0: each in-flight compile holds a whole LLVM module,
-     * and eight at once ran an 8 GB device out of memory mid-precompilation
-     * (scudo::dieOnMapUnmapError -> abort). Precompiling takes longer, but it
-     * finishes.
+     * Auto is safe on Android now that the core reads free memory: each module waits for a
+     * slot sized against what is free when it starts, and compiles alone below 2 GB. The old
+     * default of 2 dates from when that reading returned 0 and nothing held eight workers
+     * back. Installs still on 2 are moved to Auto once (ConfigStore).
      */
-    val llvmThreads: Int = 2,
+    val llvmThreads: Int = 0,
     val preferredSpuThreads: Int = 0,
     val maxSpursThreads: Int = 6,
     val spuLoopDetection: Boolean = false,

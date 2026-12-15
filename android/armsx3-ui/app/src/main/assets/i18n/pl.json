@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "Pomijanie klatek",
  "perf.llvmPrecompile.description": "Kompiluje moduły przed uruchomieniem gry, a nie na żądanie. Dłuższe oczekiwanie na uruchomienie, mniej zacięć w grze.",
  "perf.llvmPrecompile.label": "Prekompilacja LLVM",
- "perf.llvmThreads.description": "Ile modułów PS3 jest kompilowanych jednocześnie podczas pierwszego uruchomienia gry. Tryb Auto wykorzystuje wszystkie rdzenie procesora, co jest najszybsze, ale wymaga dużo pamięci: tyle, że duże gry mogą ją wyczerpać i zostać zamknięte. Obniż tę wartość, jeśli gra zamyka się w trakcie „Kompilowania modułów PPU”.",
+ "perf.llvmThreads.description": "Ile modułów PS3 jest kompilowanych jednocześnie podczas pierwszego uruchomienia gry. Tryb Auto wykorzystuje wszystkie rdzenie procesora i kompiluje mniej naraz, gdy brakuje pamięci. Obniż tę wartość tylko wtedy, gdy gra zamyka się w trakcie „Kompilowania modułów PPU”.",
  "perf.llvmThreads.label": "Maksymalna liczba wątków kompilacji LLVM",
  "perf.maxSpursThreads.description": "Ogranicza liczbę wątków SPURS uruchomionych na grupę wątków. 6 jest dokładny sprzętowo. Obniżenie go to hack, który może pomóc w źle wątkowych grach na urządzeniach z kilkoma rdzeniami, ryzykując uszkodzeniem innych.",
  "perf.maxSpursThreads.label": "Maksymalna liczba wątków SPURS",

@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "フレームスキップ",
  "perf.llvmPrecompile.description": "オンデマンドではなく、ゲームの実行に先立ってモジュールをコンパイルします。起動時の待ち時間が長くなり、プレイ中の途切れが少なくなります。",
  "perf.llvmPrecompile.label": "LLVM プリコンパイル",
- "perf.llvmThreads.description": "ゲームの最初の起動時に同時にコンパイルされる PS3 モジュールの数。 Auto はすべての CPU コアを使用します。これは最速ですが、大量のメモリを必要とします。大規模なゲームがデバイスを実行して終了してしまう可能性があります。ゲームが「PPU モジュールのコンパイル」の途中で終了する場合は、この値を下げます。",
+ "perf.llvmThreads.description": "ゲームの最初の起動時に同時にコンパイルされる PS3 モジュールの数。Auto はすべての CPU コアを使用し、メモリが少なくなると同時にコンパイルする数を減らします。ゲームが「PPU モジュールのコンパイル」の途中で終了する場合にのみ、この値を下げてください。",
  "perf.llvmThreads.label": "最大 LLVM コンパイル スレッド数",
  "perf.maxSpursThreads.description": "スレッド グループごとに実行される SPURS スレッドの数を制限します。 6 はハードウェア的に正確です。この値を下げることは、コア数の少ないデバイスでスレッドが適切に行われていないゲームを助けるハックですが、他のデバイスを破壊する危険性があります。",
  "perf.maxSpursThreads.label": "最大 SPURS スレッド数",

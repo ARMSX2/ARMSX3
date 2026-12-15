@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "跳帧",
  "perf.llvmPrecompile.description": "在游戏运行之前而不是按需编译模块。启动时的等待时间更长，游戏中的卡顿现象更少。",
  "perf.llvmPrecompile.label": "LLVM预编译",
- "perf.llvmThreads.description": "游戏首次启动时会同时编译多少个 PS3 模块。Auto 使用每个 CPU 核心，速度最快，但需要大量内存，大型游戏可能因此耗尽设备内存而关闭。如果游戏在“编译 PPU 模块”过程中中途关闭，请降低此值。",
+ "perf.llvmThreads.description": "游戏首次启动时会同时编译多少个 PS3 模块。Auto 使用每个 CPU 核心，并在内存不足时减少同时编译的数量。仅当游戏在“编译 PPU 模块”过程中中途关闭时，才降低此值。",
  "perf.llvmThreads.label": "最大 LLVM 编译线程数",
  "perf.maxSpursThreads.description": "限制每个线程组运行的 SPURS 线程数。 6 是硬件精确的。降低它是一种可以帮助少核设备上线程不良的游戏的方法，但可能会破坏其他设备。",
  "perf.maxSpursThreads.label": "最大 SPURS 线程数",

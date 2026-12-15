@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "Salto de fotogramas",
  "perf.llvmPrecompile.description": "Compila módulos antes de que se ejecute el juego en lugar de hacerlo bajo demanda. Espera más larga en el arranque, menos tartamudeos en juego.",
  "perf.llvmPrecompile.label": "Precompilación de LLVM",
- "perf.llvmThreads.description": "Cuántos módulos de PS3 se compilan al mismo tiempo cuando se inicia un juego por primera vez. Auto utiliza todos los núcleos de la CPU, que es más rápido pero necesita mucha memoria, suficiente para que los juegos grandes puedan ejecutar el dispositivo y cerrarse. Disminuya esto si un juego se cierra a la mitad de \"Compilación de módulos PPU\".",
+ "perf.llvmThreads.description": "Cuántos módulos de PS3 se compilan al mismo tiempo cuando se inicia un juego por primera vez. Auto utiliza todos los núcleos de la CPU y compila menos a la vez cuando queda poca memoria. Disminuya esto solo si un juego se cierra a la mitad de \"Compilación de módulos PPU\".",
  "perf.llvmThreads.label": "Máximo de subprocesos de compilación de LLVM",
  "perf.maxSpursThreads.description": "Limita el número de subprocesos SPURS que se ejecutan por grupo de subprocesos. 6 es preciso en cuanto al hardware. Reducirlo es un truco que puede ayudar a los juegos con problemas de subprocesos en dispositivos de pocos núcleos, a riesgo de dañar otros.",
  "perf.maxSpursThreads.label": "Roscas Max SPURS",

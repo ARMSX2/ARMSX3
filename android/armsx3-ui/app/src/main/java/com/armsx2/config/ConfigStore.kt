@@ -65,6 +65,8 @@ object ConfigStore {
     private const val KEY_PRECISE_SPU_OFF = "config.migrated.preciseSpuVerifyOff"
     // Oboe became the Android default in 0.7.2; move anyone still on the old Cubeb default.
     private const val KEY_AUDIO_OBOE = "config.migrated.audioOboeDefault"
+    // Max LLVM Compile Threads became Auto once the core could read free memory.
+    private const val KEY_LLVM_THREADS_AUTO = "config.migrated.llvmThreadsAuto"
     private const val KEY_ATOMIC_DMA_OFF = "config.migrated.atomicDmaStoresOff"
     // Bumped: the first pass recorded only Vblank Rate, which did not hold on its own.
     private const val KEY_VBLANK_60 = "config.migrated.frameCap60"
@@ -425,6 +427,16 @@ object ConfigStore {
                 dirty = true
             }
             MainActivityRuntime.prefs.edit { putBoolean(KEY_AUDIO_OBOE, true) }
+        }
+
+        // Max LLVM Compile Threads is Auto now. Move installs sitting on the old default of 2;
+        // any other value was picked by hand and stays.
+        if (!MainActivityRuntime.prefs.getBoolean(KEY_LLVM_THREADS_AUTO, false)) {
+            if (raw != null && parsed.ps3.llvmThreads == 2) {
+                parsed = parsed.copy(ps3 = parsed.ps3.copy(llvmThreads = 0))
+                dirty = true
+            }
+            MainActivityRuntime.prefs.edit { putBoolean(KEY_LLVM_THREADS_AUTO, true) }
         }
 
         // The ARM64 block checksum is fixed, so the full-compare workaround can go.

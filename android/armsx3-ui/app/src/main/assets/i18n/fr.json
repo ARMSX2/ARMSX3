@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "Saut d'image",
  "perf.llvmPrecompile.description": "Compile les modules avant l'exécution du jeu plutôt qu'à la demande. Attente plus longue au démarrage, moins de bégaiements en jeu.",
  "perf.llvmPrecompile.label": "Précompilation LLVM",
- "perf.llvmThreads.description": "Combien de modules PS3 sont compilés en même temps lors du premier démarrage d'un jeu. Auto utilise tous les cœurs de processeur, ce qui est le plus rapide mais nécessite beaucoup de mémoire, suffisamment pour que les gros jeux puissent en exécuter l'appareil et se fermer. Réduisez-le si un jeu se ferme à mi-chemin de la « Compilation des modules PPU ».",
+ "perf.llvmThreads.description": "Combien de modules PS3 sont compilés en même temps lors du premier démarrage d'un jeu. Auto utilise tous les cœurs du processeur et en compile moins à la fois quand la mémoire vient à manquer. Réduisez-le uniquement si un jeu se ferme pendant la « Compilation des modules PPU ».",
  "perf.llvmThreads.label": "Nombre maximum de threads de compilation LLVM",
  "perf.maxSpursThreads.description": "Limite le nombre de threads SPURS exécutés par groupe de threads. 6 est précis au niveau matériel. Le réduire est un hack qui peut aider les jeux mal threadés sur des appareils à quelques cœurs, au risque d'en casser d'autres.",
  "perf.maxSpursThreads.label": "Threads SPURS max",

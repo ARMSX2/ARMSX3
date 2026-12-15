@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "Kare Atlama",
  "perf.llvmPrecompile.description": "İsteğe bağlı olarak çalışmak yerine, oyunun çalışması öncesinde modülleri derler. Açılışta daha uzun süre bekleme, oyunda daha az takılma.",
  "perf.llvmPrecompile.label": "LLVM Ön Derlemesi",
- "perf.llvmThreads.description": "Bir oyun ilk kez başlatıldığında aynı anda kaç PS3 modülü derlenir. Otomatik, tüm CPU çekirdeğini kullanır; bu en hızlıdır ancak çok fazla belleğe ihtiyaç duyar; bu da büyük oyunların cihazı çalıştırıp kapatmasına yetecek kadardır. Bir oyun \"PPU Modüllerini Derleme\" işleminin yarısında kapanırsa bunu düşürün.",
+ "perf.llvmThreads.description": "Bir oyun ilk kez başlatıldığında aynı anda kaç PS3 modülünün derlendiği. Otomatik, tüm CPU çekirdeklerini kullanır ve bellek azaldığında aynı anda daha az modül derler. Bunu yalnızca bir oyun \"PPU Modüllerini Derleme\" sırasında kapanırsa düşürün.",
  "perf.llvmThreads.label": "Maksimum LLVM Derleme İş Parçacığı",
  "perf.maxSpursThreads.description": "İş parçacığı grubu başına kaç SPURS iş parçacığının çalıştırıldığını belirtir. 6 donanım açısından doğrudur. Bunu düşürmek, birkaç çekirdekli cihazlarda kötü iş parçacığı içeren oyunlara, diğerlerini bozma riskiyle karşı karşıya kalarak yardımcı olabilecek bir hack'tir.",
  "perf.maxSpursThreads.label": "Maksimum SPURS İş Parçacığı",

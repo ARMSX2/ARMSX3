@@ -830,7 +830,7 @@
  "perf.frameSkip.label": "Salto de quadros",
  "perf.llvmPrecompile.description": "Compila módulos antes da execução do jogo, em vez de sob demanda. Maior espera na inicialização, menos travamentos no jogo.",
  "perf.llvmPrecompile.label": "Pré-compilação LLVM",
- "perf.llvmThreads.description": "Quantos módulos PS3 são compilados ao mesmo tempo quando um jogo é inicializado pela primeira vez. Auto usa todos os núcleos da CPU, que é mais rápido, mas precisa de muita memória, a ponto de jogos grandes poderem esgotar a memória do dispositivo e fechar. Reduza este valor se um jogo fechar no meio de \"Compilando Módulos PPU\".",
+ "perf.llvmThreads.description": "Quantos módulos PS3 são compilados ao mesmo tempo quando um jogo é inicializado pela primeira vez. Auto usa todos os núcleos da CPU e compila menos de uma vez quando a memória fica baixa. Reduza este valor apenas se um jogo fechar no meio de \"Compilando Módulos PPU\".",
  "perf.llvmThreads.label": "Máximo de threads de compilação LLVM",
  "perf.maxSpursThreads.description": "Limita quantos encadeamentos SPURS são executados por grupo de encadeamentos. 6 é preciso em termos de hardware. Reduzi-lo é um hack que pode ajudar jogos mal encadeados em dispositivos com poucos núcleos, correndo o risco de quebrar outros.",
  "perf.maxSpursThreads.label": "Máximo de threads SPURS",

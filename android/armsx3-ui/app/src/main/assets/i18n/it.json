@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "Salto fotogrammi",
  "perf.llvmPrecompile.description": "Compila i moduli prima dell'esecuzione del gioco anziché su richiesta. Attesa più lunga all'avvio, meno scatti in gioco.",
  "perf.llvmPrecompile.label": "Precompilazione LLVM",
- "perf.llvmThreads.description": "Quanti moduli PS3 vengono compilati contemporaneamente al primo avvio di un gioco. Auto utilizza tutti i core della CPU, che è più veloce ma richiede molta memoria, abbastanza da consentire ai giochi di grandi dimensioni di far funzionare il dispositivo e chiuderlo. Abbassare questo valore se un gioco si chiude durante la \"Compilazione dei moduli PPU\".",
+ "perf.llvmThreads.description": "Quanti moduli PS3 vengono compilati contemporaneamente al primo avvio di un gioco. Auto utilizza tutti i core della CPU e ne compila meno alla volta quando la memoria scarseggia. Abbassa questo valore solo se un gioco si chiude durante la \"Compilazione dei moduli PPU\".",
  "perf.llvmThreads.label": "Numero massimo di thread di compilazione LLVM",
  "perf.maxSpursThreads.description": "Limita il numero di thread SPURS eseguiti per gruppo di thread. 6 è accurato a livello hardware. Abbassarlo è un hack che può aiutare i giochi mal threadati su dispositivi con pochi core, con il rischio di romperne altri.",
  "perf.maxSpursThreads.label": "Thread SPURS massimi",

@@ -826,7 +826,7 @@
  "perf.frameSkip.label": "Derbaskirina frameyan",
  "perf.llvmPrecompile.description": "Li şûna ku li gorî daxwazê bibe, modulan li pêşiya lîstikê berhev dike. Di dema bootê de demek dirêjtir li bendê bimînin, di lîstikê de kêmtir sekinînên kurt.",
  "perf.llvmPrecompile.label": "Berhevkirina LLVM",
- "perf.llvmThreads.description": "Gava ku lîstikek cara yekem dest pê dike, çend modulên PS3 di heman demê de têne berhevkirin. Auto her core-a CPU-yê bikar tîne, ku ya herî bilez e lê gelek bîr dixwaze, ewqas ku lîstikên mezin dikarin bîra cîhazê biqedînin û bên girtin. Heke lîstikek di nîvê \"Berhevkirina Modulên PPU\" de tê girtin, vê kêm bikin.",
+ "perf.llvmThreads.description": "Gava ku lîstikek cara yekem dest pê dike, çend modulên PS3 di heman demê de têne berhevkirin. Auto her core-a CPU-yê bikar tîne û gava bîr kêm dibe, di carekê de kêmtir berhev dike. Tenê heke lîstikek di nîvê \"Berhevkirina Modulên PPU\" de tê girtin, vê kêm bikin.",
  "perf.llvmThreads.label": "Max LLVM Mijarên Berhevkirin",
  "perf.maxSpursThreads.description": "Di her komê de çend têlên SPURS diherike. 6 hardware-rast e. Kêmkirina wê hackek e ku dikare alîkariya lîstikên xirab ên li ser çend cîhazên bingehîn bike, bi xetera şikandina yên din.",
  "perf.maxSpursThreads.label": "Max SPURS Mijar",
