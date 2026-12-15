@@ -698,15 +698,10 @@ namespace armsx3::bridge::title_config
 		{"BLJM61058", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"NPUB30835", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"NPEB01030", "Core:\n  Accurate SPU Reservations: false\n"},
-		// Madden NFL 12 and 13 (all releases): same EA job manager; accurate reservations off (TEST).
-		{"BLUS30770", "Core:\n  Accurate SPU Reservations: false\n"},
+		// Madden NFL 13 (all releases): reservations off. Not Madden 12: its field draws black without them.
 		{"BLAS50503", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"NPUB30731", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES01603", "Core:\n  Accurate SPU Reservations: false\n"},
-		{"BLUS90848", "Core:\n  Accurate SPU Reservations: false\n"},
-		{"NPUB30548", "Core:\n  Accurate SPU Reservations: false\n"},
-		{"BLAS50363", "Core:\n  Accurate SPU Reservations: false\n"},
-		{"BLES01320", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLUS30973", "Core:\n  Accurate SPU Reservations: false\n"},
 		// Skate 3 (US, EU, Japan): same EA job manager; accurate reservations off played really smooth.
 		{"BLUS30464", "Core:\n  Accurate SPU Reservations: false\n"},

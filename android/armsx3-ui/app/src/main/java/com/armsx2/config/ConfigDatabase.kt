@@ -438,16 +438,13 @@ object ConfigDatabase {
         "BLJM61058" to "Core:\n  Accurate SPU Reservations: false\n",
         "NPUB30835" to "Core:\n  Accurate SPU Reservations: false\n",
         "NPEB01030" to "Core:\n  Accurate SPU Reservations: false\n",
-        // Madden NFL 12 and 13 (every disc and digital release, serials from aldostools' title ID list): the same EA job manager as NHL 12 and Skate 3, so Accurate
+        // Madden NFL 13 (every disc and digital release): the same EA job manager, reservations off
+        // played well (tester, 12-15). Not Madden NFL 12: with them off its field drew black with
+        // garbage and the sideline players lost their textures; with them on it is fixed and smooth.
         // SPU Reservations off, TEST until the tester's runs are in (12-15).
-        "BLUS30770" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLAS50503" to "Core:\n  Accurate SPU Reservations: false\n",
         "NPUB30731" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLES01603" to "Core:\n  Accurate SPU Reservations: false\n",
-        "BLUS90848" to "Core:\n  Accurate SPU Reservations: false\n",
-        "NPUB30548" to "Core:\n  Accurate SPU Reservations: false\n",
-        "BLAS50363" to "Core:\n  Accurate SPU Reservations: false\n",
-        "BLES01320" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLUS30973" to "Core:\n  Accurate SPU Reservations: false\n",
         // Skate 3 (US, EU, Japan): the same EA job manager. Accurate SPU Reservations off took its memory
         // locks from 690,000 to 270,000 per 10 s and it played "really smooth" on the Odin 3 (12-15).
