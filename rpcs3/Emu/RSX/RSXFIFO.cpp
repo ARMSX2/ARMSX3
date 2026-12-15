@@ -1414,9 +1414,16 @@ namespace rsx
 					RSX_PROF_SCOPE(idle_fifo);
 
 #if defined(ARCH_ARM64)
-#if defined(__APPLE__) && TARGET_OS_IPHONE
-					// A WFE park counts as running, so iOS keeps this thread on a fast core, and a sleep gives the core back
+#if (defined(__APPLE__) && TARGET_OS_IPHONE) || defined(__ANDROID__)
+					// A WFE park counts as running, so iOS keeps this thread on a fast core, and a sleep gives the core back.
+					// Android: the event-stream park kept rsx::thread at ~95% of a core in The Last of Us while 97% of its
+					// loop was this wait. Only an idle that has already lasted 1 ms sleeps there (between frames, or a game
+					// that feeds the RSX slowly), so a PUT inside a busy frame is still caught by the WFE park below.
+#if defined(__ANDROID__)
+					constexpr u64 default_wfe_window_us = 1000;
+#else
 					constexpr u64 default_wfe_window_us = 30;
+#endif
 					constexpr std::chrono::microseconds block_sleep{50};
 
 					if (s_fifo_idle_spins >= 8 && get_system_time() - performance_counters.FIFO_idle_timestamp >= default_wfe_window_us)
