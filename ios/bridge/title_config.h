@@ -688,15 +688,15 @@ namespace armsx3::bridge::title_config
 		{"BCES01949", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		{"BCUS99245", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		// NHL 12: EA's job manager hammers one shared line with atomics; accurate reservations off (smooth on the Odin 3); the core limits the polling threads itself.
-		// SSX (all releases): reservations stay on (audio); network off (avatar-lookup crash); 3 GB video memory.
-		{"BLUS30849", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
-		{"BLES01437", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
-		{"BLAS50445", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
-		{"BLJM60440", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
-		{"BLJM60552", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
-		{"NPUB30892", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
-		{"NPEB01121", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
-		{"NPJB00240", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
+		// SSX (all releases): job manager limit off (Preferred SPU Threads 6, audio), reservations off; network off (avatar-lookup crash); 3 GB video memory.
+		{"BLUS30849", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
+		{"BLES01437", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
+		{"BLAS50445", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
+		{"BLJM60440", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
+		{"BLJM60552", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
+		{"NPUB30892", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
+		{"NPEB01121", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
+		{"NPJB00240", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
 		// FIFA 18 Legacy Edition (all disc releases): reservations off plays well.
 		{"BLUS31610", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLUS31611", "Core:\n  Accurate SPU Reservations: false\n"},

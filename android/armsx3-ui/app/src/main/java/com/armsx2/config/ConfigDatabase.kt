@@ -427,18 +427,21 @@ object ConfigDatabase {
         // spent ~95% of their time polling each other for tiny jobs (real job work ~1/3 of a core in
         // all); the core now lets only two of them poll at once for every EA job-manager game (SPUThread.cpp).
         // Sleeping GETLLAR polls (busy waiting 0) changed nothing, so it is not set.
-        // SSX (2012, every disc and digital release): the same EA job manager, but it keeps Accurate SPU
-        // Reservations ON (off garbled its audio, 12-15). Network off: an RPCN profile lookup hands it an
-        // https avatar address and its file thread crashes on it (twice at the same spot). It filled the
-        // 2 GB video memory cap in three minutes and ran out while stopping, so 3 GB.
-        "BLUS30849" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
-        "BLES01437" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
-        "BLAS50445" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
-        "BLJM60440" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
-        "BLJM60552" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
-        "NPUB30892" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
-        "NPEB01121" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
-        "NPJB00240" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        // SSX (2012, every disc and digital release): the same EA job manager, but it mixes its audio in
+        // jobs, and even the kernel-only job manager limit left it "a bit messed up" (12-15). Preferred
+        // SPU Threads 6 turns the limit off (clean audio, more CPU); reservations off is fine with it.
+        // Waking waiters at once instead fixed nothing: the 1 ms sleeps ARE the saving (618% CPU).
+        // Network off: an RPCN profile lookup hands it an https avatar address and its file thread
+        // crashes on it (twice at the same spot). It filled the 2 GB video memory cap in three minutes
+        // and ran out while stopping, so 3 GB.
+        "BLUS30849" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "BLES01437" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "BLAS50445" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "BLJM60440" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "BLJM60552" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "NPUB30892" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "NPEB01121" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "NPJB00240" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
         // FIFA 18 (Legacy Edition, every disc release): the same EA job manager. Reservations off played well
         // at 60 fps for a tester (12-15).
         "BLUS31610" to "Core:\n  Accurate SPU Reservations: false\n",
