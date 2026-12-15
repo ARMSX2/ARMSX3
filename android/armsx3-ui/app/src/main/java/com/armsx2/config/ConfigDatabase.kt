@@ -441,7 +441,6 @@ object ConfigDatabase {
         // Madden NFL 13 (every disc and digital release): the same EA job manager, reservations off
         // played well (tester, 12-15). Not Madden NFL 12: with them off its field drew black with
         // garbage and the sideline players lost their textures; with them on it is fixed and smooth.
-        // SPU Reservations off, TEST until the tester's runs are in (12-15).
         "BLAS50503" to "Core:\n  Accurate SPU Reservations: false\n",
         "NPUB30731" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLES01603" to "Core:\n  Accurate SPU Reservations: false\n",
