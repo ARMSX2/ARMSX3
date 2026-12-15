@@ -688,6 +688,9 @@ namespace armsx3::bridge::title_config
 		{"BCES01949", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		{"BCUS99245", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		// NHL 12: EA's job manager hammers one shared line with atomics; accurate reservations off (smooth on the Odin 3); the core limits the polling threads itself.
+		// Madden NFL 12 and 13 (US): same EA job manager; accurate reservations off (TEST).
+		{"BLUS30770", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLUS30973", "Core:\n  Accurate SPU Reservations: false\n"},
 		// Skate 3 (US, EU): same EA job manager; accurate reservations off played really smooth.
 		{"BLUS30464", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES00760", "Core:\n  Accurate SPU Reservations: false\n"},
