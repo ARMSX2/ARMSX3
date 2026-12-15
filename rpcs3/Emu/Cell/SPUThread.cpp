@@ -437,15 +437,24 @@ static u64 rdata_tsc_to_ns(u64 ticks)
 }
 #endif
 
-// SPU poll parking runs only in Skate 3 (12-15). It took Skate 3 from 56-69% CPU to 28%, but The Last
-// of Us parked its SPURS kernels 13-42% of the time and picked up each new job late. The code it
-// compiles in stays the same for every game, so the SPU cache key does not change; only the parking
-// itself is skipped. Set when each SPU thread is made, from the running title.
-static atomic_t<bool> g_spu_poll_park_title{false};
-
-static bool spu_poll_park_title(std::string_view id)
+// SPU poll parking runs only on EA Job Manager threads ("Job Manager - Job Thread", 12-15). Their idle
+// loops re-read unchanged memory with plain GETs: parking them took Skate 3 from 56-69% CPU to 28%.
+// SPURS kernels (The Last of Us) parked 13-42% of the time and picked up each new job late, down to
+// 10 fps, so they never park. The hooks stay compiled into SPU code for every game, so the SPU cache
+// key does not change; only the parking is skipped. Decided per SPU thread, from its name.
+static bool spu_poll_park_thread(spu_thread& spu)
 {
-	return id == "BLUS30464" || id == "BLES00760";
+	thread_local u32 s_id = 0;
+	thread_local bool s_on = false;
+
+	if (s_id != spu.id) [[unlikely]]
+	{
+		s_id = spu.id;
+		const auto name = spu.spu_tname.load();
+		s_on = name && *name == "Job Manager - Job Thread";
+	}
+
+	return s_on;
 }
 
 #ifdef __APPLE__
@@ -2711,7 +2720,6 @@ spu_thread::spu_thread(lv2_spu_group* group, u32 index, std::string_view name, u
 	g_spu_getllar_settle = spu_getllar_settle_title(Emu.GetTitleID());
 #endif
 
-	g_spu_poll_park_title = spu_poll_park_title(Emu.GetTitleID());
 
 #ifdef __APPLE__
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
@@ -2785,7 +2793,6 @@ spu_thread::spu_thread(utils::serial& ar, lv2_spu_group* group)
 	g_spu_getllar_settle = spu_getllar_settle_title(Emu.GetTitleID());
 #endif
 
-	g_spu_poll_park_title = spu_poll_park_title(Emu.GetTitleID());
 
 #ifdef __APPLE__
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
@@ -6669,7 +6676,7 @@ static void spu_poll_park_get(spu_thread& spu, const spu_mfc_cmd& cmd)
 // The SPU JIT copies most GETs and PUTs itself, without process_mfc_cmd: it reports each one here first
 void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 size)
 {
-	if (!g_spu_poll_park_title)
+	if (!spu_poll_park_thread(spu))
 	{
 		return;
 	}
@@ -6727,7 +6734,7 @@ bool spu_thread::process_mfc_cmd()
 	spu::scheduler::concurrent_execution_watchdog watchdog(*this);
 	spu_log.trace("DMAC: (%s)", ch_mfc_cmd);
 
-	if (spu_poll_park_enabled() && g_spu_poll_park_title)
+	if (spu_poll_park_enabled() && spu_poll_park_thread(*this))
 	{
 		if (s_poll_park_census_on) spu_poll_park_census(*this, poll_park_now_ns());
 
