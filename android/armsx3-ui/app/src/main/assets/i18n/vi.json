@@ -1710,5 +1710,6 @@
  "driverOffer.systemDriver": "Driver hệ thống",
  "driverOffer.body.update": "Đã có bản phát hành mới hơn của trình điều khiển đồ họa ARMSX2 Turnip cho GPU của bạn.",
  "driverOffer.title.switch": "Trình điều khiển ARMSX2 Turnip",
- "driverOffer.body.switch": "ARMSX2 Turnip là trình điều khiển đồ họa cho GPU Adreno, được làm cho giả lập. Đây là trình điều khiển ARMSX3 khuyên dùng cho GPU của bạn."
+ "driverOffer.body.switch": "ARMSX2 Turnip là trình điều khiển đồ họa cho GPU Adreno, được làm cho giả lập. Đây là trình điều khiển ARMSX3 khuyên dùng cho GPU của bạn.",
+ "core.settings.libraries.pending": "Đã lưu. Có hiệu lực vào lần khởi động trò chơi tiếp theo."
 }

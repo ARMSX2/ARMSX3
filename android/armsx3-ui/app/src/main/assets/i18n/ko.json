@@ -1710,5 +1710,6 @@
  "driverOffer.systemDriver": "시스템 드라이버",
  "driverOffer.body.update": "사용 중인 GPU용 ARMSX2 Turnip 그래픽 드라이버의 새 릴리스가 있습니다.",
  "driverOffer.title.switch": "ARMSX2 Turnip 드라이버",
- "driverOffer.body.switch": "ARMSX2 Turnip은 에뮬레이션용으로 만든 Adreno GPU 그래픽 드라이버입니다. ARMSX3가 사용 중인 GPU에 권장하는 드라이버입니다."
+ "driverOffer.body.switch": "ARMSX2 Turnip은 에뮬레이션용으로 만든 Adreno GPU 그래픽 드라이버입니다. ARMSX3가 사용 중인 GPU에 권장하는 드라이버입니다.",
+ "core.settings.libraries.pending": "저장했습니다. 다음에 게임을 시작할 때 적용됩니다."
 }

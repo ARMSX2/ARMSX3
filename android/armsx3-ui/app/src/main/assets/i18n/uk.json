@@ -1710,5 +1710,6 @@
  "driverOffer.systemDriver": "Системний драйвер",
  "driverOffer.body.update": "Для вашого GPU є новіший випуск графічного драйвера ARMSX2 Turnip.",
  "driverOffer.title.switch": "Драйвер ARMSX2 Turnip",
- "driverOffer.body.switch": "ARMSX2 Turnip: графічний драйвер для GPU Adreno, створений для емуляції. ARMSX3 радить його для вашого GPU."
+ "driverOffer.body.switch": "ARMSX2 Turnip: графічний драйвер для GPU Adreno, створений для емуляції. ARMSX3 радить його для вашого GPU.",
+ "core.settings.libraries.pending": "Збережено. Набуде чинності під час наступного запуску гри."
 }

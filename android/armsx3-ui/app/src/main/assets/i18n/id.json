@@ -1710,5 +1710,6 @@
  "driverOffer.systemDriver": "Driver sistem",
  "driverOffer.body.update": "Ada rilis yang lebih baru dari driver grafis ARMSX2 Turnip untuk GPU Anda.",
  "driverOffer.title.switch": "Driver ARMSX2 Turnip",
- "driverOffer.body.switch": "ARMSX2 Turnip adalah driver grafis untuk GPU Adreno yang dibuat untuk emulasi. Ini driver yang direkomendasikan ARMSX3 untuk GPU Anda."
+ "driverOffer.body.switch": "ARMSX2 Turnip adalah driver grafis untuk GPU Adreno yang dibuat untuk emulasi. Ini driver yang direkomendasikan ARMSX3 untuk GPU Anda.",
+ "core.settings.libraries.pending": "Tersimpan. Berlaku saat game dimulai berikutnya."
 }

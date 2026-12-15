@@ -449,7 +449,20 @@ fun CoreSettingsScreen(onBack: () -> Unit, scope: SettingsScope, serial: String?
                                     }
                                 }
                             }
-                            CoreSettingRow(setting, overrides[setting.path], query, notDefault(setting)) { write(setting, it) }
+                            // While a game runs the core keeps most settings as the game booted with
+                            // them, so the row shows what is remembered and says it waits for the
+                            // next boot, instead of the old value looking stuck.
+                            val saved = overrides[setting.path]?.let { decodeJson(it) }
+                            val waiting = saved != null && setting.type != "set" &&
+                                !MainActivityRuntime.isVmIdle() && !sameValue(setting.type, saved, setting.value)
+                            CoreSettingRow(if (waiting) setting.copy(value = saved!!) else setting, overrides[setting.path], query, notDefault(setting)) { write(setting, it) }
+                            if (waiting) {
+                                Text(
+                                    str("core.settings.libraries.pending"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
                     }
                 } }

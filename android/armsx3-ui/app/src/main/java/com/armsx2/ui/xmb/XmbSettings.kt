@@ -709,7 +709,16 @@ object XmbCoreSettings {
         else -> "tex_security"
     }
 
-    private fun current(s: CoreSetting) = values[s.path] ?: s.value
+    // While a game runs, the core keeps most settings as the game booted with them and only takes
+    // the remembered value at the next boot (Accurate SPU Reservations, say). Re-reading the core
+    // then showed the old value, so a toggle looked stuck. Show what is remembered for this tier.
+    private fun current(s: CoreSetting): String {
+        val live = values[s.path] ?: s.value
+        if (com.armsx2.runtime.MainActivityRuntime.isVmIdle()) return live
+        return remembered.value[s.path]?.let { com.armsx2.ui.settings.decodeJson(it) } ?: live
+    }
+
+    private val toldNextBoot = mutableSetOf<String>()
 
     private fun encode(type: String, raw: String): String = when (type) {
         "bool", "int", "uint", "float", "set" -> raw
@@ -726,6 +735,12 @@ object XmbCoreSettings {
         val reread = runCatching { ARMSX3.instance.settingsGet(s.path) }.getOrNull()
         val kept = reread?.let { raw2 -> runCatching { JSONObject(raw2).opt("value")?.toString() }.getOrNull() }
         values[s.path] = kept ?: raw
+        // The running game kept its value: say once that this one waits for the next boot.
+        if (kept != null && !com.armsx2.runtime.MainActivityRuntime.isVmIdle() &&
+            !com.armsx2.ui.settings.sameValue(s.type, kept, raw) && toldNextBoot.add(s.path)
+        ) {
+            XmbDialogs.target()?.tell(I18n.get("core.settings.libraries.pending"), I18n.get("xmb.ok"), error = false)
+        }
     }
 
     /**

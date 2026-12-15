@@ -1710,5 +1710,6 @@
  "driverOffer.systemDriver": "系統驅動程式",
  "driverOffer.body.update": "你的 GPU 有更新版本的 ARMSX2 Turnip 圖形驅動程式。",
  "driverOffer.title.switch": "ARMSX2 Turnip 驅動程式",
- "driverOffer.body.switch": "ARMSX2 Turnip 是為模擬器打造的 Adreno GPU 圖形驅動程式，也是 ARMSX3 為你的 GPU 推薦的驅動程式。"
+ "driverOffer.body.switch": "ARMSX2 Turnip 是為模擬器打造的 Adreno GPU 圖形驅動程式，也是 ARMSX3 為你的 GPU 推薦的驅動程式。",
+ "core.settings.libraries.pending": "已儲存。下次啟動遊戲時生效。"
 }

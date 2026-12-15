@@ -1710,5 +1710,6 @@
  "driverOffer.systemDriver": "Driver di sistema",
  "driverOffer.body.update": "È disponibile una versione più recente del driver grafico di ARMSX2 Turnip per la tua GPU.",
  "driverOffer.title.switch": "Il driver ARMSX2 Turnip",
- "driverOffer.body.switch": "ARMSX2 Turnip è un driver grafico per GPU Adreno pensato per l'emulazione. È il driver che ARMSX3 consiglia per la tua GPU."
+ "driverOffer.body.switch": "ARMSX2 Turnip è un driver grafico per GPU Adreno pensato per l'emulazione. È il driver che ARMSX3 consiglia per la tua GPU.",
+ "core.settings.libraries.pending": "Salvato. Ha effetto al prossimo avvio di un gioco."
 }

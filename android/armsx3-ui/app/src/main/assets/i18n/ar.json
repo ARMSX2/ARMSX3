@@ -1710,5 +1710,6 @@
  "driverOffer.systemDriver": "تعريف النظام",
  "driverOffer.body.update": "يتوفر إصدار أحدث من برنامج تشغيل الرسوميات الخاص بـ ARMSX2 Turnip لوحدة GPU لديك.",
  "driverOffer.title.switch": "برنامج تشغيل ARMSX2 Turnip",
- "driverOffer.body.switch": "ARMSX2 Turnip برنامج تشغيل رسوميات لوحدات Adreno مصمم للمحاكاة. وهو برنامج التشغيل الذي يوصي به ARMSX3 لوحدة GPU لديك."
+ "driverOffer.body.switch": "ARMSX2 Turnip برنامج تشغيل رسوميات لوحدات Adreno مصمم للمحاكاة. وهو برنامج التشغيل الذي يوصي به ARMSX3 لوحدة GPU لديك.",
+ "core.settings.libraries.pending": "تم الحفظ. يسري مفعوله عند بدء لعبة في المرة القادمة."
 }

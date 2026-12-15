@@ -1710,5 +1710,6 @@
  "driverOffer.systemDriver": "Sistem sürücüsü",
  "driverOffer.body.update": "GPU'nuz için ARMSX2 Turnip grafik sürücüsünün daha yeni bir sürümü var.",
  "driverOffer.title.switch": "ARMSX2 Turnip sürücüsü",
- "driverOffer.body.switch": "ARMSX2 Turnip, emülasyon için yapılmış bir Adreno GPU grafik sürücüsüdür. ARMSX3'ün GPU'nuz için önerdiği sürücüdür."
+ "driverOffer.body.switch": "ARMSX2 Turnip, emülasyon için yapılmış bir Adreno GPU grafik sürücüsüdür. ARMSX3'ün GPU'nuz için önerdiği sürücüdür.",
+ "core.settings.libraries.pending": "Kaydedildi. Bir oyun bir sonraki başlatıldığında geçerli olur."
 }
