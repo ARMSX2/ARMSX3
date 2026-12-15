@@ -238,6 +238,16 @@ namespace rsx
 				std::this_thread::sleep_for(std::chrono::microseconds(50));
 				continue;
 #endif
+#ifdef __ANDROID__
+				// Same on Android once the wait has lasted 1 ms: in Arkham City rsx::thread spent 63% of its
+				// samples parked here on WFE, which Android counts as a busy core. Shorter waits keep the
+				// armed park below and its instant wake.
+				if (get_system_time() - start >= 1000)
+				{
+					std::this_thread::sleep_for(std::chrono::microseconds(50));
+					continue;
+				}
+#endif
 #if defined(ARCH_ARM64)
 				// The armed one-shot wait below does not park on every core: on Oryon
 				// (Snapdragon 8 Elite class) WFE returns immediately while the exclusive
