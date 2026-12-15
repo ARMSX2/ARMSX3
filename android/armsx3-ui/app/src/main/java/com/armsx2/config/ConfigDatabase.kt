@@ -439,6 +439,12 @@ object ConfigDatabase {
         "NPUB30892" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
         "NPEB01121" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
         "NPJB00240" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        // FIFA 18 (Legacy Edition, every disc release): the same EA job manager. Reservations off played well
+        // at 60 fps for a tester (12-15).
+        "BLUS31610" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLUS31611" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES02250" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLAS57003" to "Core:\n  Accurate SPU Reservations: false\n",
         // Fight Night Champion (every disc and digital release): the same EA job manager (threads "Thread 0"
         // to "Thread 5"). Reservations off worked nicely on the Odin 3 (12-15).
         "BLUS30608" to "Core:\n  Accurate SPU Reservations: false\n",

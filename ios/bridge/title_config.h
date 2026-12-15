@@ -697,6 +697,11 @@ namespace armsx3::bridge::title_config
 		{"NPUB30892", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
 		{"NPEB01121", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
 		{"NPJB00240", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
+		// FIFA 18 Legacy Edition (all disc releases): reservations off plays well.
+		{"BLUS31610", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLUS31611", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES02250", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLAS57003", "Core:\n  Accurate SPU Reservations: false\n"},
 		// Fight Night Champion (all releases): same EA job manager; reservations off works nicely.
 		{"BLUS30608", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES01039", "Core:\n  Accurate SPU Reservations: false\n"},
