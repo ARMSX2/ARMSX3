@@ -1697,5 +1697,18 @@
  "arcade.controls.player1": "การควบคุมผู้เล่น 1",
  "arcade.controls.player2": "การควบคุมผู้เล่น 2",
  "arcade.controls.p2Help": "ผู้เล่น 2 เล่นด้วยคอนโทรลเลอร์ตัวที่สอง การควบคุมแต่ละอย่างจะเหมือนของผู้เล่น 1 จนกว่าคุณจะเปลี่ยนที่นี่",
- "arcade.controls.gunHelp": "คอนโทรลเลอร์ตัวที่สองใช้ปืนของผู้เล่น 2 โดยจัดปุ่มเหมือนผู้เล่น 1 หากมีคอนโทรลเลอร์ตัวเดียว ผู้เล่น 2 จะใช้ปุ่มของผู้เล่น 2 ด้านล่าง"
+ "arcade.controls.gunHelp": "คอนโทรลเลอร์ตัวที่สองใช้ปืนของผู้เล่น 2 โดยจัดปุ่มเหมือนผู้เล่น 1 หากมีคอนโทรลเลอร์ตัวเดียว ผู้เล่น 2 จะใช้ปุ่มของผู้เล่น 2 ด้านล่าง",
+ "driverOffer.title.update": "มีไดรเวอร์ GPU เวอร์ชันใหม่กว่าแล้ว",
+ "driverOffer.current": "ที่ใช้อยู่ตอนนี้: %s",
+ "driverOffer.notNow": "ไว้ทีหลัง",
+ "driverOffer.download": "ดาวน์โหลดและติดตั้ง",
+ "driverOffer.retry": "ลองอีกครั้ง",
+ "driverOffer.installing": "กำลังดาวน์โหลดและติดตั้ง…",
+ "driverOffer.installed": "ติดตั้งแล้ว จะมีผลเมื่อเริ่มเกม",
+ "driverOffer.failed": "ดาวน์โหลดไม่เสร็จ ลองอีกครั้ง",
+ "driverOffer.skipHint": "คุณข้ามขั้นตอนนี้ได้ ไดรเวอร์ตัวเดียวกันอยู่ในตั้งค่า ใต้ GPU Driver",
+ "driverOffer.systemDriver": "ไดรเวอร์ระบบ",
+ "driverOffer.body.update": "มีไดรเวอร์กราฟิกของ ARMSX2 Turnip รุ่นใหม่กว่าสำหรับ GPU ของคุณ",
+ "driverOffer.title.switch": "ไดรเวอร์ ARMSX2 Turnip",
+ "driverOffer.body.switch": "ARMSX2 Turnip เป็นไดรเวอร์กราฟิกสำหรับ GPU Adreno ที่สร้างมาเพื่อการจำลอง ARMSX3 แนะนำไดรเวอร์นี้สำหรับ GPU ของคุณ"
 }

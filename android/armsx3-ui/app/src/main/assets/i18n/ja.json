@@ -1697,5 +1697,18 @@
  "arcade.controls.player1": "プレイヤー1の操作",
  "arcade.controls.player2": "プレイヤー2の操作",
  "arcade.controls.p2Help": "プレイヤー2は2台目のコントローラーで遊びます。ここで変更するまで、各操作はプレイヤー1と同じです。",
- "arcade.controls.gunHelp": "2台目のコントローラーでプレイヤー2の銃を操作できます。配置はプレイヤー1と同じです。コントローラーが1台のときは、プレイヤー2は下のプレイヤー2用ボタンを使います。"
+ "arcade.controls.gunHelp": "2台目のコントローラーでプレイヤー2の銃を操作できます。配置はプレイヤー1と同じです。コントローラーが1台のときは、プレイヤー2は下のプレイヤー2用ボタンを使います。",
+ "driverOffer.title.update": "新しいGPUドライバが公開されています",
+ "driverOffer.current": "現在使用中: %s",
+ "driverOffer.notNow": "後で",
+ "driverOffer.download": "ダウンロードしてインストール",
+ "driverOffer.retry": "再試行",
+ "driverOffer.installing": "ダウンロードしてインストール中…",
+ "driverOffer.installed": "インストールしました。次にゲームを起動したときから有効になります。",
+ "driverOffer.failed": "ダウンロードが完了しませんでした。もう一度お試しください。",
+ "driverOffer.skipHint": "この手順はスキップできます。同じドライバは設定の「GPUドライバ」にあります。",
+ "driverOffer.systemDriver": "システムドライバ",
+ "driverOffer.body.update": "お使いのGPU向けに、ARMSX2 Turnipグラフィックドライバの新しいリリースがあります。",
+ "driverOffer.title.switch": "ARMSX2 Turnip ドライバ",
+ "driverOffer.body.switch": "ARMSX2 Turnip はエミュレーション向けに作られた Adreno GPU 用のグラフィックドライバです。お使いの GPU には ARMSX3 がこのドライバをおすすめします。"
 }

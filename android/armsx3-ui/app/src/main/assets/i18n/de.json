@@ -1697,5 +1697,18 @@
  "arcade.controls.player1": "Steuerung Spieler 1",
  "arcade.controls.player2": "Steuerung Spieler 2",
  "arcade.controls.p2Help": "Spieler 2 spielt mit dem zweiten Controller. Jede Taste entspricht der von Spieler 1, bis du sie hier änderst.",
- "arcade.controls.gunHelp": "Ein zweiter Controller steuert die Waffe von Spieler 2, mit derselben Belegung wie Spieler 1. Mit einem Controller nutzt Spieler 2 die Spieler-2-Tasten unten."
+ "arcade.controls.gunHelp": "Ein zweiter Controller steuert die Waffe von Spieler 2, mit derselben Belegung wie Spieler 1. Mit einem Controller nutzt Spieler 2 die Spieler-2-Tasten unten.",
+ "driverOffer.title.update": "Ein neuerer GPU-Treiber ist erschienen",
+ "driverOffer.current": "Derzeit verwendet: %s",
+ "driverOffer.notNow": "Nicht jetzt",
+ "driverOffer.download": "Herunterladen und installieren",
+ "driverOffer.retry": "Erneut versuchen",
+ "driverOffer.installing": "Wird heruntergeladen und installiert…",
+ "driverOffer.installed": "Installiert. Er wird beim nächsten Spielstart wirksam.",
+ "driverOffer.failed": "Der Download wurde nicht abgeschlossen. Versuchen Sie es erneut.",
+ "driverOffer.skipHint": "Sie können dies überspringen. Denselben Treiber finden Sie in den Einstellungen unter GPU-Treiber.",
+ "driverOffer.systemDriver": "Systemtreiber",
+ "driverOffer.body.update": "Es gibt eine neuere Version des ARMSX2 Turnip-Grafiktreibers für Ihre GPU.",
+ "driverOffer.title.switch": "Der ARMSX2-Turnip-Treiber",
+ "driverOffer.body.switch": "ARMSX2 Turnip ist ein Grafiktreiber für Adreno-GPUs, gebaut für Emulation. ARMSX3 empfiehlt ihn für Ihre GPU."
 }

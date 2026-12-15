@@ -296,6 +296,14 @@ object WindowImpl {
                 // scrolling settings tab would clip to that tab and scroll away with it.
                 com.armsx2.ui.common.GlobalConfirm.Host()
 
+                // The driver offer after an app update (DriverUpdateOffer). Held back while a game
+                // runs, so a game started mid-lookup is not covered by it; it shows on return. In
+                // XMB Mode the XMB's own dialog makes it.
+                if (MainActivityRuntime.eState.value == EmuState.STOPPED) {
+                    com.armsx2.ui.common.DriverUpdateOverlay()
+                    if (com.armsx2.ui.xmb.XmbMode.active.value) com.armsx2.ui.xmb.XmbDriverOffer()
+                }
+
                 // An install another app asked for (issue #188). Last, so it covers everything,
                 // and here because the request can arrive while any screen is open.
                 com.armsx2.ui.packages.ExternalInstallHost()

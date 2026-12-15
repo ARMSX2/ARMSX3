@@ -1697,5 +1697,18 @@
  "arcade.controls.player1": "玩家 1 操作",
  "arcade.controls.player2": "玩家 2 操作",
  "arcade.controls.p2Help": "玩家 2 使用第二个手柄。在此处更改之前，每个操作都与玩家 1 相同。",
- "arcade.controls.gunHelp": "第二个手柄可操作玩家 2 的枪，按键布局与玩家 1 相同。只有一个手柄时，玩家 2 使用下方的玩家 2 按键。"
+ "arcade.controls.gunHelp": "第二个手柄可操作玩家 2 的枪，按键布局与玩家 1 相同。只有一个手柄时，玩家 2 使用下方的玩家 2 按键。",
+ "driverOffer.title.update": "有更新的 GPU 驱动",
+ "driverOffer.current": "当前使用：%s",
+ "driverOffer.notNow": "以后再说",
+ "driverOffer.download": "下载并安装",
+ "driverOffer.retry": "重试",
+ "driverOffer.installing": "正在下载并安装…",
+ "driverOffer.installed": "已安装。将在游戏启动时生效。",
+ "driverOffer.failed": "下载未完成。请重试。",
+ "driverOffer.skipHint": "可以跳过此步骤。同样的驱动可在设置的 GPU 驱动中找到。",
+ "driverOffer.systemDriver": "系统驱动",
+ "driverOffer.body.update": "你的 GPU 有更新版本的 ARMSX2 Turnip 图形驱动。",
+ "driverOffer.title.switch": "ARMSX2 Turnip 驱动",
+ "driverOffer.body.switch": "ARMSX2 Turnip 是为模拟器打造的 Adreno GPU 图形驱动，也是 ARMSX3 为你的 GPU 推荐的驱动。"
 }

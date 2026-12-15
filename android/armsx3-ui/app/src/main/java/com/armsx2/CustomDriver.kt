@@ -76,6 +76,83 @@ object CustomDriver {
             (renderer.contains("Mali", ignoreCase = true) || renderer.contains("Immortalis", ignoreCase = true)) &&
             MALISX2_SUPPORTED_MALI.containsMatchIn(renderer)
 
+    // The driver offer after an app update ([DriverUpdateOffer]), ported from ARMSX2 (bmdhacks,
+    // 9068051d4d, with its Adreno 8xx table from 48f7ba84e3 and 93f543fa71). ARMSX3 offers only
+    // bmd's Turnip: MaliSX2 stays a suggestion in the driver list, since Arm's own recent drivers
+    // are faster on some Mali parts.
+
+    /** Qualcomm's "A" marketing names, which some GL drivers report in GL_RENDERER instead of the
+     *  model number, and the model each one is. The Anbernic RG 55G1's "Adreno (TM) A12" is an
+     *  Adreno 613. */
+    private val ADRENO_MARKETING_MODELS = mapOf(12 to 613)
+    private val ADRENO_MARKETING_NAME = Regex("""Adreno[^A-Za-z0-9]*(?:TM[^A-Za-z0-9]*)?A(\d{1,2})(?!\d)""", RegexOption.IGNORE_CASE)
+
+    /** [renderer] with a listed marketing name replaced by its model number ("Adreno (TM) A12" ->
+     *  "Adreno (TM) 613"). Anything else comes back unchanged. */
+    internal fun withAdrenoModelNumber(renderer: String?): String? {
+        if (renderer == null) return null
+        val number = ADRENO_MARKETING_NAME.find(renderer)?.groups?.get(1) ?: return renderer
+        val model = ADRENO_MARKETING_MODELS[number.value.toInt()] ?: return renderer
+        return renderer.replaceRange(number.range.first - 1, number.range.last + 1, model.toString())
+    }
+
+    /** Adreno 6xx and 7xx, and the 8xx parts bmd's Turnip lists in its device table: 810, 825, 829,
+     *  830, 840, 845 and 850. On any other 8xx number the pack finds no device it knows, so those
+     *  parts are not offered it. GL_RENDERER reads like "Adreno (TM) 740". */
+    private val ADRENO_ARMSX2_TURNIP = Regex("""Adreno\D*([67]\d\d|8(?:10|25|29|30|40|45|50))(?!\d)""", RegexOption.IGNORE_CASE)
+    internal fun isArmsx2TurnipPart(renderer: String?): Boolean {
+        val r = withAdrenoModelNumber(renderer) ?: return false
+        return ADRENO_ARMSX2_TURNIP.containsMatchIn(r)
+    }
+
+    private const val ARMSX2_TURNIP_PREFIX = "armsx2turnip"
+
+    /** The source the offer is for on [renderer]: bmd's Turnip, or null when it is not built for this
+     *  GPU (the system driver stays). */
+    private fun offerSource(renderer: String?): DriverSource? =
+        if (isArmsx2TurnipPart(renderer)) DRIVER_SOURCES.firstOrNull { it.idPrefix == ARMSX2_TURNIP_PREFIX } else null
+
+    /** Name of the source offered for [renderer], or null when nothing is. Cheap and offline. */
+    fun offerLabel(renderer: String?): String? = offerSource(renderer)?.label
+
+    /** The newest pack of the offered source, or null when there is none or the release list can't
+     *  be read. Blocks on the network: call it from Dispatchers.IO. GitHub lists releases newest first. */
+    fun fetchOffer(renderer: String?): RemoteDriver? {
+        val src = offerSource(renderer) ?: return null
+        return fetchSource(src, "ARMSX2/" + runCatching { NativeApp.getBuildVersion() }.getOrNull().orEmpty().ifEmpty { "dev" })
+            .firstOrNull()
+    }
+
+    /** Whether the installed pack [id] came from the source labelled [sourceLabel]. False for
+     *  K11MCH1, whose ids carry no prefix, and for local imports. */
+    internal fun isFromSource(id: String, sourceLabel: String): Boolean {
+        val prefix = DRIVER_SOURCES.firstOrNull { it.label == sourceLabel }?.idPrefix
+        return !prefix.isNullOrEmpty() && id.startsWith("$prefix-")
+    }
+
+    /** Installs [pack], unless it is installed already, and makes it the global driver. It takes
+     *  effect when a game next starts. Null when the download or the extraction failed. */
+    suspend fun installAsGlobal(context: Context, pack: RemoteDriver): InstalledDriver? {
+        val installed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val pick = listInstalled(context).firstOrNull { it.id == pack.id } ?: download(context, pack)
+            if (pick != null) {
+                runCatching {
+                    val global = com.armsx2.config.ConfigStore.loadGlobal()
+                    com.armsx2.config.ConfigStore.saveGlobal(global.copy(customDriverId = pick.id))
+                }
+            }
+            pick
+        } ?: return null
+        MainActivityRuntime.customDriverId.value = installed.id
+        // The settings screens hold the global settings while no game is open; keep their copy in
+        // step, or the next save from them would write the old driver back.
+        val overlay = com.armsx2.ui.InGameOverlay
+        if (overlay.settingsScope.value == com.armsx2.config.SettingsScope.Global) {
+            overlay.settingsState.value = overlay.settingsState.value.copy(customDriverId = installed.id)
+        }
+        return installed
+    }
+
     private val DRIVER_SOURCES = listOf(
         // bmdhacks/malisx2: a Vulkan driver for Mali on the stock kbase kernel driver, built for
         // ARMSX2. One adrenotools pack per release (meta.json + libvulkan_malisx2.so), loaded like

@@ -1697,5 +1697,18 @@
  "arcade.controls.player1": "Керування гравця 1",
  "arcade.controls.player2": "Керування гравця 2",
  "arcade.controls.p2Help": "Гравець 2 грає на другому контролері. Кожна кнопка збігається з гравцем 1, доки ви не зміните її тут.",
- "arcade.controls.gunHelp": "Другий контролер керує пістолетом гравця 2 з тією ж розкладкою, що й у гравця 1. З одним контролером гравець 2 використовує кнопки гравця 2 нижче."
+ "arcade.controls.gunHelp": "Другий контролер керує пістолетом гравця 2 з тією ж розкладкою, що й у гравця 1. З одним контролером гравець 2 використовує кнопки гравця 2 нижче.",
+ "driverOffer.title.update": "Вийшов новіший драйвер GPU",
+ "driverOffer.current": "Зараз використовується: %s",
+ "driverOffer.notNow": "Не зараз",
+ "driverOffer.download": "Завантажити й установити",
+ "driverOffer.retry": "Повторити",
+ "driverOffer.installing": "Завантаження й установлення…",
+ "driverOffer.installed": "Установлено. Набуде чинності під час запуску гри.",
+ "driverOffer.failed": "Завантаження не завершилося. Спробуйте ще раз.",
+ "driverOffer.skipHint": "Це можна пропустити. Той самий драйвер є в налаштуваннях, у розділі «Драйвер GPU».",
+ "driverOffer.systemDriver": "Системний драйвер",
+ "driverOffer.body.update": "Для вашого GPU є новіший випуск графічного драйвера ARMSX2 Turnip.",
+ "driverOffer.title.switch": "Драйвер ARMSX2 Turnip",
+ "driverOffer.body.switch": "ARMSX2 Turnip: графічний драйвер для GPU Adreno, створений для емуляції. ARMSX3 радить його для вашого GPU."
 }

@@ -1697,5 +1697,18 @@
  "arcade.controls.player1": "کنترل‌های بازیکن ۱",
  "arcade.controls.player2": "کنترل‌های بازیکن ۲",
  "arcade.controls.p2Help": "بازیکن ۲ با دسته دوم بازی می‌کند. هر کنترل همان تنظیم بازیکن ۱ است تا وقتی اینجا تغییرش دهید.",
- "arcade.controls.gunHelp": "دسته دوم تفنگ بازیکن ۲ را با همان چیدمان بازیکن ۱ کنترل می‌کند. با یک دسته، بازیکن ۲ از دکمه‌های بازیکن ۲ در پایین استفاده می‌کند."
+ "arcade.controls.gunHelp": "دسته دوم تفنگ بازیکن ۲ را با همان چیدمان بازیکن ۱ کنترل می‌کند. با یک دسته، بازیکن ۲ از دکمه‌های بازیکن ۲ در پایین استفاده می‌کند.",
+ "driverOffer.title.update": "درایور GPU جدیدتری منتشر شده است",
+ "driverOffer.current": "در حال استفاده: %s",
+ "driverOffer.notNow": "حالا نه",
+ "driverOffer.download": "دانلود و نصب",
+ "driverOffer.retry": "تلاش دوباره",
+ "driverOffer.installing": "در حال دانلود و نصب…",
+ "driverOffer.installed": "نصب شد. هنگام شروع بازی اعمال می‌شود.",
+ "driverOffer.failed": "دانلود کامل نشد. دوباره تلاش کنید.",
+ "driverOffer.skipHint": "می‌توانید این مرحله را رد کنید. همین درایور در تنظیمات، زیر درایور GPU هست.",
+ "driverOffer.systemDriver": "درایور سیستم",
+ "driverOffer.body.update": "نسخه جدیدتری از درایور گرافیک ARMSX2 Turnip برای GPU شما وجود دارد.",
+ "driverOffer.title.switch": "درایور ARMSX2 Turnip",
+ "driverOffer.body.switch": "ARMSX2 Turnip یک درایور گرافیک برای GPUهای Adreno است که برای شبیه‌سازی ساخته شده. ARMSX3 این درایور را برای GPU شما پیشنهاد می‌کند."
 }

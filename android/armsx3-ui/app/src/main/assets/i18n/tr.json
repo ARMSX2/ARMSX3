@@ -1697,5 +1697,18 @@
  "arcade.controls.player1": "1. oyuncu kontrolleri",
  "arcade.controls.player2": "2. oyuncu kontrolleri",
  "arcade.controls.p2Help": "2. oyuncu ikinci kontrolcüyle oynar. Her kontrol, burada değiştirene kadar 1. oyuncununkiyle aynıdır.",
- "arcade.controls.gunHelp": "İkinci bir kontrolcü 2. oyuncunun silahını 1. oyuncuyla aynı düzende kullanır. Tek kontrolcüyle 2. oyuncu aşağıdaki 2. oyuncu tuşlarını kullanır."
+ "arcade.controls.gunHelp": "İkinci bir kontrolcü 2. oyuncunun silahını 1. oyuncuyla aynı düzende kullanır. Tek kontrolcüyle 2. oyuncu aşağıdaki 2. oyuncu tuşlarını kullanır.",
+ "driverOffer.title.update": "Daha yeni bir GPU sürücüsü çıktı",
+ "driverOffer.current": "Şu anda kullanılan: %s",
+ "driverOffer.notNow": "Şimdi değil",
+ "driverOffer.download": "İndir ve yükle",
+ "driverOffer.retry": "Yeniden dene",
+ "driverOffer.installing": "İndiriliyor ve yükleniyor…",
+ "driverOffer.installed": "Yüklendi. Bir oyun başladığında etkin olur.",
+ "driverOffer.failed": "İndirme tamamlanmadı. Tekrar deneyin.",
+ "driverOffer.skipHint": "Bunu atlayabilirsiniz. Aynı sürücü Ayarlar'da, GPU Sürücüsü altında bulunur.",
+ "driverOffer.systemDriver": "Sistem sürücüsü",
+ "driverOffer.body.update": "GPU'nuz için ARMSX2 Turnip grafik sürücüsünün daha yeni bir sürümü var.",
+ "driverOffer.title.switch": "ARMSX2 Turnip sürücüsü",
+ "driverOffer.body.switch": "ARMSX2 Turnip, emülasyon için yapılmış bir Adreno GPU grafik sürücüsüdür. ARMSX3'ün GPU'nuz için önerdiği sürücüdür."
 }

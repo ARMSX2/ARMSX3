@@ -1697,5 +1697,18 @@
  "arcade.controls.player1": "플레이어 1 조작",
  "arcade.controls.player2": "플레이어 2 조작",
  "arcade.controls.p2Help": "플레이어 2는 두 번째 컨트롤러로 플레이합니다. 여기서 바꾸기 전까지 각 조작은 플레이어 1과 같습니다.",
- "arcade.controls.gunHelp": "두 번째 컨트롤러로 플레이어 2의 총을 조작하며, 배치는 플레이어 1과 같습니다. 컨트롤러가 하나뿐이면 플레이어 2는 아래의 플레이어 2 버튼을 사용합니다."
+ "arcade.controls.gunHelp": "두 번째 컨트롤러로 플레이어 2의 총을 조작하며, 배치는 플레이어 1과 같습니다. 컨트롤러가 하나뿐이면 플레이어 2는 아래의 플레이어 2 버튼을 사용합니다.",
+ "driverOffer.title.update": "새 GPU 드라이버가 나왔습니다",
+ "driverOffer.current": "현재 사용 중: %s",
+ "driverOffer.notNow": "나중에",
+ "driverOffer.download": "다운로드 및 설치",
+ "driverOffer.retry": "다시 시도",
+ "driverOffer.installing": "다운로드 및 설치 중…",
+ "driverOffer.installed": "설치되었습니다. 게임을 시작할 때 적용됩니다.",
+ "driverOffer.failed": "다운로드가 완료되지 않았습니다. 다시 시도하세요.",
+ "driverOffer.skipHint": "이 단계는 건너뛸 수 있습니다. 같은 드라이버는 설정의 GPU 드라이버에 있습니다.",
+ "driverOffer.systemDriver": "시스템 드라이버",
+ "driverOffer.body.update": "사용 중인 GPU용 ARMSX2 Turnip 그래픽 드라이버의 새 릴리스가 있습니다.",
+ "driverOffer.title.switch": "ARMSX2 Turnip 드라이버",
+ "driverOffer.body.switch": "ARMSX2 Turnip은 에뮬레이션용으로 만든 Adreno GPU 그래픽 드라이버입니다. ARMSX3가 사용 중인 GPU에 권장하는 드라이버입니다."
 }
