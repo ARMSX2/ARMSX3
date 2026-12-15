@@ -424,7 +424,7 @@ object ConfigDatabase {
         "NPEA00457" to "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n",
         "NPUA80908" to "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n",
 
-        // The Last of Us: Stub PPU Traps at 1 and SPU Cache off; Pause Game During SPU Compilation off.
+        // The Last of Us: Stub PPU Traps at 1 and SPU Cache on; Pause Game During SPU Compilation off.
         //
         // Its loading screen reaches thousands of SPU functions the first time. When each one compiled
         // on the spot, its SPU stalled while the game kept waiting on it, and both failures on the Odin 3
@@ -439,23 +439,19 @@ object ConfigDatabase {
         // Traps 1 is RPCS3's own answer to that assert on ARM (its wiki, for macOS): if a wait runs out
         // anyway the game carries on, and the log says "PPU Trap: Stubbing".
         //
-        // SPU Cache off, as for Blades of Time: every boot that built the saved SPU list first (14,116
-        // functions) stalled on a loading screen, file reads stopped, the SPUs idle and the main
-        // thread spinning, while boots that compiled as the game ran loaded through every time (Odin
-        // 3, 11-10, four boots each way, with and without the pause). Compiled code still comes from
-        // the SPU object cache as each function is first run, so later boots do not compile again.
-        // Off again 12-15 after a month on: with the cache on, the menu fell from 30 to 10 fps on the
-        // Odin 3 and a tester's 8 Elite, the SPUs idle and the main thread spinning. New key order, so
-        // it applies over the "SPU Cache: true" block a title's file now holds last.
-        "BCUS98174" to "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n",
-        "BCES01584" to "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n",
-        "BCES01585" to "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n",
-        "BCJS37010" to "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n",
-        "BCAS20270" to "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n",
-        "NPUA80960" to "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n",
-        "NPEA00435" to "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n",
-        "NPHA80243" to "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n",
-        "NPJA00096" to "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n",
+        // SPU Cache on. It was off from 11-10 (boots that built the saved SPU list stalled on a loading
+        // screen) and on again from 12-13 after the job-list restart (a49305aec). On 12-15 the menu fell
+        // to 10 fps with it on, but those runs also had host GPU labels on, which slowed everything on
+        // the Odin 3 and is gone now. New key order: the title's file has held all three earlier blocks.
+        "BCUS98174" to "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n",
+        "BCES01584" to "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n",
+        "BCES01585" to "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n",
+        "BCJS37010" to "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n",
+        "BCAS20270" to "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n",
+        "NPUA80960" to "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n",
+        "NPEA00435" to "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n",
+        "NPHA80243" to "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n",
+        "NPJA00096" to "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n",
 
         // Blur: background SPU compiling, like every other title. Its splash video went black with it
         // on (11-10) and played with the pause on instead (a test build), which pointed at the

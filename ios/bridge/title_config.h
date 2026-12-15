@@ -691,15 +691,15 @@ namespace armsx3::bridge::title_config
 		{"NPUA80908", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 
 		// The Last of Us: background SPU compiling needs the pause off, and a boot that built the saved SPU list first stalled on a loading screen.
-		{"BCUS98174", "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n"},
-		{"BCES01584", "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n"},
-		{"BCES01585", "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n"},
-		{"BCJS37010", "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n"},
-		{"BCAS20270", "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n"},
-		{"NPUA80960", "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n"},
-		{"NPEA00435", "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n"},
-		{"NPHA80243", "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n"},
-		{"NPJA00096", "Core:\n  Stub PPU Traps: 1\n  SPU Cache: false\n  Pause Game During SPU Compilation: false\n"},
+		{"BCUS98174", "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n"},
+		{"BCES01584", "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n"},
+		{"BCES01585", "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n"},
+		{"BCJS37010", "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n"},
+		{"BCAS20270", "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n"},
+		{"NPUA80960", "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n"},
+		{"NPEA00435", "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n"},
+		{"NPHA80243", "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n"},
+		{"NPJA00096", "Core:\n  Pause Game During SPU Compilation: false\n  SPU Cache: true\n  Stub PPU Traps: 1\n"},
 
 		// Blur: its splash video went black with background SPU compiling on and played with the pause on, so it keeps the pause off.
 		{"BLUS30295", "Core:\n  Pause Game During SPU Compilation: false\n"},
