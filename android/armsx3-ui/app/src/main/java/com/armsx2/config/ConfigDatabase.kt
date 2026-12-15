@@ -427,6 +427,10 @@ object ConfigDatabase {
         // spent ~95% of their time polling each other for tiny jobs (real job work ~1/3 of a core in
         // all); the core now lets only two of them poll at once for every EA job-manager game (SPUThread.cpp).
         // Sleeping GETLLAR polls (busy waiting 0) changed nothing, so it is not set.
+        // Skate 3, US and EU: the same EA job manager. Accurate SPU Reservations off took its memory
+        // locks from 690,000 to 270,000 per 10 s and it played "really smooth" on the Odin 3 (12-15).
+        "BLUS30464" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES00760" to "Core:\n  Accurate SPU Reservations: false\n",
         "NPUB30761" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLUS30791" to "Core:\n  Accurate SPU Reservations: false\n",
 
