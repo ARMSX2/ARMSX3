@@ -385,7 +385,16 @@ private class Gestures(val controller: XmbController, val m: Metrics, val column
 
     fun longPress(p: Offset) {
         val y = p.y / px
-        if (controller.busy || controller.levels.isNotEmpty()) return
+        if (controller.busy || controller.options != null || controller.editing != null || controller.panel != null) return
+        // Inside a sub-list (All Core settings, a game's settings) the item under the finger is one of
+        // the list's: until this answered only at the top level, touch could never reach a setting's
+        // options there, so Forget had no way in without a controller.
+        controller.levels.lastOrNull()?.let { level ->
+            val i = hitItem(y, level.focus, level.children.size, square = true) ?: return
+            controller.setFocus(i)
+            controller.openOptions()
+            return
+        }
         val column = controller.currentColumn() ?: return
         val i = hitItem(y, controller.focusOf(column), column.items.size) ?: return
         controller.setFocus(i)
