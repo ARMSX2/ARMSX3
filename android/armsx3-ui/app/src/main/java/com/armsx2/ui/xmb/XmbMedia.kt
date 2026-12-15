@@ -233,14 +233,14 @@ fun XmbGameBackdrop(node: XmbNode?) {
     Crossfade(targetState = pic0, animationSpec = tween(700), label = "xmb-pic0") { file ->
         if (file != null) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                // 1000x560 on a 1920x1080 screen: about half the width, right of centre, a little low.
+                // 1000x560 on a 1920x1080 screen, its top-left corner at (750, 417), as on the console.
                 val w = maxWidth * (1000f / 1920f)
                 AsyncImage(
                     model = file,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .align(androidx.compose.ui.BiasAlignment(0.7f, 0.15f))
+                        .align(androidx.compose.ui.BiasAlignment(750f / 460f - 1f, 417f / 260f - 1f))
                         .then(Modifier.width(w).aspectRatio(1000f / 560f)),
                 )
             }
