@@ -859,7 +859,11 @@ namespace vk
 			constexpr u64 floor_bytes = 1024 * mb;
 			constexpr u64 ceiling_bytes = 2560 * mb;
 
-			const u64 avail = utils::get_avail_memory();
+			// The memory reading returned 0 on Android until the compile work fixed it, so every
+			// game has run its caches on the 1 GB floor. Kept there: raising the RSX caches is a
+			// separate change with its own test, not a side effect of a PPU compile fix.
+			constexpr bool use_reading = false;
+			const u64 avail = use_reading ? utils::get_avail_memory() : 0;
 			if (!avail)
 			{
 				return floor_bytes;

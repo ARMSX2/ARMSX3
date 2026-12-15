@@ -1244,17 +1244,25 @@ u64 utils::get_avail_memory()
 	// MemAvailable is the kernel's own estimate of what can be handed out without
 	// swapping, which is the number that matters here; MemFree alone understates it
 	// badly because it ignores reclaimable page cache.
-	if (fs::file meminfo{"/proc/meminfo"})
+	// Read to the end, not to the size: /proc files report a size of 0, so fs::file::to_string()
+	// read nothing and this returned 0 on every Android device. Every compile memory guard built
+	// on it (compile alone when tight, wait when critical, workers sized by free memory) was off.
+	if (FILE* meminfo = std::fopen("/proc/meminfo", "r"))
 	{
-		const std::string data = meminfo.to_string();
+		char line[128];
+		u64 kb = 0;
+		bool found = false;
 
-		if (const usz pos = data.find("MemAvailable:"); pos != umax)
+		while (!found && std::fgets(line, sizeof(line), meminfo))
 		{
-			u64 kb = 0;
-			if (std::sscanf(data.c_str() + pos, "MemAvailable: %llu kB", reinterpret_cast<unsigned long long*>(&kb)) == 1)
-			{
-				return kb * 1024;
-			}
+			found = std::sscanf(line, "MemAvailable: %llu kB", reinterpret_cast<unsigned long long*>(&kb)) == 1;
+		}
+
+		std::fclose(meminfo);
+
+		if (found)
+		{
+			return kb * 1024;
 		}
 	}
 #elif defined(__APPLE__) && TARGET_OS_IPHONE
