@@ -440,6 +440,12 @@ object Rpcs3Bridge {
         // the normal case for anything booted before. RPCS3's own front-end passes it through
         // for that reason. Treating it as an error turned a re-boot into "Game failed to
         // start: AlreadyAdded" and sent the user back to the library.
+        // StillRunning: the last game would not finish stopping (SSX, 12-15: its graphics thread
+        // ran out of video memory while stopping and the stop hung). Nothing can boot over that,
+        // so restart the app and boot this game in the fresh process instead of failing.
+        if (result == BootResult.StillRunning) {
+            appContext?.let { com.armsx2.runtime.RestartActivity.restartAndBoot(it, target) }
+        }
         if (result != BootResult.NoErrors && result != BootResult.AlreadyAdded) {
             lastBootError = result.name
             android.util.Log.e("ARMSX3", "boot failed: ${result.name} path=$target")

@@ -210,6 +210,16 @@
             data without a type, and anything with a type (content:// data always has one, from
             its provider).
         -->
+        <!-- Restarts the app when the last game will not stop, then boots the next one. Its own
+             process so it outlives the app process it was started from. -->
+        <activity
+            android:name="com.armsx2.runtime.RestartActivity"
+            android:process=":restart"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name="com.armsx2.packages.ExternalInstallActivity"
             android:exported="true"

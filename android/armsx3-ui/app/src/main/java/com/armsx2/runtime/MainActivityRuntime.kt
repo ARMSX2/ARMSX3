@@ -6090,6 +6090,14 @@ open class MainActivityRuntime : ComponentActivity() {
     }
 
     private fun handleExternalLaunchIntent(intent: Intent?) {
+        // A restart RestartActivity made because the last game would not stop: boot the game the
+        // player picked, exactly as the core was asked to boot it before the restart.
+        intent?.getStringExtra(RestartActivity.EXTRA_BOOT)?.let { game ->
+            intent.removeExtra(RestartActivity.EXTRA_BOOT)
+            currentGame.value = null
+            pendingExternalLaunch.value = game
+            return
+        }
         // An install another app asked for (issue #188), which carries no game. Taken first so
         // nothing below can read it as a launch.
         if (com.armsx2.packages.ExternalInstall.accept(intent)) return

@@ -427,6 +427,18 @@ object ConfigDatabase {
         // spent ~95% of their time polling each other for tiny jobs (real job work ~1/3 of a core in
         // all); the core now lets only two of them poll at once for every EA job-manager game (SPUThread.cpp).
         // Sleeping GETLLAR polls (busy waiting 0) changed nothing, so it is not set.
+        // SSX (2012, every disc and digital release): the same EA job manager, but it keeps Accurate SPU
+        // Reservations ON (off garbled its audio, 12-15). Network off: an RPCN profile lookup hands it an
+        // https avatar address and its file thread crashes on it (twice at the same spot). It filled the
+        // 2 GB video memory cap in three minutes and ran out while stopping, so 3 GB.
+        "BLUS30849" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "BLES01437" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "BLAS50445" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "BLJM60440" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "BLJM60552" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "NPUB30892" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "NPEB01121" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        "NPJB00240" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
         // Fight Night Champion (every disc and digital release): the same EA job manager (threads "Thread 0"
         // to "Thread 5"). Reservations off worked nicely on the Odin 3 (12-15).
         "BLUS30608" to "Core:\n  Accurate SPU Reservations: false\n",

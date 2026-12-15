@@ -5444,8 +5444,13 @@ extern "C" int _armsx3_boot(std::string_view path_) {
       std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
 
+    // Booting over a half-stopped VM cannot work ("Game failed to start" with the app stuck until
+    // it was closed by hand). still_running tells the app to restart its process and boot this
+    // game there (RestartActivity). Seen with SSX, whose graphics thread ran out of video memory
+    // while stopping and died, leaving the stop hung clearing the renderer.
     if (!Emu.IsStopped(true)) {
-      armsx3_android.error("boot: previous VM did not stop in time, booting anyway");
+      armsx3_android.error("boot: previous VM did not stop in 10 s, asking the app to restart");
+      return static_cast<int>(game_boot_result::still_running);
     }
   }
 
