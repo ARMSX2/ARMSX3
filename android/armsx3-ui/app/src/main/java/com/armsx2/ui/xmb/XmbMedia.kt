@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -61,7 +63,7 @@ object XmbMedia {
         return null
     }
 
-    private val MEDIA = listOf("PIC1.PNG", "SND0.AT3", "ICON1.PAM")
+    private val MEDIA = listOf("PIC1.PNG", "PIC0.PNG", "SND0.AT3", "ICON1.PAM")
 
     /**
      * Where [game] is on this device's storage as a path: its own, or for a pick through the
@@ -142,7 +144,10 @@ object XmbMediaCache {
     private val IMAGES = setOf("ISO", "CHD", "BIN", "IMG", "MDF", "NRG", "DUMP")
 
     fun dirFor(context: Context, serial: String): File? =
-        File(root(context), serial).takeIf { File(it, "PIC1.PNG").isFile || File(it, "SND0.AT3").isFile || File(it, "ICON1.PAM").isFile }
+        File(root(context), serial).takeIf { d -> MEDIA_FILES.any { File(d, it).isFile } }
+
+    // PIC0 counts: a disc can have it alone (Sonic the Hedgehog), and was read again on every look.
+    private val MEDIA_FILES = listOf("PIC1.PNG", "PIC0.PNG", "SND0.AT3", "ICON1.PAM")
 
     /** True for a disc image whose media has not been read yet: no cache entry, nor a note that it has none. */
     fun unread(context: Context, game: GameInfo): Boolean {
@@ -187,7 +192,12 @@ object XmbMediaCache {
     }
 }
 
-/** The focused game's PIC1 behind the XMB, faded in after it has stayed focused a moment. */
+/**
+ * The focused game's PIC1 behind the XMB, faded in after it has stayed focused a moment, and its
+ * PIC0 over it, as the console shows them. PIC0 is a 1000x560 picture (the title, art) drawn in front
+ * of PIC1, on the right half of the screen; some games have it and no PIC1 (Sonic the Hedgehog,
+ * Sonic Adventure), and then it sits over the wave.
+ */
 @Composable
 fun XmbGameBackdrop(node: XmbNode?) {
     val game = (node as? XmbNode.Game)?.takeIf { XmbMode.gameBackgrounds.value }
@@ -196,10 +206,10 @@ fun XmbGameBackdrop(node: XmbNode?) {
     // startup looked before its folder was known, found nothing, and showed the wave until the
     // cursor left and came back, while its SND0 (looked up again when the boot animation ends)
     // played. Same for the music and ICON1 below.
-    val pic1 by produceState<File?>(null, game?.key, game?.mediaDir) {
-        value = withContext(Dispatchers.IO) { XmbMedia.pic1(game?.mediaDir) }
+    val pics by produceState<Pair<File?, File?>>(null to null, game?.key, game?.mediaDir) {
+        value = withContext(Dispatchers.IO) { XmbMedia.pic1(game?.mediaDir) to XmbMedia.pic0(game?.mediaDir) }
     }
-    Crossfade(targetState = pic1, animationSpec = tween(700), label = "xmb-pic1") { file ->
+    Crossfade(targetState = pics.first, animationSpec = tween(700), label = "xmb-pic1") { file ->
         if (file != null) {
             Box(Modifier.fillMaxSize()) {
                 AsyncImage(
@@ -207,6 +217,31 @@ fun XmbGameBackdrop(node: XmbNode?) {
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+    // After the background, a beat later, as on the console.
+    var pic0 by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<File?>(null) }
+    androidx.compose.runtime.LaunchedEffect(pics.second) {
+        pic0 = null
+        if (pics.second != null) {
+            kotlinx.coroutines.delay(400)
+            pic0 = pics.second
+        }
+    }
+    Crossfade(targetState = pic0, animationSpec = tween(700), label = "xmb-pic0") { file ->
+        if (file != null) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                // 1000x560 on a 1920x1080 screen: about half the width, right of centre, a little low.
+                val w = maxWidth * (1000f / 1920f)
+                AsyncImage(
+                    model = file,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .align(androidx.compose.ui.BiasAlignment(0.7f, 0.15f))
+                        .then(Modifier.width(w).aspectRatio(1000f / 560f)),
                 )
             }
         }
