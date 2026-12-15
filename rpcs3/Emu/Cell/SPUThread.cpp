@@ -5556,11 +5556,17 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 				return ok;
 			}
 
-#ifdef __APPLE__
 			// A store that changes one 16-byte chunk commits with a 16-byte compare-and-swap under the
 			// range lock, then rereads the line. Any other chunk changed since the comparison means a
 			// plain store raced it, so the swap is undone and the store fails as the full lock would.
-			if (diff16_pos != umax)
+			// Apple platforms always; on Android Sonic Unleashed too (TEST 12-15: its SPURS kernels took
+			// the full lock ~26,000 times a frame at the hub, each one stopping every PPU thread).
+#ifdef __APPLE__
+			constexpr bool chunk_cas_platform = true;
+#else
+			constexpr bool chunk_cas_platform = false;
+#endif
+			if (diff16_pos != umax && (chunk_cas_platform || g_spu_light_putlluc.observe()))
 			{
 				vm::range_lock<128>(range_lock, addr, 128);
 
@@ -5586,7 +5592,6 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 				return !undone;
 			}
 
-#endif
 			// Full lock (heavyweight)
 			// TODO: vm::check_addr
 			vm::writer_lock lock(addr, range_lock);
@@ -6770,6 +6775,7 @@ void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 si
 
 bool spu_thread::process_mfc_cmd()
 {
+
 	// Stall infinitely if MFC queue is full
 	while (mfc_size >= 16) [[unlikely]]
 	{
