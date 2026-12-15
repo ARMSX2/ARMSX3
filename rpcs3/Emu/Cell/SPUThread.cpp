@@ -443,16 +443,12 @@ static u64 rdata_tsc_to_ns(u64 ticks)
 // 10 fps, so they never park. The hooks stay compiled into SPU code for every game, so the SPU cache
 // key does not change; only the parking is skipped. Decided per SPU thread, the first time it runs a
 // DMA command: by its name, or by the job manager's own code. Games rename the threads (Madden NFL 12
-// calls them "Render-Ant-Sim-Comp-Movie 1/5"), but the kernel they run is the same binary at the same
-// place in local storage: its timer read at 0x3f170 and the routine at 0x3fbe0 matched byte for byte
-// in NHL 12 and Madden NFL 12 (12-15).
+// calls them "Render-Ant-Sim-Comp-Movie 1/5", FIFA 13 "Shared"), and the kernel moves between
+// versions, but one of its routines is the same bytes in every one seen: at 0x3fbe0 in NHL 12 and
+// Madden NFL 12, at 0x3fd28 in FIFA 13 (12-15). So it is looked for anywhere in the top 8 KB of local
+// storage, where the kernel lives.
 static bool spu_is_ea_job_manager(spu_thread& spu)
 {
-	static constexpr u8 s_timer_read[28] =
-	{
-		0x01, 0xa0, 0x04, 0x02, 0x58, 0x18, 0x41, 0x05, 0x04, 0x00, 0x01, 0x61, 0x43, 0xff,
-		0xfc, 0x03, 0x34, 0x00, 0x01, 0x84, 0x3b, 0x80, 0xc2, 0x04, 0x25, 0x00, 0x00, 0x05,
-	};
 	static constexpr u8 s_routine[24] =
 	{
 		0x3e, 0xc2, 0x3f, 0x84, 0x30, 0xff, 0xff, 0x05, 0xb0, 0x41, 0x41, 0x84,
@@ -464,8 +460,15 @@ static bool spu_is_ea_job_manager(spu_thread& spu)
 		return true;
 	}
 
-	return std::memcmp(spu._ptr<u8>(0x3f170), s_timer_read, sizeof(s_timer_read)) == 0 &&
-		std::memcmp(spu._ptr<u8>(0x3fbe0), s_routine, sizeof(s_routine)) == 0;
+	for (u32 lsa = SPU_LS_SIZE - 0x2000; lsa + sizeof(s_routine) <= SPU_LS_SIZE; lsa += 4)
+	{
+		if (std::memcmp(spu._ptr<u8>(lsa), s_routine, sizeof(s_routine)) == 0)
+		{
+			return true;
+		}
+	}
+
+	return false;
 }
 
 static bool spu_poll_park_thread(spu_thread& spu)
