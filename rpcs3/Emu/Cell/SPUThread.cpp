@@ -441,7 +441,33 @@ static u64 rdata_tsc_to_ns(u64 ticks)
 // loops re-read unchanged memory with plain GETs: parking them took Skate 3 from 56-69% CPU to 28%.
 // SPURS kernels (The Last of Us) parked 13-42% of the time and picked up each new job late, down to
 // 10 fps, so they never park. The hooks stay compiled into SPU code for every game, so the SPU cache
-// key does not change; only the parking is skipped. Decided per SPU thread, from its name.
+// key does not change; only the parking is skipped. Decided per SPU thread, the first time it runs a
+// DMA command: by its name, or by the job manager's own code. Games rename the threads (Madden NFL 12
+// calls them "Render-Ant-Sim-Comp-Movie 1/5"), but the kernel they run is the same binary at the same
+// place in local storage: its timer read at 0x3f170 and the routine at 0x3fbe0 matched byte for byte
+// in NHL 12 and Madden NFL 12 (12-15).
+static bool spu_is_ea_job_manager(spu_thread& spu)
+{
+	static constexpr u8 s_timer_read[28] =
+	{
+		0x01, 0xa0, 0x04, 0x02, 0x58, 0x18, 0x41, 0x05, 0x04, 0x00, 0x01, 0x61, 0x43, 0xff,
+		0xfc, 0x03, 0x34, 0x00, 0x01, 0x84, 0x3b, 0x80, 0xc2, 0x04, 0x25, 0x00, 0x00, 0x05,
+	};
+	static constexpr u8 s_routine[24] =
+	{
+		0x3e, 0xc2, 0x3f, 0x84, 0x30, 0xff, 0xff, 0x05, 0xb0, 0x41, 0x41, 0x84,
+		0x20, 0xff, 0xff, 0x02, 0x01, 0xa0, 0x04, 0x61, 0x35, 0x00, 0x27, 0x80,
+	};
+
+	if (const auto name = spu.spu_tname.load(); name && *name == "Job Manager - Job Thread")
+	{
+		return true;
+	}
+
+	return std::memcmp(spu._ptr<u8>(0x3f170), s_timer_read, sizeof(s_timer_read)) == 0 &&
+		std::memcmp(spu._ptr<u8>(0x3fbe0), s_routine, sizeof(s_routine)) == 0;
+}
+
 static bool spu_poll_park_thread(spu_thread& spu)
 {
 	thread_local u32 s_id = 0;
@@ -450,8 +476,7 @@ static bool spu_poll_park_thread(spu_thread& spu)
 	if (s_id != spu.id) [[unlikely]]
 	{
 		s_id = spu.id;
-		const auto name = spu.spu_tname.load();
-		s_on = name && *name == "Job Manager - Job Thread";
+		s_on = spu_is_ea_job_manager(spu);
 	}
 
 	return s_on;
@@ -910,7 +935,7 @@ namespace spu
 
 					if (!s_logged.exchange(true))
 					{
-						spu_log.notice("EA job manager threads: at most 2 at one DMA instruction at a time (Preferred SPU Threads is Auto)");
+						spu_log.notice("EA job manager threads: at most 2 at one DMA instruction at a time (Preferred SPU Threads is Auto; first seen on '%s')", spu.get_name());
 					}
 				}
 
