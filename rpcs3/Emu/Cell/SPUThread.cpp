@@ -35,6 +35,7 @@
 #include <cmath>
 #include <cfenv>
 #include <thread>
+#include <unordered_map>
 #include <shared_mutex>
 #include <span>
 #include "util/vm.hpp"
@@ -483,6 +484,23 @@ static bool spu_poll_park_thread(spu_thread& spu)
 	}
 
 	return s_on;
+}
+
+// Sonic Unleashed's SPURS kernel 0 writes one line with PUTLLUC about 320,000 times a second at the hub
+// (12-15). Under accurate reservations each one forced a write page fault and took vm::writer_lock, 710 ns
+// apiece and about 23% of the thread that sets the hub's pace. The game will not boot with accurate
+// reservations off, so for this title only the unconditional store takes the path reservations-off games
+// use: copy the line under its reservation lock and advance the timestamp, without the writer lock.
+static atomic_t<bool> g_spu_light_putlluc{false};
+
+static bool spu_light_putlluc_title(std::string_view title)
+{
+	static constexpr std::string_view s_titles[] =
+	{
+		"BLUS30244"sv, "BLES00425"sv, "BLAS50082"sv, "NPUB31204"sv, "NPEB01347"sv,
+	};
+
+	return std::find(std::begin(s_titles), std::end(s_titles), title) != std::end(s_titles);
 }
 
 // God of War III's SPUs poll shared lines with PUTLLC stores that write back the data they read.
@@ -2776,6 +2794,7 @@ spu_thread::spu_thread(lv2_spu_group* group, u32 index, std::string_view name, u
 
 
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
+	g_spu_light_putlluc = spu_light_putlluc_title(Emu.GetTitleID());
 
 	if (g_cfg.core.mfc_debug)
 	{
@@ -2847,6 +2866,7 @@ spu_thread::spu_thread(utils::serial& ar, lv2_spu_group* group)
 
 
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
+	g_spu_light_putlluc = spu_light_putlluc_title(Emu.GetTitleID());
 
 	if (g_cfg.core.mfc_debug)
 	{
@@ -5783,7 +5803,7 @@ void do_cell_atomic_128_store(u32 addr, const void* to_write, bool lock_rsx)
 
 		u64 result = 1;
 
-		if (!g_cfg.core.spu_accurate_reservations)
+		if (!g_cfg.core.spu_accurate_reservations || g_spu_light_putlluc.observe())
 		{
 #ifdef __APPLE__
 			mov_rdata_ordered(sdata, *static_cast<const spu_rdata_t*>(to_write));
