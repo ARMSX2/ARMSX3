@@ -543,6 +543,13 @@ object ConfigDatabase {
         "BLAS50070" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLKS20083" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLJM60096" to "Core:\n  Accurate SPU Reservations: false\n",
+        // NBA Live 10 (every disc release): inferred from NBA Live 08 and 09, both good (not run itself; the last
+        // NBA Live on PS3, so nothing newer brackets it).
+        "BLUS30393" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES00637" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLAS50147" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM60171" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM60261" to "Core:\n  Accurate SPU Reservations: false\n",
         // Fight Night Champion (every disc and digital release): the same EA job manager (threads "Thread 0"
         // to "Thread 5"). Reservations off worked nicely on the Odin 3 (12-15).
         "BLUS30608" to "Core:\n  Accurate SPU Reservations: false\n",

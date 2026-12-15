@@ -795,6 +795,12 @@ namespace armsx3::bridge::title_config
 		{"BLAS50070", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLKS20083", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLJM60096", "Core:\n  Accurate SPU Reservations: false\n"},
+		// NBA Live 10: reservations off (inferred from 08 and 09).
+		{"BLUS30393", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES00637", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLAS50147", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLJM60171", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLJM60261", "Core:\n  Accurate SPU Reservations: false\n"},
 		// Fight Night Champion (all releases): same EA job manager; reservations off works nicely.
 		{"BLUS30608", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES01039", "Core:\n  Accurate SPU Reservations: false\n"},
