@@ -687,6 +687,10 @@ namespace armsx3::bridge::title_config
 		{"BCES01908", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		{"BCES01949", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		{"BCUS99245", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
+		// NHL 12: EA's job manager hammers one shared line with atomics; accurate reservations off (a lot smoother on the Odin 3).
+		{"NPUB30761", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLUS30791", "Core:\n  Accurate SPU Reservations: false\n"},
+
 		{"NPEA00457", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 		{"NPUA80908", "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n"},
 
