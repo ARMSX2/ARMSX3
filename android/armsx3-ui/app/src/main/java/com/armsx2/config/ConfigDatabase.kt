@@ -423,10 +423,12 @@ object ConfigDatabase {
         "BCUS99245" to "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n",
         // NHL 12: EA's job manager hands out work through one shared line, 280,000 atomic writes a
         // second, and every one took the memory lock with accurate reservations on (2.6 million in
-        // 10 s). Off, the game felt a lot smoother on the Odin 3 (12-15). The job threads still keep
-        // their SPUs busy; sleeping GETLLAR polls (busy waiting 0) changed nothing, so it is not set.
-        "NPUB30761" to "Core:\n  Accurate SPU Reservations: false\n",
-        "BLUS30791" to "Core:\n  Accurate SPU Reservations: false\n",
+        // 10 s). Off, the game felt a lot smoother on the Odin 3 (12-15). Its six job threads then
+        // spent ~95% of their time polling each other for tiny jobs (real job work ~1/3 of a core in
+        // all), so only two run at once: whole emulator 690% -> 230% CPU, still smooth (12-15).
+        // Sleeping GETLLAR polls (busy waiting 0) changed nothing, so it is not set.
+        "NPUB30761" to "Core:\n  Preferred SPU Threads: 2\n  Accurate SPU Reservations: false\n",
+        "BLUS30791" to "Core:\n  Preferred SPU Threads: 2\n  Accurate SPU Reservations: false\n",
 
         "NPEA00457" to "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n",
         "NPUA80908" to "Core:\n  Thread Scheduler Mode: RPCS3 Scheduler\n  SPU GETLLAR Busy Waiting Percentage: 0\n",
