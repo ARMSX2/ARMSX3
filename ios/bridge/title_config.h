@@ -801,6 +801,12 @@ namespace armsx3::bridge::title_config
 		{"BLAS50147", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLJM60171", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLJM60261", "Core:\n  Accurate SPU Reservations: false\n"},
+		// Sonic Unleashed: 30 fps limit (uncapped swings 30-60).
+		{"BLUS30244", "Video:\n  Frame limit: 30\n"},
+		{"BLES00425", "Video:\n  Frame limit: 30\n"},
+		{"BLAS50082", "Video:\n  Frame limit: 30\n"},
+		{"NPUB31204", "Video:\n  Frame limit: 30\n"},
+		{"NPEB01347", "Video:\n  Frame limit: 30\n"},
 		// Fight Night Champion (all releases): same EA job manager; reservations off works nicely.
 		{"BLUS30608", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES01039", "Core:\n  Accurate SPU Reservations: false\n"},

@@ -550,6 +550,13 @@ object ConfigDatabase {
         "BLAS50147" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLJM60171" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLJM60261" to "Core:\n  Accurate SPU Reservations: false\n",
+        // Sonic Unleashed (every release): the PS3 game runs uncapped and swings between 30 and 60, which
+        // judders on Android; a 30 fps limit (as on Xbox 360) plays much more evenly (tester, 12-15).
+        "BLUS30244" to "Video:\n  Frame limit: 30\n",
+        "BLES00425" to "Video:\n  Frame limit: 30\n",
+        "BLAS50082" to "Video:\n  Frame limit: 30\n",
+        "NPUB31204" to "Video:\n  Frame limit: 30\n",
+        "NPEB01347" to "Video:\n  Frame limit: 30\n",
         // Fight Night Champion (every disc and digital release): the same EA job manager (threads "Thread 0"
         // to "Thread 5"). Reservations off worked nicely on the Odin 3 (12-15).
         "BLUS30608" to "Core:\n  Accurate SPU Reservations: false\n",
