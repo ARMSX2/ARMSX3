@@ -4687,11 +4687,18 @@ struct jit_core_allocator
 	}
 #endif
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__ANDROID__)
 	// As many modules compile at once as fit in what jetsam allows, with a reserve kept spare.
 	// With the resolver parts alone any other part costs about 150 MiB, so a 4 GB device can run two.
+#ifdef __APPLE__
 	const u64 compile_reserve = (utils::low_memory_device() ? 768ull : 1024ull) << 20;
 	const u64 compile_size = (utils::low_memory_device() ? 200ull : 450ull) << 20;
+#else
+	// Android, the same scheme against MemAvailable. A bigger reserve than iOS: the reading counts
+	// page cache the system gives back slowly, and the emulator grows while the game loads.
+	const u64 compile_reserve = 1536ull << 20;
+	const u64 compile_size = 450ull << 20;
+#endif
 
 	atomic_t<u32> logged_allowed{0};
 
@@ -4790,7 +4797,12 @@ struct jit_core_allocator
 
 			const u64 spare = (avail_mem > emulator_reserve) ? avail_mem - emulator_reserve : 0;
 			const s32 by_memory = static_cast<s32>(spare / per_worker);
-			return static_cast<s16>(std::max<s32>(1, std::min<s32>(by_cores, by_memory)));
+
+			// TEST: every core gets a worker; take_compile_slot() decides per module from the memory
+			// free at that moment, as on iOS. The fixed 1.5 GB per worker came from August, when each
+			// compile JIT kept 768 MiB of address space reserved (fixed 72c5a0c2e).
+			ppu_log.notice("LLVM: %d compile workers (%d by the old memory rule, %u MB available)", by_cores, std::max<s32>(1, std::min<s32>(by_cores, by_memory)), avail_mem >> 20);
+			return static_cast<s16>(by_cores);
 		}
 
 		if (const u64 total_mem = utils::get_total_memory())
@@ -7247,7 +7259,7 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 							}
 						};
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__ANDROID__)
 						// iOS uses the graduated slots below instead of going alone below 2 GiB.
 						// A part with the symbol resolver declares every function in its JIT group, about
 						// 1 GiB on a large title against tens of MiB for any other part, so it goes alone.
@@ -7276,7 +7288,7 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 							// the wait watches memory it is not allowed to influence.
 							jit_core_allocator::wait_for_memory();
 						}
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__ANDROID__)
 
 						// Modules that took a slot before the claim finish first, bounded at ~10 minutes.
 						for (u32 i = 0; alone && i < 6000 && allocator.compiling && !Emu.IsStopped(); i++)
@@ -7299,7 +7311,7 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 						{
 							atomic_t<u32>& count;
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__ANDROID__)
 							compiling_guard_t(atomic_t<u32>& c, bool counted_already)
 								: count(c)
 							{
@@ -7320,7 +7332,7 @@ bool ppu_initialize(const ppu_module<lv2_obj>& info, bool check_only, u64 file_s
 							{
 								count--;
 							}
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__ANDROID__)
 						} counted(allocator.compiling, slot_taken);
 #else
 						} counted(allocator.compiling);
