@@ -6447,14 +6447,40 @@ namespace
 
 	thread_local spu_poll_park_state s_poll_park;
 
+	// Called on every GET and PUT, so it reads the ARM generic timer directly instead of steady_clock
+	// (a vDSO call, ~3% of the SPU threads' C++ time in The Last of Us)
 	u64 poll_park_now_ns()
 	{
+#if defined(__aarch64__)
+		static const u64 freq = []
+		{
+			u64 f;
+			asm volatile("mrs %0, cntfrq_el0" : "=r"(f));
+			return f ? f : 1;
+		}();
+		u64 ticks;
+		asm volatile("mrs %0, cntvct_el0" : "=r"(ticks));
+		return static_cast<u64>(static_cast<unsigned __int128>(ticks) * 1'000'000'000u / freq);
+#else
 		return static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+#endif
 	}
+
+	// The 5 s DMA census in the log is for test builds: ARMSX3_SPU_POLL_PARK_STATS=1
+	const bool s_poll_park_census_on = []
+	{
+		const char* v = std::getenv("ARMSX3_SPU_POLL_PARK_STATS");
+		return v && v[0] == '1';
+	}();
 }
 
 static void spu_poll_park_census(spu_thread& spu, u64 now)
 {
+	if (!s_poll_park_census_on)
+	{
+		return;
+	}
+
 	auto& st = s_poll_park;
 
 	if (!st.census_ns)
@@ -6628,7 +6654,7 @@ static void spu_poll_park_get(spu_thread& spu, const spu_mfc_cmd& cmd)
 // The SPU JIT copies most GETs and PUTs itself, without process_mfc_cmd: it reports each one here first
 void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 size)
 {
-	spu_poll_park_census(spu, poll_park_now_ns());
+	if (s_poll_park_census_on) spu_poll_park_census(spu, poll_park_now_ns());
 
 	if (cmd & MFC_GET_CMD)
 	{
@@ -6683,7 +6709,7 @@ bool spu_thread::process_mfc_cmd()
 
 	if (spu_poll_park_enabled())
 	{
-		spu_poll_park_census(*this, poll_park_now_ns());
+		if (s_poll_park_census_on) spu_poll_park_census(*this, poll_park_now_ns());
 
 		if (ch_mfc_cmd.cmd == MFC_GET_CMD || ch_mfc_cmd.cmd == MFC_GETB_CMD || ch_mfc_cmd.cmd == MFC_GETF_CMD)
 		{
