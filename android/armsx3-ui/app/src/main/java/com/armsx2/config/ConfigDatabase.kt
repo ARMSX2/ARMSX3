@@ -454,6 +454,16 @@ object ConfigDatabase {
         "BLUS31611" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLES02250" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLAS57003" to "Core:\n  Accurate SPU Reservations: false\n",
+        // NHL 15 and NHL Legacy Edition (every release): NHL 14 updated on the same game, so the same
+        // reservations off (inferred, not run themselves).
+        "BLUS31436" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLUS31485" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES02037" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPUB31501" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPEB02030" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLUS31540" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES02153" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPEB02237" to "Core:\n  Accurate SPU Reservations: false\n",
         // NHL 13 (every release): the same EA job manager, Accurate SPU Reservations off; inferred: between NHL 12 and NHL 14, both good (not run itself).
         "BLUS31003" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLUS31060" to "Core:\n  Accurate SPU Reservations: false\n",

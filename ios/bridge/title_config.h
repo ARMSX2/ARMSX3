@@ -707,6 +707,15 @@ namespace armsx3::bridge::title_config
 		{"BLUS31611", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES02250", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLAS57003", "Core:\n  Accurate SPU Reservations: false\n"},
+		// NHL 15 and NHL Legacy Edition: NHL 14 updated; reservations off (inferred).
+		{"BLUS31436", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLUS31485", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES02037", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"NPUB31501", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"NPEB02030", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLUS31540", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES02153", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"NPEB02237", "Core:\n  Accurate SPU Reservations: false\n"},
 		// NHL 13: reservations off (inferred).
 		{"BLUS31003", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLUS31060", "Core:\n  Accurate SPU Reservations: false\n"},
