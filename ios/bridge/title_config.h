@@ -697,6 +697,11 @@ namespace armsx3::bridge::title_config
 		{"NPUB30892", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
 		{"NPEB01121", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
 		{"NPJB00240", "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n"},
+		// FIFA 19 Legacy Edition: FIFA 18 with new rosters; reservations off (inferred).
+		{"BLUS31617", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES02258", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLAS57004", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"NPEB02461", "Core:\n  Accurate SPU Reservations: false\n"},
 		// FIFA 18 Legacy Edition (all disc releases): reservations off plays well.
 		{"BLUS31610", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLUS31611", "Core:\n  Accurate SPU Reservations: false\n"},

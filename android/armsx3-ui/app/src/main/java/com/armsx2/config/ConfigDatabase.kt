@@ -442,6 +442,12 @@ object ConfigDatabase {
         "NPUB30892" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
         "NPEB01121" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
         "NPJB00240" to "Core:\n  Preferred SPU Threads: 6\n  Accurate SPU Reservations: false\nVideo:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\nNet:\n  PSN status: Disconnected\n",
+        // FIFA 19 (Legacy Edition, every release): FIFA 18 with updated rosters on the same game, so the
+        // same reservations off (inferred, not run itself).
+        "BLUS31617" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES02258" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLAS57004" to "Core:\n  Accurate SPU Reservations: false\n",
+        "NPEB02461" to "Core:\n  Accurate SPU Reservations: false\n",
         // FIFA 18 (Legacy Edition, every disc release): the same EA job manager. Reservations off played well
         // at 60 fps for a tester (12-15).
         "BLUS31610" to "Core:\n  Accurate SPU Reservations: false\n",
