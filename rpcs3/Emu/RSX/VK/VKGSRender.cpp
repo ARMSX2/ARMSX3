@@ -903,6 +903,22 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 	// Host sync
 	m_config.supports_host_gpu_labels = !!g_cfg.video.host_label_synchronization;
 
+	// ARMSX3: Turnip with VK_EXT_external_memory_host (ARMSX2 Turnip builds) maps guest memory for the
+	// GPU directly, so the GPU writes semaphore labels into guest memory itself and the RSX thread does
+	// not flush and wait for each one. Checked for this layout: guest memory is a memfd mapped more than
+	// once, and GPU writes through one mapping are visible through the other before the fence signals.
+	// ARMSX3_HOST_LABELS=0 turns this off (test builds).
+	const bool turnip_host_import = vk::get_driver_vendor() == vk::driver_vendor::TURNIP && m_config.supports_passthrough_dma;
+	if (turnip_host_import && !m_config.supports_host_gpu_labels)
+	{
+		const char* env = ::getenv("ARMSX3_HOST_LABELS");
+		if (!env || env[0] != '0')
+		{
+			m_config.supports_host_gpu_labels = true;
+			rsx_log.notice("Turnip imports host memory: host GPU labels on.");
+		}
+	}
+
 	// Async compute and related operations
 	if (g_cfg.video.vk.asynchronous_texture_streaming)
 	{
@@ -992,7 +1008,7 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept 
 			rsx_log.notice("Disabling asynchronous compute on a mobile GPU: the compute queue is not independent hardware.");
 			m_config.supports_asynchronous_compute = false;
 		}
-		if (m_config.supports_passthrough_dma)
+		if (m_config.supports_passthrough_dma && !turnip_host_import)
 		{
 			rsx_log.notice("Disabling passthrough DMA on a mobile GPU: host memory import is not supported.");
 			m_config.supports_passthrough_dma = false;
