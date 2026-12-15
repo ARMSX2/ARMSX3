@@ -485,7 +485,6 @@ static bool spu_poll_park_thread(spu_thread& spu)
 	return s_on;
 }
 
-#ifdef __APPLE__
 // God of War III's SPUs poll shared lines with PUTLLC stores that write back the data they read.
 // Under accurate reservations each such store still advanced the line's timestamp, which cancelled
 // every other poller's reservation, so on a Mac they failed about a million PUTLLC per 5 seconds.
@@ -497,11 +496,13 @@ static bool spu_noop_putllc_keeps_reservation_title(std::string_view title)
 	static constexpr std::string_view s_titles[] =
 	{
 		"BCUS98111"sv, "BCES00510"sv, "BCES00799"sv, "BCJS37001"sv, "BCAS25003"sv, "BCKS15003"sv,
+		// TEST: Sonic Unleashed's SPURS kernels write back an unchanged line about 70,000 times a
+		// second each on Android (12-15 census, line 0x30002c00), so each one cancelled the others.
+		"BLUS30244"sv, "BLES00425"sv, "BLAS50082"sv, "NPUB31204"sv, "NPEB01347"sv,
 	};
 
 	return std::find(std::begin(s_titles), std::end(s_titles), title) != std::end(s_titles);
 }
-#endif
 
 #if defined(ARCH_X64)
 static FORCE_INLINE void mov_rdata_avx(__m256i* dst, const __m256i* src)
@@ -2774,9 +2775,7 @@ spu_thread::spu_thread(lv2_spu_group* group, u32 index, std::string_view name, u
 #endif
 
 
-#ifdef __APPLE__
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
-#endif
 
 	if (g_cfg.core.mfc_debug)
 	{
@@ -2847,9 +2846,7 @@ spu_thread::spu_thread(utils::serial& ar, lv2_spu_group* group)
 #endif
 
 
-#ifdef __APPLE__
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
-#endif
 
 	if (g_cfg.core.mfc_debug)
 	{
@@ -5355,7 +5352,6 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 				// Keep the first comparison's loads ahead of the timestamp check below
 				atomic_fence_acquire();
 
-#ifdef __APPLE__
 				if (g_spu_noop_putllc_keeps_reservation.observe())
 				{
 					// Nothing is stored, so an unchanged timestamp after the second comparison is enough
@@ -5367,7 +5363,6 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 
 					return false;
 				}
-#endif
 
 				if (res == rtime && cmp_rdata(rdata, vm::_ref<spu_rdata_t>(addr)) && res.compare_and_swap_test(rtime, rtime + 128))
 				{
