@@ -707,6 +707,12 @@ namespace armsx3::bridge::title_config
 		{"BLUS31611", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES02250", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLAS57003", "Core:\n  Accurate SPU Reservations: false\n"},
+		// NHL 10: reservations off (played really well on the Odin 3 at ~60 fps (12-15)).
+		{"BLUS30345", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES00567", "Core:\n  Accurate SPU Reservations: false\n"},
+		// NHL 11: reservations off (inferred).
+		{"BLUS30568", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES00984", "Core:\n  Accurate SPU Reservations: false\n"},
 		// NHL 15 and NHL Legacy Edition: NHL 14 updated; reservations off (inferred).
 		{"BLUS31436", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLUS31485", "Core:\n  Accurate SPU Reservations: false\n"},

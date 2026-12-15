@@ -454,6 +454,12 @@ object ConfigDatabase {
         "BLUS31611" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLES02250" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLAS57003" to "Core:\n  Accurate SPU Reservations: false\n",
+        // NHL 10 (every disc release): the same EA job manager, Accurate SPU Reservations off; played really well on the Odin 3 at ~60 fps (12-15).
+        "BLUS30345" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES00567" to "Core:\n  Accurate SPU Reservations: false\n",
+        // NHL 11 (every disc release): the same EA job manager, Accurate SPU Reservations off; inferred: between NHL 10 and NHL 12, both good (not run itself).
+        "BLUS30568" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES00984" to "Core:\n  Accurate SPU Reservations: false\n",
         // NHL 15 and NHL Legacy Edition (every release): NHL 14 updated on the same game, so the same
         // reservations off (inferred, not run themselves).
         "BLUS31436" to "Core:\n  Accurate SPU Reservations: false\n",
