@@ -525,6 +525,24 @@ object ConfigDatabase {
         "BLJM61340" to "Core:\n  Accurate SPU Reservations: false\n",
         "BLJM61348" to "Core:\n  Accurate SPU Reservations: false\n",
         "NPEB02408" to "Core:\n  Accurate SPU Reservations: false\n",
+        // NBA JAM (2010) (every disc release): EA, Accurate SPU Reservations off played well with clean audio for a tester (12-15).
+        "BLUS30696" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLUS30969" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES01162" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLAS50295" to "Core:\n  Accurate SPU Reservations: false\n",
+        // NBA Live 08 (every disc release): EA, Accurate SPU Reservations off played well with clean audio for a tester (12-15).
+        "BLUS30060" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES00119" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLAS50022" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLKS20033" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM60045" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM60135" to "Core:\n  Accurate SPU Reservations: false\n",
+        // NBA Live 09 (every disc release): EA, Accurate SPU Reservations off played well with clean audio for a tester (12-15).
+        "BLUS30173" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLES00302" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLAS50070" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLKS20083" to "Core:\n  Accurate SPU Reservations: false\n",
+        "BLJM60096" to "Core:\n  Accurate SPU Reservations: false\n",
         // Fight Night Champion (every disc and digital release): the same EA job manager (threads "Thread 0"
         // to "Thread 5"). Reservations off worked nicely on the Odin 3 (12-15).
         "BLUS30608" to "Core:\n  Accurate SPU Reservations: false\n",

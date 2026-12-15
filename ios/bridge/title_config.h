@@ -777,6 +777,24 @@ namespace armsx3::bridge::title_config
 		{"BLJM61340", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLJM61348", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"NPEB02408", "Core:\n  Accurate SPU Reservations: false\n"},
+		// NBA JAM (2010): reservations off (tester, 12-15).
+		{"BLUS30696", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLUS30969", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES01162", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLAS50295", "Core:\n  Accurate SPU Reservations: false\n"},
+		// NBA Live 08: reservations off (tester, 12-15).
+		{"BLUS30060", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES00119", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLAS50022", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLKS20033", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLJM60045", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLJM60135", "Core:\n  Accurate SPU Reservations: false\n"},
+		// NBA Live 09: reservations off (tester, 12-15).
+		{"BLUS30173", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLES00302", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLAS50070", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLKS20083", "Core:\n  Accurate SPU Reservations: false\n"},
+		{"BLJM60096", "Core:\n  Accurate SPU Reservations: false\n"},
 		// Fight Night Champion (all releases): same EA job manager; reservations off works nicely.
 		{"BLUS30608", "Core:\n  Accurate SPU Reservations: false\n"},
 		{"BLES01039", "Core:\n  Accurate SPU Reservations: false\n"},
