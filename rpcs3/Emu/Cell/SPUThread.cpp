@@ -472,18 +472,61 @@ static bool spu_is_ea_job_manager(spu_thread& spu)
 	return false;
 }
 
+// Each SPU thread's answer, decided at its first MFC command and kept for the thread's life. Held in a
+// shared table keyed by the thread id, not in thread_local storage: libarmsx3-core is loaded with dlopen,
+// so on Android every thread_local read goes through the dynamic TLS resolver, and this is asked twice on
+// every MFC command of every game (about 6% of Sonic Unleashed's SPURS kernel 0 at the hub, 12-15).
+// An entry is (id << 32) | answer << 1 | 1; the constructor clears the thread's slot, since ids are reused.
+static std::array<atomic_t<u64>, 256> g_spu_ea_job_manager_cache{};
+
+static usz spu_ea_cache_slot(u32 id, u32 probe)
+{
+	return ((id ^ (id >> 8) ^ (id >> 24)) + probe) % g_spu_ea_job_manager_cache.size();
+}
+
+static void spu_ea_cache_forget(u32 id)
+{
+	for (u32 probe = 0; probe < 8; probe++)
+	{
+		auto& e = g_spu_ea_job_manager_cache[spu_ea_cache_slot(id, probe)];
+
+		if (const u64 v = e.load(); (v & 1) && static_cast<u32>(v >> 32) == id)
+		{
+			e.compare_and_swap(v, 0);
+		}
+	}
+}
+
 static bool spu_poll_park_thread(spu_thread& spu)
 {
-	thread_local u32 s_id = 0;
-	thread_local bool s_on = false;
+	const u32 id = spu.id;
+	usz free_slot = umax;
 
-	if (s_id != spu.id) [[unlikely]]
+	for (u32 probe = 0; probe < 8; probe++)
 	{
-		s_id = spu.id;
-		s_on = spu_is_ea_job_manager(spu);
+		const usz slot = spu_ea_cache_slot(id, probe);
+		const u64 v = g_spu_ea_job_manager_cache[slot].observe();
+
+		if ((v & 1) && static_cast<u32>(v >> 32) == id) [[likely]]
+		{
+			return (v & 2) != 0;
+		}
+
+		if (!(v & 1) && free_slot == umax)
+		{
+			free_slot = slot;
+		}
 	}
 
-	return s_on;
+	const bool on = spu_is_ea_job_manager(spu);
+	const u64 entry = (u64{id} << 32) | (on ? 2 : 0) | 1;
+
+	if (free_slot != umax)
+	{
+		g_spu_ea_job_manager_cache[free_slot].compare_and_swap(u64{0}, entry);
+	}
+
+	return on;
 }
 
 // Sonic Unleashed's SPURS kernel 0 writes one line with PUTLLUC about 320,000 times a second at the hub
@@ -2795,6 +2838,7 @@ spu_thread::spu_thread(lv2_spu_group* group, u32 index, std::string_view name, u
 
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
 	g_spu_light_putlluc = spu_light_putlluc_title(Emu.GetTitleID());
+	spu_ea_cache_forget(id);
 
 	if (g_cfg.core.mfc_debug)
 	{
@@ -2867,6 +2911,7 @@ spu_thread::spu_thread(utils::serial& ar, lv2_spu_group* group)
 
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
 	g_spu_light_putlluc = spu_light_putlluc_title(Emu.GetTitleID());
+	spu_ea_cache_forget(id);
 
 	if (g_cfg.core.mfc_debug)
 	{
