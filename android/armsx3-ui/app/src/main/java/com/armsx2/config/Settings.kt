@@ -682,6 +682,11 @@ data class Settings(
      *  centering (false), so the bottom is free for touch controls. Applied live via
      *  NativeApp.setPortraitRenderTop; only affects a portrait window. */
     val portraitRenderTop: Boolean = true,
+    /** GitHub #403: in LANDSCAPE, top-align the render (true) instead of vertical-centering (false,
+     *  default). Only does something when the window is taller than the game's aspect (foldables,
+     *  tablets), which letterboxes it top and bottom; the freed bottom is room for touch controls.
+     *  Applied live via NativeApp.setLandscapeRenderTop. */
+    val landscapeRenderTop: Boolean = false,
     /** Cardboard VR: the picture twice, side by side, for a phone in a VR headset (the ARMSX2
      *  community asked for PPSSPP's mode). Size is each picture's width in % of its half of the
      *  screen (20-100); spacing moves the two apart (+) or together (-) and vertical moves them up
@@ -1339,6 +1344,7 @@ data class Settings(
         // GS-thread global, applied live; no persisted EmuCore key needed.
         if (emitSink == null) NativeApp.setFrameSkip(frameSkip.coerceIn(0, 5))
         if (emitSink == null) NativeApp.setPortraitRenderTop(portraitRenderTop)
+        if (emitSink == null) NativeApp.setLandscapeRenderTop(landscapeRenderTop)
         if (emitSink == null) NativeApp.setCardboardVr(cardboardVr, cardboardVrSize.coerceIn(20, 100),
             cardboardVrSpacing.coerceIn(-100, 100), cardboardVrVertical.coerceIn(-100, 100))
         if (emitSink == null) NativeApp.setVerticalStretch(stretchY.coerceIn(10, 300))
@@ -2348,6 +2354,7 @@ data class Settings(
         put("customDriverId", customDriverId)
         put("orientation", orientation)
         put("portraitRenderTop", portraitRenderTop)
+        put("landscapeRenderTop", landscapeRenderTop)
         put("cardboardVr", cardboardVr)
         put("cardboardVrSize", cardboardVrSize)
         put("cardboardVrSpacing", cardboardVrSpacing)
@@ -2732,6 +2739,7 @@ data class Settings(
                 customDriverId = json.optString("customDriverId", def.customDriverId),
                 orientation = json.optInt("orientation", def.orientation),
                 portraitRenderTop = json.optBoolean("portraitRenderTop", def.portraitRenderTop),
+                landscapeRenderTop = json.optBoolean("landscapeRenderTop", def.landscapeRenderTop),
                 cardboardVr = json.optBoolean("cardboardVr", def.cardboardVr),
                 cardboardVrSize = json.optInt("cardboardVrSize", def.cardboardVrSize).coerceIn(20, 100),
                 cardboardVrSpacing = json.optInt("cardboardVrSpacing", def.cardboardVrSpacing).coerceIn(-100, 100),
@@ -3084,6 +3092,7 @@ data class Settings(
             if (current.customDriverId != base.customDriverId) j.put("customDriverId", current.customDriverId)
             if (current.orientation != base.orientation) j.put("orientation", current.orientation)
             if (current.portraitRenderTop != base.portraitRenderTop) j.put("portraitRenderTop", current.portraitRenderTop)
+            if (current.landscapeRenderTop != base.landscapeRenderTop) j.put("landscapeRenderTop", current.landscapeRenderTop)
             if (current.cardboardVr != base.cardboardVr) j.put("cardboardVr", current.cardboardVr)
             if (current.cardboardVrSize != base.cardboardVrSize) j.put("cardboardVrSize", current.cardboardVrSize)
             if (current.cardboardVrSpacing != base.cardboardVrSpacing) j.put("cardboardVrSpacing", current.cardboardVrSpacing)
@@ -3423,6 +3432,7 @@ data class Settings(
             customDriverId = if (overrides.has("customDriverId")) overrides.getString("customDriverId") else base.customDriverId,
             orientation = if (overrides.has("orientation")) overrides.getInt("orientation") else base.orientation,
             portraitRenderTop = if (overrides.has("portraitRenderTop")) overrides.getBoolean("portraitRenderTop") else base.portraitRenderTop,
+            landscapeRenderTop = if (overrides.has("landscapeRenderTop")) overrides.getBoolean("landscapeRenderTop") else base.landscapeRenderTop,
             cardboardVr = if (overrides.has("cardboardVr")) overrides.getBoolean("cardboardVr") else base.cardboardVr,
             cardboardVrSize = if (overrides.has("cardboardVrSize")) overrides.getInt("cardboardVrSize").coerceIn(20, 100) else base.cardboardVrSize,
             cardboardVrSpacing = if (overrides.has("cardboardVrSpacing")) overrides.getInt("cardboardVrSpacing").coerceIn(-100, 100) else base.cardboardVrSpacing,

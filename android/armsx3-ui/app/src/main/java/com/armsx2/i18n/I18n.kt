@@ -1793,6 +1793,8 @@ val EN: Map<String, String> = mapOf(
     "renderer.portraitPosition.top" to "Top",
     "renderer.portraitPosition.center" to "Center",
     "renderer.portraitPosition.description" to "In portrait, place the game at the top of the screen (leaving the bottom free for touch controls) or vertically centered. Only affects portrait orientation.",
+    "renderer.landscapePosition.label" to "Landscape Render Position",
+    "renderer.landscapePosition.description" to "In landscape, place the game at the top of the screen or vertically centered. The game only moves when the screen is taller than the game, as on foldables and tablets, leaving the bottom free for touch controls.",
     "renderer.cardboard.label" to "Cardboard VR",
     "renderer.cardboard.description" to "Shows the game twice, side by side, one picture for each eye, for a phone in a Cardboard-style VR viewer. Hold the phone in landscape. Games with stereo 3D give each eye its own view when 3D Display Enabled is on in All Core Settings and the PS3 resolution is 1280x720. RetroArch shaders and SGSR are skipped while this is on; FSR still works.",
     "renderer.cardboard.size.label" to "VR Picture Size",

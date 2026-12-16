@@ -77,7 +77,7 @@ struct CoreApi {
   void (*setPadSensor)(int port, int x, int y, int z, int g);
   int (*getPadRumble)(int port);
   void (*setThermals)(float cpu, float gpu, float battery, bool show);
-  void (*setRenderPosition)(bool portraitTop, int topInset);
+  void (*setRenderPosition)(bool portraitTop, int topInset, bool landscapeTop);
   void (*setCardboardVr)(bool on, int size, int spacing, int vertical);
   void (*setVerticalStretch)(int percent);
   void (*setPadDeviceClasses)(const int *classes, int count);
@@ -982,12 +982,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_armsx3_core_ARMSX3_setThermals(
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_armsx3_core_ARMSX3_setRenderPosition(
-    JNIEnv *, jobject, jboolean portraitTop, jint topInset) {
+    JNIEnv *, jobject, jboolean portraitTop, jint topInset, jboolean landscapeTop) {
   if (coreLib.setRenderPosition == nullptr) {
     return;
   }
 
-  coreLib.setRenderPosition(portraitTop == JNI_TRUE, topInset);
+  coreLib.setRenderPosition(portraitTop == JNI_TRUE, topInset, landscapeTop == JNI_TRUE);
 }
 
 // Cardboard VR: the picture twice, side by side (android/src/armsx3-core.cpp, _armsx3_setCardboardVr).

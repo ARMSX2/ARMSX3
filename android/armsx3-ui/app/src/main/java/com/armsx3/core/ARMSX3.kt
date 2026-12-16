@@ -136,7 +136,7 @@ class ARMSX3 {
      * API for SoC temperatures -- so the core is only ever told the answer.
      */
     external fun setThermals(cpu: Float, gpu: Float, battery: Float, show: Boolean)
-    external fun setRenderPosition(portraitTop: Boolean, topInset: Int)
+    external fun setRenderPosition(portraitTop: Boolean, topInset: Int, landscapeTop: Boolean)
     /** Cardboard VR: the picture twice, side by side; size 20-100 (% of an eye's half), spacing and
      *  vertical -100..100 (apart / higher when positive). */
     external fun setCardboardVr(on: Boolean, size: Int, spacing: Int, vertical: Int)

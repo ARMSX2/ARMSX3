@@ -45,7 +45,7 @@ internal val SETTINGS_CATEGORY_FIELDS: Map<SettingsCategory, List<String>> = map
         "fxaa", "gpuProfile", "gsBackThreadMode", "hardwareDownloadMode", "hwAa1",
         "hwAccurateAlphaTest", "loadTextureReplacements",
         "loadTextureReplacementsAsync", "maxAnisotropy", "orientation",
-        "osdShowTextureReplacements", "portraitRenderTop", "precacheTextureReplacements",
+        "osdShowTextureReplacements", "portraitRenderTop", "landscapeRenderTop", "precacheTextureReplacements",
         "cardboardVr", "cardboardVrSize", "cardboardVrSpacing", "cardboardVrVertical", "stretchY",
         "ps3AnisoFilter", "ps3AsyncTexStream", "ps3DisableZcull", "ps3DisplayAspect",
         "ps3MsaaMode", "ps3MultithreadedRsx", "ps3ReadColorBuffers", "ps3ReadDepthBuffer",

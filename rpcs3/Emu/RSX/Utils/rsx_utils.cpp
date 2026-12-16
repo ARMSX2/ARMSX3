@@ -229,10 +229,24 @@ namespace rsx
 
 	atomic_t<u32> g_render_top_portrait{0};
 	atomic_t<u32> g_render_top_inset{0};
+	atomic_t<u32> g_render_top_landscape{0}; // GitHub #403, set with the two above (armsx3-core.cpp)
 
 	areau apply_render_position(const areau& region, const size2u& output_dimensions)
 	{
-		if (output_dimensions.height <= output_dimensions.width || !g_render_top_portrait)
+		if (output_dimensions.height <= output_dimensions.width)
+		{
+			// Landscape: a window taller than the game's aspect (foldables, tablets) letterboxes it
+			// top and bottom. Top moves the picture flush to the top, so the room is all below it.
+			// The camera cutout is on a side in landscape, so there is no inset to clear.
+			if (g_render_top_landscape && region.y1 > 0 && region.height() < output_dimensions.height)
+			{
+				return areau{ region.x1, 0, region.x2, region.height() };
+			}
+
+			return region;
+		}
+
+		if (!g_render_top_portrait)
 		{
 			return region;
 		}

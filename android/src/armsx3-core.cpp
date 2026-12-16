@@ -7220,15 +7220,23 @@ extern "C" void _armsx3_setThermals(float cpu, float gpu, float battery, bool sh
   }
 }
 
-// Where the letterboxed image sits in a portrait window, plus the cutout inset to clear once
-// it is at the top. See rsx::apply_render_position, which ignores landscape windows.
-extern "C" void _armsx3_setRenderPosition(bool portraitTop, int topInset) {
+namespace rsx {
+extern atomic_t<u32> g_render_top_landscape;
+}
+
+// Where the letterboxed image sits: at the top of a portrait window (plus the cutout inset to
+// clear once it is there), and at the top of a landscape window taller than the game's aspect
+// (GitHub #403: foldables and tablets). See rsx::apply_render_position.
+extern "C" void _armsx3_setRenderPosition(bool portraitTop, int topInset, bool landscapeTop) {
   const u32 top = portraitTop ? 1 : 0;
   const u32 inset = topInset > 0 ? static_cast<u32>(topInset) : 0;
+  const u32 landscape = landscapeTop ? 1 : 0;
 
-  if (rsx::g_render_top_portrait != top || rsx::g_render_top_inset != inset) {
+  if (rsx::g_render_top_portrait != top || rsx::g_render_top_inset != inset ||
+      rsx::g_render_top_landscape != landscape) {
     rsx::g_render_top_portrait = top;
     rsx::g_render_top_inset = inset;
+    rsx::g_render_top_landscape = landscape;
     request_paused_redraw();
   }
 }

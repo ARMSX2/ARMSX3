@@ -328,6 +328,17 @@ fun RendererTab(state: MutableState<Settings>) {
                 notDefault = s.notDefault { it.portraitRenderTop },
             )
             SettingsDivider()
+            // GitHub #403: the same in a LANDSCAPE window. Only moves anything when the window is
+            // taller than the game's aspect (foldables, tablets), so Center stays the default.
+            SegmentedRow(
+                label = str("renderer.landscapePosition.label"),
+                options = listOf(str("renderer.portraitPosition.top"), str("renderer.portraitPosition.center")),
+                selectedIndex = if (s.landscapeRenderTop) 0 else 1,
+                description = str("renderer.landscapePosition.description"),
+                onChange = { apply(s.copy(landscapeRenderTop = it == 0)) },
+                notDefault = s.notDefault { it.landscapeRenderTop },
+            )
+            SettingsDivider()
             // Cardboard VR (asked for by the ARMSX2 community, after PPSSPP's mode): the picture
             // twice, side by side, one per eye, for a phone in a VR viewer. Drawn by the core's
             // presenters (VKPresent.cpp, GLPresent.cpp); live via NativeApp.setCardboardVr through

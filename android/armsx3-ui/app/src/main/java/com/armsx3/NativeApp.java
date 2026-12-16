@@ -425,11 +425,12 @@ public final class NativeApp {
     // inherited from the PCSX2 shim layer, so the setting saved and did nothing.
     private static boolean sPortraitRenderTop = true;
     private static int sPortraitRenderTopInset = 0;
+    private static boolean sLandscapeRenderTop = false;
 
     private static void pushRenderPosition() {
         try {
             com.armsx3.core.ARMSX3.Companion.getInstance()
-                .setRenderPosition(sPortraitRenderTop, sPortraitRenderTopInset);
+                .setRenderPosition(sPortraitRenderTop, sPortraitRenderTopInset, sLandscapeRenderTop);
         } catch (Throwable ignored) {
             // A core without the symbol centres the image, which is what it did before this.
         }
@@ -437,6 +438,11 @@ public final class NativeApp {
 
     public static void setPortraitRenderTop(boolean top) {
         sPortraitRenderTop = top;
+        pushRenderPosition();
+    }
+    /** GitHub #403: top-align the picture in a landscape window too (foldables, tablets). */
+    public static void setLandscapeRenderTop(boolean top) {
+        sLandscapeRenderTop = top;
         pushRenderPosition();
     }
     public static void setPortraitRenderTopInset(int px) {

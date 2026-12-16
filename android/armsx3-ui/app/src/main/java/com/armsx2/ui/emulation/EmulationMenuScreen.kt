@@ -1293,9 +1293,9 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
         Spacer(Modifier.height(6.dp))
         // Where the picture sits in the window. In-game for the same reason as screen aspect:
         // you are looking at the thing you are moving, and on a handheld this is something you
-        // adjust once you can see the touch controls over the game. Two rows because a handheld
-        // Portrait only: landscape had the same control and it could never do anything, because
-        // a 16:9 game in a 16:9 window has no letterbox bar to move into.
+        // adjust once you can see the touch controls over the game. Two rows: portrait, and
+        // landscape (GitHub #403), which only moves the picture when the window is taller than the
+        // game's aspect, as on foldables and tablets; a 16:9 phone has no bar to move into.
         HorizontalOptions(
             title = str("renderer.portraitPosition.label"),
             options = listOf(
@@ -1303,6 +1303,15 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
             ).mapIndexed { index, label -> index to label },
             selected = if (settings.portraitRenderTop) 0 else 1,
             onSelect = { v -> viewModel.updateSettings { it.copy(portraitRenderTop = v == 0) } },
+        )
+        Spacer(Modifier.height(6.dp))
+        HorizontalOptions(
+            title = str("renderer.landscapePosition.label"),
+            options = listOf(
+                str("renderer.portraitPosition.top"), str("renderer.portraitPosition.center"),
+            ).mapIndexed { index, label -> index to label },
+            selected = if (settings.landscapeRenderTop) 0 else 1,
+            onSelect = { v -> viewModel.updateSettings { it.copy(landscapeRenderTop = v == 0) } },
         )
         Spacer(Modifier.height(6.dp))
         // Cardboard VR, the Renderer tab's toggle and its three adjustments. In-game because the

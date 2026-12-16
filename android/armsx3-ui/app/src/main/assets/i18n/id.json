@@ -1114,7 +1114,7 @@
  "renderer.fit.stretch": "Regangkan",
  "renderer.forceCpuBlit.label": "Paksa CPU Blit",
  "renderer.landscapePosition.center": "Pusat",
- "renderer.landscapePosition.description": "Dalam lanskap, letakkan game di bagian atas layar atau di tengah secara vertikal (default). Atas cocok untuk kontroler lipat dan perangkat clamshell, yang layarnya terbuka ke bawah sehingga gambar di tengah berada terlalu rendah. Hanya memengaruhi orientasi lanskap.",
+ "renderer.landscapePosition.description": "Dalam mode lanskap, letakkan game di bagian atas layar atau di tengah secara vertikal. Game hanya bergeser jika layar lebih tinggi dari game, seperti pada ponsel lipat dan tablet, sehingga bagian bawah bebas untuk kontrol sentuh.",
  "renderer.landscapePosition.label": "Posisi Render Lanskap",
  "renderer.landscapePosition.top": "Atas",
  "renderer.loadTexturePacks.description": "Memuat tekstur pengganti dari folder tekstur game yang aktif.",
