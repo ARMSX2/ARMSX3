@@ -552,11 +552,12 @@ object ConfigDatabase {
         "BLJM60261" to "Core:\n  Accurate SPU Reservations: false\n",
         // Sonic Unleashed (every release): the PS3 game runs uncapped and swings between 30 and 60, which
         // judders on Android; a 30 fps limit (as on Xbox 360) plays much more evenly (tester, 12-15).
-        "BLUS30244" to "Video:\n  Frame limit: 30\n",
-        "BLES00425" to "Video:\n  Frame limit: 30\n",
-        "BLAS50082" to "Video:\n  Frame limit: 30\n",
-        "NPUB31204" to "Video:\n  Frame limit: 30\n",
-        "NPEB01347" to "Video:\n  Frame limit: 30\n",
+        // TEST 12-15: SPU Block Size Giga (Mega helped 21 -> 22.5), so SPURS kernel 0 (the hub's pace) runs as larger compiled blocks.
+        "BLUS30244" to "Video:\n  Frame limit: 30\nCore:\n  SPU Block Size: Giga\n",
+        "BLES00425" to "Video:\n  Frame limit: 30\nCore:\n  SPU Block Size: Giga\n",
+        "BLAS50082" to "Video:\n  Frame limit: 30\nCore:\n  SPU Block Size: Giga\n",
+        "NPUB31204" to "Video:\n  Frame limit: 30\nCore:\n  SPU Block Size: Giga\n",
+        "NPEB01347" to "Video:\n  Frame limit: 30\nCore:\n  SPU Block Size: Giga\n",
         // Fight Night Champion (every disc and digital release): the same EA job manager (threads "Thread 0"
         // to "Thread 5"). Reservations off worked nicely on the Odin 3 (12-15).
         "BLUS30608" to "Core:\n  Accurate SPU Reservations: false\n",
