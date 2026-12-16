@@ -89,6 +89,23 @@ namespace vk
 		return s_available;
 	}
 
+	std::unique_ptr<vk::color_resolve_gfx> g_color_resolver_gfx;
+	std::unique_ptr<vk::color_unresolve_gfx> g_color_unresolver_gfx;
+
+	bool msaa_color_conversion_uses_draws()
+	{
+		static const bool s_draws = []()
+		{
+			const bool no_storage = !g_render_device->get_msaa_storage_support();
+			const bool draws = no_storage || gfx_conversion_available();
+			rsx_log.warning("MSAA colour conversions run as %s (multisampled storage images %s).",
+				draws ? "draws" : "compute", no_storage ? "unsupported" : "supported");
+			return draws;
+		}();
+
+		return s_draws;
+	}
+
 	std::unique_ptr<vk::gfx_shuffle_pass> g_gfx_shuffle;
 	std::unique_ptr<vk::gfx_shuffle_pass> g_gfx_shuffle_32;
 	std::unique_ptr<vk::gfx_gather_d24x8_pass> g_gfx_gather_d24x8[2];
@@ -105,7 +122,17 @@ namespace vk
 
 	void resolve_image(vk::command_buffer& cmd, vk::viewable_image* dst, vk::viewable_image* src)
 	{
-		if (src->aspect() == VK_IMAGE_ASPECT_COLOR_BIT)
+		if (src->aspect() == VK_IMAGE_ASPECT_COLOR_BIT && msaa_color_conversion_uses_draws())
+		{
+			std::vector<vk::image*> surface = { dst };
+			auto& dev = cmd.get_command_pool().get_owner();
+			auto renderpass = vk::get_renderpass(dev, vk::get_renderpass_key(surface));
+
+			initialize_pass(g_color_resolver_gfx, dev);
+			g_color_resolver_gfx->run(cmd, src, dst, renderpass);
+			vk::end_renderpass(cmd);
+		}
+		else if (src->aspect() == VK_IMAGE_ASPECT_COLOR_BIT)
 		{
 			auto &job = g_resolve_helpers[src->format()];
 
@@ -174,7 +201,17 @@ namespace vk
 
 	void unresolve_image(vk::command_buffer& cmd, vk::viewable_image* dst, vk::viewable_image* src)
 	{
-		if (src->aspect() == VK_IMAGE_ASPECT_COLOR_BIT)
+		if (src->aspect() == VK_IMAGE_ASPECT_COLOR_BIT && msaa_color_conversion_uses_draws())
+		{
+			std::vector<vk::image*> surface = { dst };
+			auto& dev = cmd.get_command_pool().get_owner();
+			auto renderpass = vk::get_renderpass(dev, vk::get_renderpass_key(surface));
+
+			initialize_pass(g_color_unresolver_gfx, dev);
+			g_color_unresolver_gfx->run(cmd, dst, src, renderpass);
+			vk::end_renderpass(cmd);
+		}
+		else if (src->aspect() == VK_IMAGE_ASPECT_COLOR_BIT)
 		{
 			auto &job = g_unresolve_helpers[src->format()];
 
@@ -457,6 +494,18 @@ namespace vk
 			g_gfx_shuffle.reset();
 		}
 
+		if (g_color_resolver_gfx)
+		{
+			g_color_resolver_gfx->destroy();
+			g_color_resolver_gfx.reset();
+		}
+
+		if (g_color_unresolver_gfx)
+		{
+			g_color_unresolver_gfx->destroy();
+			g_color_unresolver_gfx.reset();
+		}
+
 		for (auto &task : g_resolve_helpers)
 		{
 			task.second->destroy();
@@ -515,6 +564,8 @@ namespace vk
 		if (g_stencil_unresolver) g_stencil_unresolver->free_resources();
 		if (g_depthstencil_resolver) g_depthstencil_resolver->free_resources();
 		if (g_depthstencil_unresolver) g_depthstencil_unresolver->free_resources();
+		if (g_color_resolver_gfx) g_color_resolver_gfx->free_resources();
+		if (g_color_unresolver_gfx) g_color_unresolver_gfx->free_resources();
 	}
 
 
@@ -555,6 +606,31 @@ namespace vk
 		m_src = fmt::replace_all(m_src, syntax_replace);
 
 		rsx_log.notice("Compute shader:\n%s", m_src);
+	}
+
+	color_resolve_gfx_base::color_resolve_gfx_base(bool unresolve)
+	{
+		vs_src =
+			#include "Emu/RSX/Program/GLSLSnippets/GenericVSPassthrough.glsl"
+			;
+
+		static const char* resolver =
+			#include "Emu/RSX/Program/MSAA/ColorResolvePassGfx.glsl"
+			;
+
+		static const char* unresolver =
+			#include "Emu/RSX/Program/MSAA/ColorUnresolvePassGfx.glsl"
+			;
+
+		fs_src = unresolve ? unresolver : resolver;
+
+		renderpass_config.set_attachment_count(1);
+		renderpass_config.set_color_mask(0, true, true, true, true);
+		renderpass_config.set_depth_mask(false);
+
+		// 1:1 texel fetches; no filtering and no uniform buffer
+		m_sampler_filter = VK_FILTER_NEAREST;
+		m_num_uniform_buffers = 0;
 	}
 
 	void depth_resolve_base::build(bool resolve_depth, bool resolve_stencil, bool is_unresolve)

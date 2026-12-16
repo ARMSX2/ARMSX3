@@ -22,6 +22,7 @@ namespace vk
 
 	void resolve_image(vk::command_buffer& cmd, vk::viewable_image* dst, vk::viewable_image* src);
 	void unresolve_image(vk::command_buffer& cmd, vk::viewable_image* dst, vk::viewable_image* src);
+	bool msaa_color_conversion_uses_draws();
 
 	class image_reference_sync_barrier
 	{
@@ -316,8 +317,10 @@ namespace vk
 			{
 				usage_flags |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 			}
-			else
+			else if (!vk::msaa_color_conversion_uses_draws())
 			{
+				// Only the compute colour conversions write it as a storage image. A multisampled
+				// storage image is invalid on a driver without that feature (Turnip).
 				usage_flags |= VK_IMAGE_USAGE_STORAGE_BIT;
 			}
 

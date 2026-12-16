@@ -1181,15 +1181,22 @@ namespace vk
 
 		if (!pgpu->features.shaderStorageImageMultisample || !pgpu->features.shaderStorageImageWriteWithoutFormat)
 		{
-			// Disable MSAA if any of these two features are unsupported
-			if (g_cfg.video.antialiasing_level != msaa_level::none)
+			// The compute colour conversions need both; without them they run as draws instead
+			// (VKResolveHelper.cpp), which needs per-sample shading. Turnip reports neither storage
+			// feature. Only a driver without sample-rate shading loses MSAA.
+			if (g_cfg.video.antialiasing_level != msaa_level::none && !pgpu->features.sampleRateShading)
 			{
 				rsx_log.error("Your GPU driver does not support some required MSAA features. MSAA will be disabled.");
 				g_cfg.video.antialiasing_level.set(msaa_level::none);
+				enabled_features.sampleRateShading = VK_FALSE;
+				enabled_features.alphaToOne = VK_FALSE;
+			}
+			else if (g_cfg.video.antialiasing_level != msaa_level::none)
+			{
+				rsx_log.warning("MSAA colour conversions run as draws: this driver has no multisampled storage images.");
+				enabled_features.alphaToOne = pgpu->features.alphaToOne;
 			}
 
-			enabled_features.sampleRateShading = VK_FALSE;
-			enabled_features.alphaToOne = VK_FALSE;
 			enabled_features.shaderStorageImageMultisample = VK_FALSE;
 			enabled_features.shaderStorageImageWriteWithoutFormat = VK_FALSE;
 		}

@@ -385,6 +385,95 @@ namespace vk
 		}
 	};
 
+	// MSAA colour conversions as draws, for drivers without multisampled storage images (Turnip
+	// has none, so the compute kernels above cannot run and MSAA used to be switched off) and for
+	// every Adreno driver (a compute dispatch is an engine switch there; see gfx_shuffle_pass).
+	// Same sample layout as the compute kernels and the depth passes: a sample per pixel of the
+	// single-sample image, samples_x across and samples_y down.
+	struct color_resolve_gfx_base : public overlay_pass
+	{
+		s32 static_parameters[2]{};
+
+		static constexpr usz fragment_push_constants_size = sizeof(static_parameters);
+
+		color_resolve_gfx_base(bool unresolve);
+
+		std::vector<glsl::program_input> get_fragment_inputs() override
+		{
+			auto result = overlay_pass::get_fragment_inputs();
+			result.push_back(glsl::program_input::make(
+				::glsl::glsl_fragment_program,
+				"push_constants",
+				glsl::input_type_push_constant,
+				0,
+				umax,
+				glsl::push_constant_ref{ .size = fragment_push_constants_size }
+			));
+			return result;
+		}
+
+		void update_uniforms(vk::command_buffer& cmd, vk::glsl::program* program) override
+		{
+			vkCmdPushConstants(cmd, program->layout(), VK_SHADER_STAGE_FRAGMENT_BIT, 0, fragment_push_constants_size, static_parameters);
+		}
+
+		void update_sample_configuration(vk::image* msaa_image)
+		{
+			switch (msaa_image->samples())
+			{
+			case 2:
+				static_parameters[0] = 2;
+				static_parameters[1] = 1;
+				break;
+			case 4:
+				static_parameters[0] = static_parameters[1] = 2;
+				break;
+			default:
+				fmt::throw_exception("Unsupported sample count %d", msaa_image->samples());
+			}
+		}
+	};
+
+	struct color_resolve_gfx : color_resolve_gfx_base
+	{
+		color_resolve_gfx() : color_resolve_gfx_base(false) {}
+
+		void run(vk::command_buffer& cmd, vk::viewable_image* msaa_image, vk::viewable_image* resolve_image, VkRenderPass render_pass)
+		{
+			update_sample_configuration(msaa_image);
+			auto src_view = msaa_image->get_view(rsx::default_remap_vector.with_encoding(VK_REMAP_VIEW_MULTISAMPLED));
+
+			overlay_pass::run(
+				cmd,
+				{ 0, 0, resolve_image->width(), resolve_image->height() },
+				resolve_image, src_view,
+				render_pass);
+		}
+	};
+
+	struct color_unresolve_gfx : color_resolve_gfx_base
+	{
+		color_unresolve_gfx() : color_resolve_gfx_base(true) {}
+
+		void run(vk::command_buffer& cmd, vk::viewable_image* msaa_image, vk::viewable_image* resolve_image, VkRenderPass render_pass)
+		{
+			renderpass_config.set_multisample_state(msaa_image->samples(), 0xFFFF, true, false, false);
+			renderpass_config.set_multisample_shading_rate(1.f);
+			update_sample_configuration(msaa_image);
+
+			auto src_view = resolve_image->get_view(rsx::default_remap_vector.with_encoding(VK_REMAP_IDENTITY));
+
+			overlay_pass::run(
+				cmd,
+				{ 0, 0, msaa_image->width(), msaa_image->height() },
+				msaa_image, src_view,
+				render_pass);
+		}
+	};
+
+	// True when the MSAA colour conversions run as draws (above) instead of compute.
+	bool msaa_color_conversion_uses_draws();
+
 	// Swaps the two 16-bit halves of every 32-bit word in a buffer, on the GRAPHICS pipe.
 	//
 	// This is the fragment-shader twin of vk::cs_shuffle_32_16. It exists because on Adreno 830

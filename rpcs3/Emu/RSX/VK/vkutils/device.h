@@ -334,6 +334,9 @@ namespace vk
 		bool get_depth_bounds_support() const { return pgpu->features.depthBounds != VK_FALSE; }
 		bool get_depth_clamp_support() const { return pgpu->features.depthClamp != VK_FALSE; }
 		bool get_alpha_to_one_support() const { return pgpu->features.alphaToOne != VK_FALSE; }
+		// Multisampled storage images: what the compute MSAA colour conversions need. Turnip has none;
+		// without them the conversions run as draws (VKResolveHelper.cpp) and MSAA still works.
+		bool get_msaa_storage_support() const { return pgpu->features.shaderStorageImageMultisample != VK_FALSE && pgpu->features.shaderStorageImageWriteWithoutFormat != VK_FALSE; }
 		bool get_anisotropic_filtering_support() const { return pgpu->features.samplerAnisotropy != VK_FALSE; }
 		bool get_wide_lines_support() const { return pgpu->features.wideLines != VK_FALSE; }
 		bool get_conditional_render_support() const { return pgpu->optional_features_support.conditional_rendering; }
