@@ -1091,7 +1091,6 @@ public:
 	// Forget every checked program (the whole local storage was replaced)
 	void note_ls_reset();
 
-	void dump_trust_stats() const;
 
 	// Returns true if reservation existed but was just discovered to be lost
 	// It is safe to use on any address, even if not directly accessed by SPU (so it's slower)

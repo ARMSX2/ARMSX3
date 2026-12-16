@@ -557,8 +557,8 @@ static bool spu_noop_putllc_keeps_reservation_title(std::string_view title)
 	static constexpr std::string_view s_titles[] =
 	{
 		"BCUS98111"sv, "BCES00510"sv, "BCES00799"sv, "BCJS37001"sv, "BCAS25003"sv, "BCKS15003"sv,
-		// TEST: Sonic Unleashed's SPURS kernels write back an unchanged line about 70,000 times a
-		// second each on Android (12-15 census, line 0x30002c00), so each one cancelled the others.
+		// Sonic Unleashed: its SPURS kernels write back an unchanged line about 70,000 times a second
+		// each on Android, so each one cancelled the others.
 		"BLUS30244"sv, "BLES00425"sv, "BLAS50082"sv, "NPUB31204"sv, "NPEB01347"sv,
 	};
 
@@ -2338,7 +2338,6 @@ enum : s64
 
 spu_thread::~spu_thread()
 {
-	dump_trust_stats();
 
 	// Unmap LS and its mirrors
 	for (s64 ls_offs = 0 - SIGNED_LS_SIZE * 2; ls_offs <= SIGNED_LS_SIZE * 2; ls_offs += SIGNED_LS_SIZE)
@@ -2608,18 +2607,6 @@ void spu_thread::note_ls_reset()
 
 	__atomic_store_n(&t.code_pages, 0, __ATOMIC_RELAXED);
 	std::memset(t.code_map, 0, sizeof(t.code_map));
-}
-
-void spu_thread::dump_trust_stats() const
-{
-	if (!spu_trust_enabled() || get_type() != spu_type::threaded)
-	{
-		return;
-	}
-
-	const auto& t = *trust();
-	spu_log.notice("SPU trust [%s]: fills=%llu bumps local=%llu remote=%llu unchanged writes=%llu store_calls=%llu get_calls=%llu throttles=%llu shadow hits=%llu STALE=%llu",
-		*spu_tname.load(), t.fills, t.bumps_local, t.bumps_remote, t.same_writes, t.store_calls, t.get_calls, t.throttles, t.hits_shadow, t.stale);
 }
 
 // Called from a program's entry stub when its slot missed: mark its code, then return the generation
@@ -6590,14 +6577,7 @@ namespace
 	{
 		u32 eal = 0, lsa = 0, size = 0;
 		u64 streak_start = 0, last_ns = 0;
-		u64 parks = 0, parked_ns = 0, report_ns = 0;
 		bool told = false;
-
-		// TEST census: what this thread's DMA is, for the 5 s report
-		u64 gets = 0, get_bytes = 0, puts = 0, put_bytes = 0, unchanged = 0, unchanged_bytes = 0;
-		u64 by_size[5]{};                    // GETs of <= 128 B, 1 KB, 4 KB, 16 KB, more
-		u64 rep_fast = 0, rep_mid = 0, rep_slow = 0; // the same unchanged GET again within 5 us, 5-50 us, later
-		u64 census_ns = 0;
 
 		struct key_t { u32 eal, lsa, size; };
 		std::array<key_t, 4> keys{};
@@ -6624,44 +6604,6 @@ namespace
 		return static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 #endif
 	}
-
-	// The 5 s DMA census in the log is for test builds: ARMSX3_SPU_POLL_PARK_STATS=1
-	const bool s_poll_park_census_on = []
-	{
-		const char* v = std::getenv("ARMSX3_SPU_POLL_PARK_STATS");
-		return v && v[0] == '1';
-	}();
-}
-
-static void spu_poll_park_census(spu_thread& spu, u64 now)
-{
-	if (!s_poll_park_census_on)
-	{
-		return;
-	}
-
-	auto& st = s_poll_park;
-
-	if (!st.census_ns)
-	{
-		st.census_ns = now;
-		return;
-	}
-
-	if (now - st.census_ns < 5'000'000'000ull)
-	{
-		return;
-	}
-
-	spu_log.notice("SPU DMA census: '%s' in %.1f s: GET %u (%u KB; <=128 B %u, <=1 KB %u, <=4 KB %u, <=16 KB %u, more %u), unchanged GET %u (%u KB; same again <5 us %u, 5-50 us %u, later %u), PUT %u (%u KB), parks %u",
-		*spu.spu_tname.load(), double(now - st.census_ns) / 1e9, st.gets, st.get_bytes / 1024, st.by_size[0], st.by_size[1], st.by_size[2], st.by_size[3], st.by_size[4],
-		st.unchanged, st.unchanged_bytes / 1024, st.rep_fast, st.rep_mid, st.rep_slow, st.puts, st.put_bytes / 1024, st.parks);
-
-	st.census_ns = now;
-	st.gets = st.get_bytes = st.puts = st.put_bytes = st.unchanged = st.unchanged_bytes = 0;
-	st.by_size[0] = st.by_size[1] = st.by_size[2] = st.by_size[3] = st.by_size[4] = 0;
-	st.rep_fast = st.rep_mid = st.rep_slow = 0;
-	st.parks = 0;
 }
 
 static void spu_poll_park_other_cmd()
@@ -6675,10 +6617,6 @@ static void spu_poll_park_get(spu_thread& spu, const spu_mfc_cmd& cmd)
 	auto& st = s_poll_park;
 	const u32 eal = cmd.eal, lsa = cmd.lsa & 0x3fff0, size = cmd.size;
 
-	st.gets++;
-	st.get_bytes += size;
-	st.by_size[size <= 128 ? 0 : size <= 1024 ? 1 : size <= 4096 ? 2 : size <= 16384 ? 3 : 4]++;
-
 	// reads of ordinary memory up to 4 KB
 	if (!size || size > 4096 || eal >= 0xe0000000u || (lsa + size) > SPU_LS_SIZE || !vm::check_addr(eal, vm::page_readable, size))
 	{
@@ -6690,18 +6628,6 @@ static void spu_poll_park_get(spu_thread& spu, const spu_mfc_cmd& cmd)
 	const u64 now = poll_park_now_ns();
 	const bool unchanged = std::memcmp(vm::_ptr<const u8>(eal), spu._ptr<u8>(lsa), size) == 0;
 	const bool same_cmd = st.eal == eal && st.lsa == lsa && st.size == size;
-
-	if (unchanged)
-	{
-		st.unchanged++;
-		st.unchanged_bytes += size;
-
-		if (same_cmd && st.last_ns)
-		{
-			const u64 gap = now - st.last_ns;
-			(gap < 5'000 ? st.rep_fast : gap < 50'000 ? st.rep_mid : st.rep_slow)++;
-		}
-	}
 
 	st.eal = eal, st.lsa = lsa, st.size = size;
 
@@ -6787,8 +6713,6 @@ static void spu_poll_park_get(spu_thread& spu, const spu_mfc_cmd& cmd)
 
 	static_cast<void>(spu.test_stopped());
 	const u64 t1 = poll_park_now_ns();
-	st.parks++;
-	st.parked_ns += t1 - t0;
 	st.last_ns = t1;
 
 	// still nothing new: the next read of the cycle parks again at once
@@ -6796,17 +6720,6 @@ static void spu_poll_park_get(spu_thread& spu, const spu_mfc_cmd& cmd)
 	{
 		st.streak_start = 0;
 		st.nkeys = 0;
-	}
-
-	if (t1 - st.report_ns >= 5'000'000'000ull)
-	{
-		if (st.report_ns)
-		{
-			spu_log.notice("SPU poll park: thread '%s' parked %u times in 5 s, %.1f%% of the time", *spu.spu_tname.load(), st.parks, double(st.parked_ns) / double(t1 - st.report_ns) * 100.0);
-		}
-
-		st.report_ns = t1;
-		st.parked_ns = 0;
 	}
 }
 
@@ -6817,8 +6730,6 @@ void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 si
 	{
 		return;
 	}
-
-	if (s_poll_park_census_on) spu_poll_park_census(spu, poll_park_now_ns());
 
 	if (cmd & MFC_GET_CMD)
 	{
@@ -6831,8 +6742,6 @@ void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 si
 	}
 	else
 	{
-		s_poll_park.puts++;
-		s_poll_park.put_bytes += size;
 		spu_poll_park_other_cmd();
 	}
 }
@@ -6874,8 +6783,6 @@ bool spu_thread::process_mfc_cmd()
 
 	if (spu_poll_park_enabled() && spu_poll_park_thread(*this))
 	{
-		if (s_poll_park_census_on) spu_poll_park_census(*this, poll_park_now_ns());
-
 		if (ch_mfc_cmd.cmd == MFC_GET_CMD || ch_mfc_cmd.cmd == MFC_GETB_CMD || ch_mfc_cmd.cmd == MFC_GETF_CMD)
 		{
 			spu_poll_park_get(*this, ch_mfc_cmd);
