@@ -5592,6 +5592,25 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 				return !undone;
 			}
 
+			// Sonic Unleashed (TEST 12-15): a store that changes several chunks commits under the range lock
+			// with this line's reservation already held (res is locked above), so other SPU and PPU atomics on
+			// the line wait for it, as on the reservations-off SPURS path. Only plain PPU accesses to the line
+			// are not stopped; at the hub the full lock below ran ~40,000 times a frame, each one stopping
+			// every PPU thread.
+			if (g_spu_light_putlluc.observe())
+			{
+				vm::range_lock<128>(range_lock, addr, 128);
+				const bool ok = cmp_rdata(rdata, super_data);
+
+				if (ok)
+				{
+					mov_rdata(super_data, to_write);
+				}
+
+				range_lock->release(0);
+				return ok;
+			}
+
 			// Full lock (heavyweight)
 			// TODO: vm::check_addr
 			vm::writer_lock lock(addr, range_lock);
