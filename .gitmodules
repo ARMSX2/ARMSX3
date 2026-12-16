@@ -121,3 +121,6 @@
 [submodule "3rdparty/spirv-cross/SPIRV-Cross"]
 	path = 3rdparty/spirv-cross/SPIRV-Cross
 	url = ../../KhronosGroup/SPIRV-Cross.git
+[submodule "3rdparty/mimalloc/mimalloc"]
+	path = 3rdparty/mimalloc/mimalloc
+	url = ../../microsoft/mimalloc.git

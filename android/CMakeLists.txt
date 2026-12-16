@@ -82,6 +82,20 @@ add_library(armsx3-core SHARED
 # by soname.
 set_target_properties(armsx3-core PROPERTIES OUTPUT_NAME armsx3-core)
 
+# The core's operator new and delete use mimalloc (MIT): LLVM's small blocks filled Android's
+# 65,530-mapping cap through scudo while compiling with 8 workers. See src/armsx3-mimalloc.cpp.
+# static.c is mimalloc's whole allocator in one unit; it does not replace malloc. Huge pages stay
+# as they are (mimalloc would turn them off for the whole process on Android, JIT code included).
+set(ARMSX3_MIMALLOC_DIR ${CMAKE_SOURCE_DIR}/3rdparty/mimalloc/mimalloc)
+target_sources(armsx3-core PRIVATE
+    src/armsx3-mimalloc.cpp
+    ${ARMSX3_MIMALLOC_DIR}/src/static.c
+)
+set_source_files_properties(${ARMSX3_MIMALLOC_DIR}/src/static.c PROPERTIES
+    COMPILE_DEFINITIONS "MI_DEBUG=0;MI_SECURE=0;MI_DEFAULT_ALLOW_THP=1;MI_DEFAULT_ARENA_EAGER_COMMIT=1"
+    COMPILE_OPTIONS "-w")
+target_include_directories(armsx3-core PRIVATE ${ARMSX3_MIMALLOC_DIR}/include)
+
 target_compile_features(armsx3-core PRIVATE cxx_std_23)
 
 # The librashader upscaler lives in rpcs3/Emu/RSX/VK/, i.e. it compiles into

@@ -4457,8 +4457,17 @@ void thread_base::initialize(void (*error_cb)())
 	set_name(thread_ctrl::get_name_cached());
 }
 
+#ifdef __ANDROID__
+// android/src/armsx3-mimalloc.cpp: compile threads allocate from mimalloc
+void armsx3_alloc_thread_named(const char* name) noexcept;
+#endif
+
 void thread_base::set_name(std::string name)
 {
+#ifdef __ANDROID__
+	armsx3_alloc_thread_named(name.c_str());
+#endif
+
 #ifdef _WIN32
 	if (SetThreadDescriptionImport)
 	{
