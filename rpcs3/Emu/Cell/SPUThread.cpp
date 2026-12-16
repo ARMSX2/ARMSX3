@@ -2360,7 +2360,7 @@ void spu_thread::init_ls_trust(u8* ls)
 	utils::memory_commit(ls - SIGNED_LS_SIZE * 3, sizeof(spu_ls_trust));
 	// The reserved slot above the mirrors holds each marked granule's bytes as they were checked
 	utils::memory_commit(ls + SIGNED_LS_SIZE * 3, SPU_LS_SIZE);
-	// TEST: on by default while Skate 3 crashes are traced (every trusted entry still compares; a mismatch is logged and runs correctly)
+	// On by default: every trusted entry still compares; a mismatch is logged and runs correctly
 	static const bool s_shadow = [] { const char* v = std::getenv("ARMSX3_SPU_TRUST_VERIFY"); return !(v && v[0] == '0'); }();
 	reinterpret_cast<spu_ls_trust*>(ls - SIGNED_LS_SIZE * 3)->shadow = s_shadow;
 }
@@ -2406,7 +2406,7 @@ bool spu_safe_plus_enabled()
 #if defined(__ANDROID__) && defined(ARCH_ARM64)
 	static const bool s_on = []
 	{
-		// TEST: off by default while Skate 3 crashes are traced; ARMSX3_SPU_SAFE_PLUS=1 turns it on
+		// Off by default; ARMSX3_SPU_SAFE_PLUS=1 turns it on
 		const char* v = std::getenv("ARMSX3_SPU_SAFE_PLUS");
 		const bool on = v && v[0] == '1' && spu_trust_enabled();
 		spu_log.notice("SPU Safe+: %s", on ? "on (Safe programs return into the code after their calls)" : "off");
@@ -5591,7 +5591,7 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 			// A store that changes one 16-byte chunk commits with a 16-byte compare-and-swap under the
 			// range lock, then rereads the line. Any other chunk changed since the comparison means a
 			// plain store raced it, so the swap is undone and the store fails as the full lock would.
-			// Apple platforms always; on Android Sonic Unleashed too (TEST 12-15: its SPURS kernels took
+			// Apple platforms always; on Android Sonic Unleashed too (its SPURS kernels took
 			// the full lock ~26,000 times a frame at the hub, each one stopping every PPU thread).
 #ifdef __APPLE__
 			constexpr bool chunk_cas_platform = true;
@@ -5624,7 +5624,7 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 				return !undone;
 			}
 
-			// Sonic Unleashed (TEST 12-15): a store that changes several chunks commits under the range lock
+			// Sonic Unleashed: a store that changes several chunks commits under the range lock
 			// with this line's reservation already held (res is locked above), so other SPU and PPU atomics on
 			// the line wait for it, as on the reservations-off SPURS path. Only plain PPU accesses to the line
 			// are not stopped; at the hub the full lock below ran ~40,000 times a frame, each one stopping
@@ -6563,7 +6563,7 @@ bool spu_poll_park_enabled()
 	return on;
 }
 
-// TEST (ARMSX3_SPU_POLL_PARK=0 turns it off): automatic parking of a guest poll. A job manager waiting for work
+// (ARMSX3_SPU_POLL_PARK=0 turns it off) Automatic parking of a guest poll. A job manager waiting for work
 // GETs the same few blocks of main memory over and over and finds them unchanged: on a PS3 that loop spins on an
 // SPU nobody else needs, here it spins a host core (Skate 3: about 800,000 GETs a second per thread, half a small
 // header and half a 1-4 KB block, 1.8 GB/s of copying that brings nothing new). When a cycle of up to 4 different

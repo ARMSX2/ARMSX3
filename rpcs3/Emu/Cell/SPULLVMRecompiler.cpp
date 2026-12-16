@@ -6726,7 +6726,7 @@ public:
 					m_ir->CreateBr(next);
 					m_ir->SetInsertPoint(copy);
 
-					// TEST: automatic poll parking (spu_poll_park_get in SPUThread.cpp) sees the transfers this copy
+					// Automatic poll parking (spu_poll_park_get in SPUThread.cpp) sees the transfers this copy
 					// makes without process_mfc_cmd. In the key (spu_poll_park_enabled is a key flag)
 					if (spu_poll_park_enabled() && cmd < MFC_SNDSIG_CMD)
 					{

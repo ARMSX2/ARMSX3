@@ -4860,7 +4860,7 @@ struct jit_core_allocator
 			const u64 spare = (avail_mem > emulator_reserve) ? avail_mem - emulator_reserve : 0;
 			const s32 by_memory = static_cast<s32>(spare / per_worker);
 
-			// TEST: every core gets a worker; take_compile_slot() decides per module from the memory
+			// Every core gets a worker; take_compile_slot() decides per module from the memory
 			// free at that moment, as on iOS. The fixed 1.5 GB per worker came from August, when each
 			// compile JIT kept 768 MiB of address space reserved (fixed 72c5a0c2e).
 			ppu_log.notice("LLVM: %d compile workers (%d by the old memory rule, %u MB available)", by_cores, std::max<s32>(1, std::min<s32>(by_cores, by_memory)), avail_mem >> 20);

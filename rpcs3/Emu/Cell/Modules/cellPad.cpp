@@ -581,7 +581,7 @@ void pad_get_data(u32 port_no, CellPadData* data, bool get_periph_data = false)
 			constexpr u32 copy_size = (static_cast<u32>(CELL_PAD_LEN_CHANGE_PRESS_ON) - static_cast<u32>(CELL_PAD_BTN_OFFSET_DIGITAL1)) * sizeof(u16);
 			std::memcpy(&data->button[CELL_PAD_BTN_OFFSET_DIGITAL1], &output.button[CELL_PAD_BTN_OFFSET_DIGITAL1], copy_size);
 
-			// TEST (Dead Island Riptide, BLUS31052): it turns motion on without press mode and ignores
+			// Dead Island Riptide (BLUS31052): it turns motion on without press mode and ignores
 			// every face button while the d-pad works; the game is handed cross=255 in the pressure
 			// area. Upstream zeroes that area when press mode is off: do that for motion games.
 			if (setting & CELL_PAD_SETTING_SENSOR_ON)
