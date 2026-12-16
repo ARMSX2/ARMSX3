@@ -389,7 +389,6 @@ void VKGSRender::set_extended_dynamic_state()
 			shadow.depth_write == depth_write &&
 			shadow.depth_compare == depth_compare)
 		{
-			rsx::replay::g_counters.dyn_skips += 6;
 			return;
 		}
 
@@ -400,7 +399,6 @@ void VKGSRender::set_extended_dynamic_state()
 		shadow.depth_test = depth_test;
 		shadow.depth_write = depth_write;
 		shadow.depth_compare = depth_compare;
-		rsx::replay::g_counters.dyn_calls += 6;
 	}
 
 	_vkCmdSetPrimitiveTopologyEXT(*m_current_command_buffer, m_current_primitive_topology);
@@ -434,7 +432,7 @@ void VKGSRender::update_draw_state()
 
 		if (shadow_valid && shadow.line_width_valid && shadow.line_width_bits == std::bit_cast<u32>(actual_line_width))
 		{
-			rsx::replay::g_counters.dyn_skips++;
+			// the command buffer already holds this value
 		}
 		else
 		{
@@ -442,7 +440,6 @@ void VKGSRender::update_draw_state()
 			{
 				shadow.line_width_valid = true;
 				shadow.line_width_bits = std::bit_cast<u32>(actual_line_width);
-				rsx::replay::g_counters.dyn_calls++;
 			}
 
 			vkCmdSetLineWidth(*m_current_command_buffer, actual_line_width);
@@ -456,7 +453,7 @@ void VKGSRender::update_draw_state()
 
 		if (shadow_valid && shadow.blend_constants_valid && shadow.blend_constants_bits == constants_bits)
 		{
-			rsx::replay::g_counters.dyn_skips++;
+			// the command buffer already holds this value
 		}
 		else
 		{
@@ -464,7 +461,6 @@ void VKGSRender::update_draw_state()
 			{
 				shadow.blend_constants_valid = true;
 				shadow.blend_constants_bits = constants_bits;
-				rsx::replay::g_counters.dyn_calls++;
 			}
 
 			vkCmdSetBlendConstants(*m_current_command_buffer, blend.constant_color.data());
@@ -481,11 +477,10 @@ void VKGSRender::update_draw_state()
 		const std::array<u32, 3> back = two_sided_stencil
 			? std::array<u32, 3>{ depth_stencil.back.write_mask, depth_stencil.back.func_mask, depth_stencil.back.func_ref }
 			: front;
-		const u32 stencil_calls = two_sided_stencil ? 6 : 3;
 
 		if (shadow_valid && shadow.stencil_valid && shadow.stencil_front == front && shadow.stencil_back == back)
 		{
-			rsx::replay::g_counters.dyn_skips += stencil_calls;
+			// the command buffer already holds these values
 		}
 		else
 		{
@@ -494,7 +489,6 @@ void VKGSRender::update_draw_state()
 				shadow.stencil_valid = true;
 				shadow.stencil_front = front;
 				shadow.stencil_back = back;
-				rsx::replay::g_counters.dyn_calls += stencil_calls;
 			}
 
 			vkCmdSetStencilWriteMask(*m_current_command_buffer, face_flag, depth_stencil.front.write_mask);

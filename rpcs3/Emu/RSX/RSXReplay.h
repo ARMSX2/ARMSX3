@@ -4,7 +4,7 @@
 
 #include <cstdlib>
 
-// ARMSX3: RSX "template replay", on unless ARMSX3_RSX_REPLAY=0 (driver_env.txt); its log line needs ARMSX3_RSX_REPLAY_STATS=1.
+// ARMSX3: RSX "template replay", on unless ARMSX3_RSX_REPLAY=0 (driver_env.txt).
 //
 // Most draws repeat the method sequence of an earlier draw with different values, and a good part
 // of those values are the same ones the registers already hold. The register file is already the
@@ -17,8 +17,6 @@
 //      command buffer already holds the same values (VKDraw.cpp, set_extended_dynamic_state and
 //      update_draw_state).
 // Both are skipped only on an exact match; anything else takes the normal path.
-//
-// The counters are plain integers owned by the RSX thread and logged every few seconds.
 namespace rsx::replay
 {
 	// Read the environment on first use, after driver_env.txt has been applied. Callers cache the
@@ -29,25 +27,4 @@ namespace rsx::replay
 		const char* v = std::getenv("ARMSX3_RSX_REPLAY");
 		return !(v && *v == '0');
 	}
-
-	// The per-command sequence hashing and the 5-second log line: ARMSX3_RSX_REPLAY_STATS=1 only
-	inline bool read_stats_switch()
-	{
-		const char* v = std::getenv("ARMSX3_RSX_REPLAY_STATS");
-		return v && *v == '1';
-	}
-
-	struct counters_t
-	{
-		u64 commands = 0;          // Methods dispatched through the FIFO loop
-		u64 handler_calls = 0;     // Method handlers called
-		u64 handler_skips = 0;     // Method handlers skipped: same value, handler proven to do nothing
-		u64 draws = 0;             // SET_BEGIN_END(0)
-		u64 template_hits = 0;     // Draws whose method sequence matched a recent draw's (diagnostic only)
-		u64 template_misses = 0;
-		u64 dyn_calls = 0;         // Vulkan dynamic state calls issued by the draw path
-		u64 dyn_skips = 0;         // Vulkan dynamic state calls skipped: command buffer already holds the value
-	};
-
-	inline counters_t g_counters{};
 }
