@@ -359,6 +359,12 @@ namespace vk
 		return resolve_surface.get();
 	}
 
+	// MSAA colour conversions are a compute dispatch, or a draw on drivers without multisampled
+	// storage images (VKResolveHelper.cpp); these stages and accesses cover both.
+	static constexpr VkPipelineStageFlags convert_read_stage = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+	static constexpr VkPipelineStageFlags convert_write_stage = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+	static constexpr VkAccessFlags convert_write_access = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+
 	// Resolve the planar MSAA data into a linear block
 	void render_target::resolve(vk::command_buffer& cmd)
 	{
@@ -369,12 +375,6 @@ namespace vk
 
 		if (!is_depth_surface()) [[likely]]
 		{
-			// The conversion is a compute dispatch, or a draw on drivers without multisampled storage
-			// images (VKResolveHelper.cpp); these stages and accesses cover both.
-			constexpr VkPipelineStageFlags convert_read_stage = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-			constexpr VkPipelineStageFlags convert_write_stage = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-			constexpr VkAccessFlags convert_write_access = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-
 			// This is the source; finish writing before reading
 			vk::insert_image_memory_barrier(
 				cmd, this->value,
@@ -447,11 +447,6 @@ namespace vk
 		if (!is_depth_surface()) [[likely]]
 		{
 			ensure(current_layout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-			// Compute dispatch, or a draw without multisampled storage images (VKResolveHelper.cpp)
-			constexpr VkPipelineStageFlags convert_read_stage = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-			constexpr VkPipelineStageFlags convert_write_stage = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-			constexpr VkAccessFlags convert_write_access = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
 
 			// This is the dest; finish reading before writing
 			vk::insert_image_memory_barrier(
