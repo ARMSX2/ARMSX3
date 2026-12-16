@@ -641,7 +641,7 @@ namespace armsx3::bridge::title_config
 		{"NPJA00062", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 		{"NPHA80105", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 
-		// Naruto: Ultimate Ninja Storm 1, 2, 3 and Full Burst: Storm 3 fine at 3072 MB, a crash at Android's 2048 MB phone cap (issue #405). On iOS this lowers the VRAM cap from the iOS default.
+		// Naruto: Ultimate Ninja Storm 1, 2, 3, Full Burst, Generations and Revolution: Storm 3 fine at 3072 MB, a crash at Android's 2048 MB phone cap (issue #405). On iOS this lowers the VRAM cap from the iOS default.
 		{"BLUS31066", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 		{"BLES01764", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 		{"BLJS10200", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
@@ -652,6 +652,14 @@ namespace armsx3::bridge::title_config
 		{"BLUS30495", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 		{"BLES00952", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 		{"BLJS10084", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLJS10043", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLUS30792", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLES01481", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLJS10156", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLUS31421", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLES02014", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLJS10267", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"NPEB01986", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 
 		// Without it the RSDX job system stops an SPU with STOP 0 after a while.
 		{"BLUS30612", "Core:\n  MFC Commands Shuffling Limit: 1\n"},
