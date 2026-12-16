@@ -641,6 +641,13 @@ namespace armsx3::bridge::title_config
 		{"NPJA00062", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 		{"NPHA80105", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
 
+		// Naruto Shippuden: Ultimate Ninja Storm 3 and Full Burst: fine at 3072 MB, a crash at Android's 2048 MB phone cap (issue #405). On iOS this lowers the VRAM cap from the iOS default.
+		{"BLUS31066", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLES01764", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLJS10200", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLUS31350", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+		{"BLES01951", "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n"},
+
 		// Without it the RSDX job system stops an SPU with STOP 0 after a while.
 		{"BLUS30612", "Core:\n  MFC Commands Shuffling Limit: 1\n"},
 		{"BLES01236", "Core:\n  MFC Commands Shuffling Limit: 1\n"},

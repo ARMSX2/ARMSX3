@@ -317,6 +317,14 @@ object ConfigDatabase {
         "NPEA00256" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
         "NPJA00062" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
         "NPHA80105" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        // Naruto Shippuden: Ultimate Ninja Storm 3: a 3072 MB VRAM allocation limit. A player on a Dimensity
+        // 9400+ tablet crashed at the Naruto vs Yamato fight at the 2048 MB phone cap and played through it
+        // at 3072 MB (issue #405, 12-16). The US, EU and JP discs, and Full Burst (US, EU), the same game.
+        "BLUS31066" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        "BLES01764" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        "BLJS10200" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        "BLUS31350" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
+        "BLES01951" to "Video:\n  Vulkan:\n    VRAM allocation limit (MB): 3072\n",
         // Sonic Generations: MFC command shuffling at 1, upstream's "Delay Each Odd MFC Command"
         // (elad335, RPCS3 #19873 + #19891: "stable and graphics are good with the MFC option").
         // Without it the RSDX job system stops an SPU with STOP 0 after a while (RPCS3 issue #13072).
