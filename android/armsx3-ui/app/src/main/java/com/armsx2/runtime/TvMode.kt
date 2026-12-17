@@ -72,12 +72,14 @@ object TvMode {
             if (!gameActive) moveAppTo(activity, Display.DEFAULT_DISPLAY)
             return
         }
-        // The whole app on the TV: moved there when no game is running (a game already up stays
-        // where it is, drawn on the TV below, and the app follows once it stops). The handheld then
-        // shows TvRemoteActivity, which passes the pads on.
-        if (tv != null && !onTv && !gameActive && presentation == null) {
-            moveAppTo(activity, tv.displayId)
-            return
+        // The whole app on the TV, a game running or not: its menus (the PS quick menu, pickers, the
+        // keyboard) then show there too. A TV plugged back in mid-game used to get only the game's
+        // picture, with every menu left on the handheld. The game carries on through the move: the
+        // emulator lives in the process, and the new window's surface takes over the drawing. The
+        // handheld then shows TvRemoteActivity, which passes the pads on. Only if the move fails is
+        // the game drawn on the TV below, from the handheld's window.
+        if (tv != null && !onTv && presentation == null) {
+            if (moveAppTo(activity, tv.displayId) || !gameActive) return
         }
         if (onTv && tv != null) {
             if (!appOnTv) { appOnTv = true; AynClocks.refresh() }
@@ -146,7 +148,8 @@ object TvMode {
     /** The TV's refresh rate, for the handheld panel to match. */
     fun tvRefreshRate(context: Context): Float = tvDisplay(context)?.refreshRate ?: 60f
 
-    private fun moveAppTo(activity: Activity, displayId: Int) {
+    /** False only when the move could not be made. */
+    private fun moveAppTo(activity: Activity, displayId: Int): Boolean {
         // ARMSX3 is already on the TV (opened again from the launcher): go back to that window,
         // with everything as it was, instead of starting over.
         val onTvAlready = tvActivity?.get()?.takeIf {
@@ -161,13 +164,13 @@ object TvMode {
             }
             activity.finishAndRemoveTask()
             android.util.Log.i("ARMSX3", "TV mode: back to the app already on the TV")
-            return
+            return true
         }
         val now = android.os.SystemClock.uptimeMillis()
-        if (now - moveAsked < 5_000) return
+        if (now - moveAsked < 5_000) return true
         moveAsked = now
         replaced = java.lang.ref.WeakReference(activity)
-        runCatching {
+        return runCatching {
             // Android does not move a task that already exists to another display, so the app opens
             // anew in a task of its own on the TV and the handheld's one closes. The process and
             // the emulator stay as they are: the old window stands down quietly (instance moves on).
@@ -176,8 +179,11 @@ object TvMode {
                 .putExtra(EXTRA_TV_MOVE, true)
             activity.startActivity(intent, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle())
             activity.finishAndRemoveTask()
-            android.util.Log.i("ARMSX3", "TV mode: moving the app to display $displayId")
-        }.onFailure { e -> android.util.Log.w("ARMSX3", "TV mode: could not move the app: ${e.message}") }
+            android.util.Log.i("ARMSX3", "TV mode: moving the app to display $displayId${if (gameActive) ", game running" else ""}")
+        }.onFailure { e ->
+            android.util.Log.w("ARMSX3", "TV mode: could not move the app: ${e.message}")
+            replaced = null
+        }.isSuccess
     }
 
     private var remoteAsked = 0L
