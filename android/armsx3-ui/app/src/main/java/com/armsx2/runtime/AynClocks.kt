@@ -60,10 +60,23 @@ object AynClocks {
     /** Steps below the top for each preset, and the range Auto moves in. */
     private val PRESET_STEPS = intArrayOf(0, 2, 4, 6)
     private const val AUTO_MAX = 7
-    /** On a TV, the share of the way to the critical status (headroom()) Auto starts cooling at, and
-     *  the one below which it may give levels back to a game that is behind. */
-    private const val TV_COOL_AT = 0.85f
-    private const val TV_HOLD_AT = 0.75f
+    /**
+     * On a TV, where Auto keeps the heat: this share of the way to the critical status that cuts the
+     * TV (headroom()). It cools when the heat is heading above [TV_AIM] + [TV_BAND], cools two levels
+     * at once when heading for [TV_DANGER], and gives a level back only when well under
+     * [TV_AIM] - [TV_BAND] and not rising.
+     */
+    private const val TV_AIM = 0.78f
+    private const val TV_BAND = 0.06f
+    private const val TV_DANGER = 0.93f
+    /** Lower clocks take this long to show in the heat (the Odin 3's skin lags its chip): no level is
+     *  given back sooner after cooling, or Auto undoes its own step before it could work. */
+    private const val TV_SETTLE_MS = 45_000L
+    /** How long a cool, steady stretch lasts before a level is given back. */
+    private const val TV_COOL_JUDGES = 4
+    /** How long a level has to hold the heat before it is remembered for the game's next TV session. */
+    private const val TV_LEARN_MS = 90_000L
+    private const val PREF_TV_GAME = "clocks.tv."
     private const val AUTO_PERIOD_MS = 4_000L
     /** How often a cap the system put back to the top is set again (the Odin does every 10 s). */
     private const val TICK_MS = 1_000L
@@ -331,6 +344,15 @@ object AynClocks {
     private var calm = 0
     private var holdUntil = 0L
     private var gameKey: String? = null
+    // TV controller: the last judge's heat, its smoothed change per judge, when Auto last cooled,
+    // how many cool judges in a row, since when the level has held, and the level learned for this
+    // game on a TV.
+    private var lastHeat = Float.NaN
+    private var heatSlope = 0f
+    private var cooledAt = 0L
+    private var coolJudges = 0
+    private var steadySince = 0L
+    private var tvLearned = -1
 
     private val autoTick = Runnable { autoStep() }
 
@@ -350,6 +372,81 @@ object AynClocks {
         gameKey = key
         autoLevel = if (key != null) runCatching { MainActivityRuntime.prefs.getInt(PREF_GAME + key, PRESET_STEPS[LIGHT]) }
             .getOrDefault(PRESET_STEPS[LIGHT]).coerceIn(0, AUTO_MAX) else PRESET_STEPS[LIGHT]
+        lastHeat = Float.NaN
+        heatSlope = 0f
+        cooledAt = 0L
+        coolJudges = 0
+        steadySince = 0L
+        tvLearned = if (key != null) runCatching { MainActivityRuntime.prefs.getInt(PREF_TV_GAME + key, -1) }
+            .getOrDefault(-1).coerceIn(-1, AUTO_MAX) else -1
+    }
+
+    /**
+     * Auto on a TV: keeps the heat at a set point instead of trading levels for frames.
+     *
+     * Android turns the TV off at the critical status, and losing the picture is worse than losing
+     * frames, so here the heat decides and the frame rate only says whether a level given back is
+     * wanted. The old rules (cool at 97% of the way, speed back up whenever the game fell behind)
+     * let NHL on the Odin 3 climb from Strong-and-cooling to the TV cut in under a minute on 12-17:
+     * each step down in clocks slowed the game, the next judge saw it late and stepped back up, and
+     * the skin, which answers clocks tens of seconds late, kept rising through all of it.
+     *
+     * So: it looks ahead along the heat's own trend, cools before the heat arrives (two levels when
+     * it is heading for danger), waits [TV_SETTLE_MS] after cooling before it will give anything
+     * back, and gives back one level at a time only after a cool, steady stretch while the game is
+     * behind. The level that held the heat for [TV_LEARN_MS] is where the game starts on a TV next
+     * time.
+     */
+    private fun tvStep(heat: Float, fps: Float, target: Float, late: Boolean, now: Long) {
+        // Where the heat is heading over the next ~20 s on its present trend, on top of Android's
+        // own 10 s forecast. Only a rise counts: a falling trend is no reason to give speed back yet.
+        val ahead = heat + maxOf(0f, heatSlope) * 5f
+        // A game's first judge on a TV starts from what held the heat for it last time.
+        if (tvLearned > autoLevel) {
+            moveTo(tvLearned, now)
+            log(heat, ahead, fps, target, "the level that held it on a TV last time")
+            return
+        }
+        when {
+            ahead >= TV_DANGER -> {
+                moveTo(autoLevel + 2, now)
+                log(heat, ahead, fps, target, "heading for the TV cut")
+            }
+            ahead >= TV_AIM + TV_BAND -> {
+                moveTo(autoLevel + 1, now)
+                log(heat, ahead, fps, target, "warming")
+            }
+            heat < TV_AIM - TV_BAND && heatSlope <= 0.005f -> {
+                if (++coolJudges >= TV_COOL_JUDGES && late && now - cooledAt >= TV_SETTLE_MS) {
+                    moveTo(autoLevel - 1, now)
+                    log(heat, ahead, fps, target, "cool and the game is behind")
+                }
+            }
+            else -> coolJudges = 0
+        }
+        // A level that has held the heat a while without needing more is this game's TV level.
+        if (steadySince > 0 && now - steadySince >= TV_LEARN_MS && autoLevel > 0) {
+            gameKey?.let { k -> runCatching { MainActivityRuntime.prefs.edit().putInt(PREF_TV_GAME + k, autoLevel).apply() } }
+            steadySince = 0L
+        }
+    }
+
+    private fun moveTo(level: Int, now: Long) {
+        val next = level.coerceIn(0, AUTO_MAX)
+        tvLearned = -1
+        coolJudges = 0
+        if (next == autoLevel) return
+        if (next > autoLevel) cooledAt = now
+        steadySince = now
+        val shown = levelName(autoLevel)
+        autoLevel = next
+        setLevel(next)
+        if (levelName(next) != shown) notice(next)
+    }
+
+    private fun log(heat: Float, ahead: Float, fps: Float, target: Float, why: String) {
+        android.util.Log.w(TAG, "Clocks: TV auto level $autoLevel, heat %.2f heading %.2f, %.0f of %.0f fps: %s"
+            .format(heat, ahead, fps, target, why))
     }
 
     /** The frame rate a game aims for: the common locks, or what it reaches if under them. */
@@ -379,15 +476,16 @@ object AynClocks {
         val heat = headroom()
         val onTv = TvMode.appOnTv || TvMode.active.value
         val late = fps < target * 0.95f
+        // The heat's trend, smoothed over a few judges, so one noisy reading doesn't move a level.
+        if (!lastHeat.isNaN()) heatSlope = heatSlope * 0.5f + (heat - lastHeat) * 0.5f
+        lastHeat = heat
+        if (onTv) {
+            tvStep(heat, fps, target, late, now)
+            scheduleAuto()
+            return
+        }
         var next = autoLevel
         when {
-            // On a TV, heat comes first: Android turns the TV off at the critical status, and losing
-            // the picture is worse than losing frames. The Odin 3's skin climbs from there to the cut
-            // within seconds, so the TV starts cooling well before it, and never speeds up again
-            // for a slow game while it is warm. NHL on the TV (12-17) went from 0.97 to the cut while
-            // the old rules traded levels back for frames every few seconds.
-            onTv && heat >= TV_COOL_AT -> next = autoLevel + 1
-            onTv && heat >= TV_HOLD_AT -> calm = 0
             // Close to the heat Android starts slowing the device at: cooler, unless the game is behind.
             heat >= 0.97f && !late -> next = autoLevel + 1
             late -> {
