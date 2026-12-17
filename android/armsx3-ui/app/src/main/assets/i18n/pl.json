@@ -1736,7 +1736,7 @@
  "underclock.notices.label": "Powiadomienia o taktowaniu",
  "underclock.notices.desc": "Krótkie powiadomienie, gdy automatyczne obniżanie zmienia poziom.",
  "tvmode.heat": "Android wyłączył telewizor, bo urządzenie jest za gorące. Gra toczy się dalej tutaj, a ARMSX3 wróci na telewizor, gdy się ochłodzi.",
- "underclock.turboNote": "Obniżanie taktowania jest włączone, więc Turbo trzyma GPU na obniżonym taktowaniu. To grzeje bardziej niż zmienne taktowanie.",
+ "underclock.turboNote": "Obniżanie taktowania jest włączone, więc Turbo cały czas trzyma GPU na obniżonym maksimum, zamiast pozwolić mu zwolnić, gdy gra potrzebuje mniej. Chłodniej niż samo Turbo, cieplej niż samo obniżanie.",
  "underclock.sustainedNote": "Obniżanie taktowania też jest włączone: obowiązuje niższy limit.",
- "underclock.turboOnNote": "GPU Turbo jest włączone: GPU zostaje na obniżonym taktowaniu zamiast zwalniać, gdy może, co grzeje bardziej."
+ "underclock.turboOnNote": "GPU Turbo jest włączone, więc GPU cały czas zostaje na obniżonym maksimum, zamiast zwalniać, gdy gra potrzebuje mniej. Chłodniej niż samo Turbo, cieplej niż samo obniżanie."
 }

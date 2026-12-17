@@ -1736,7 +1736,7 @@
  "underclock.notices.label": "Avis de sous-cadencement",
  "underclock.notices.desc": "Un court avis quand le sous-cadencement auto change de niveau.",
  "tvmode.heat": "Android a éteint la TV car l'appareil est trop chaud. La partie continue ici, et ARMSX3 revient sur la TV une fois refroidi.",
- "underclock.turboNote": "Le sous-cadencement est actif, donc Turbo garde le GPU à la fréquence réduite. Cela chauffe plus que de le laisser varier.",
+ "underclock.turboNote": "Le sous-cadencement est actif, donc Turbo garde le GPU en permanence à sa fréquence maximale abaissée au lieu de le laisser ralentir quand le jeu demande moins. Plus frais que Turbo seul, plus chaud que le sous-cadencement seul.",
  "underclock.sustainedNote": "Le sous-cadencement est aussi actif : la limite la plus basse s'applique.",
- "underclock.turboOnNote": "GPU Turbo est actif : le GPU reste à la fréquence réduite au lieu de ralentir quand il le peut, ce qui chauffe davantage."
+ "underclock.turboOnNote": "GPU Turbo est actif, donc le GPU reste en permanence à sa fréquence maximale abaissée au lieu de ralentir quand le jeu demande moins. Plus frais que Turbo seul, plus chaud que le sous-cadencement seul."
 }
