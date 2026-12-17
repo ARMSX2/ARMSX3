@@ -48,8 +48,10 @@ object XmbMode {
     /** A game's SND0 playing while it is focused. */
     val gameMusic = mutableStateOf(true)
 
-    /** Whether this run has played the boot animation: a window opened later in the same run (TV
-     *  mode moving ARMSX3 to a TV or back) goes straight to the XMB, as the app never stopped. */
+    /** Whether this run has played the boot animation TO THE END: a window opened later in the same
+     *  run (TV mode moving ARMSX3 to a TV or back) goes straight to the XMB, as the app never
+     *  stopped. Set when the animation finishes, not when it starts: started with a TV plugged in,
+     *  ARMSX3 opens on the handheld and moves to the TV at once, and the TV's window must play it. */
     private var bootedThisRun = false
 
     /** Restore the mode an earlier run was closed in. At startup, before the first frame, and again
@@ -58,7 +60,6 @@ object XmbMode {
         val prefs = MainActivityRuntime.prefs
         val on = prefs.getBoolean(PREF_KEY, false)
         val boot = on && !bootedThisRun
-        if (on) bootedThisRun = true
         active.value = on
         booting.value = boot
         LibraryBackgroundColorPreferences.xmbModeGl = on
@@ -123,6 +124,7 @@ object XmbMode {
     }
 
     fun bootFinished() {
+        bootedThisRun = true
         booting.value = false
         XmbOriginalColors.bootWave = 1f
         XmbOriginalColors.bootColor = 1f
