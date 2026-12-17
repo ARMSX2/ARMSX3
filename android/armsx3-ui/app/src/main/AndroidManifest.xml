@@ -18,6 +18,7 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-permission android:name="archos.permission.FULLSCREEN.FULL" />
     <!-- Cover artwork can be loaded from the configured remote artwork source. -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Remote play: finding hosts on the same Wi-Fi (DNS-SD). Some drivers drop the multicast
          replies unless an app holds a multicast lock. -->

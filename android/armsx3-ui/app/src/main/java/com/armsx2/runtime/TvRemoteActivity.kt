@@ -28,10 +28,11 @@ class TvRemoteActivity : Activity() {
         // The TV is drawn on the handheld panel's clock, so the panel runs at the TV's 60 Hz while
         // this is up: at 120 Hz the two drift apart and the TV judders.
         runCatching {
+            val tvHz = TvMode.tvRefreshRate(this@TvRemoteActivity)
             val modes = display?.supportedModes ?: emptyArray()
             val cur = display?.mode
             modes.filter { cur == null || (it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight) }
-                .minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+                .minByOrNull { kotlin.math.abs(it.refreshRate - tvHz) }
                 ?.let { m -> window.attributes = window.attributes.also { it.preferredDisplayModeId = m.modeId } }
         }
         val root = LinearLayout(this).apply {
@@ -60,8 +61,26 @@ class TvRemoteActivity : Activity() {
         super.onDestroy()
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        MainActivityRuntime.instance?.dispatchKeyEvent(event) ?: super.dispatchKeyEvent(event)
+    // Android only redraws menus for keys reaching a focused view; the TV window never has window
+    // focus (this one does), so its content view is focused by hand before the key goes on.
+    private fun focusTv(main: MainActivityRuntime) {
+        runCatching {
+            val decor = main.window.decorView
+            if (decor.findFocus() == null) {
+                val content = decor.findViewById<android.view.ViewGroup>(android.R.id.content)
+                val v = content?.getChildAt(0) ?: content ?: decor
+                v.isFocusable = true
+                v.isFocusableInTouchMode = true
+                v.requestFocus()
+            }
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val main = MainActivityRuntime.instance ?: return super.dispatchKeyEvent(event)
+        focusTv(main)
+        return main.dispatchKeyEvent(event) || event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE
+    }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
         MainActivityRuntime.instance?.dispatchGenericMotionEvent(event) ?: super.dispatchGenericMotionEvent(event)

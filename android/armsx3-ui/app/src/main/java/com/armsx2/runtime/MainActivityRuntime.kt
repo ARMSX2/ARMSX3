@@ -3328,6 +3328,9 @@ open class MainActivityRuntime : ComponentActivity() {
             }
             return true
         }
+        // On the TV, an unused PS press would fall back to Android's Home and leave ARMSX3 (the TV
+        // still showing it). Kept inside the app.
+        if (kc == KeyEvent.KEYCODE_BUTTON_MODE && !psPassthrough && TvMode.appOnTv) return true
         // The pad does nothing while XMB mode powers down: XMB mode is already off behind the black
         // and the intro, and the library there would take the presses (Cross would start the
         // highlighted game). After the held-key bookkeeping above, so the release of the Cross that
@@ -5955,7 +5958,7 @@ open class MainActivityRuntime : ComponentActivity() {
         )
         // A window TV mode replaced: it pauses after the new one on the TV has resumed, so the app
         // is not leaving and the music, menus and game must carry on.
-        if (instance !== this) { super.onPause(); return }
+        if (instance !== this || TvMode.isReplaced(this)) { super.onPause(); return }
         // Take the second-display panel down with the app. A Presentation is not torn down by the
         // activity stopping, so it otherwise stayed on the external screen while the user was off
         // doing something else (reported).
@@ -6065,7 +6068,7 @@ open class MainActivityRuntime : ComponentActivity() {
         logLifecycle("stopped, finishing=$isFinishing")
         // A window TV mode replaced (the app now runs in a new one on the TV): the app is not
         // going to the background, so nothing here applies.
-        if (instance !== this) { super.onStop(); return }
+        if (instance !== this || TvMode.isReplaced(this)) { super.onStop(); return }
         onlineSessionWatch?.cancel()
         onlineSessionWatch = null
         runCatching { NativeApp.setAppBackgrounded(true) }
@@ -6138,7 +6141,7 @@ open class MainActivityRuntime : ComponentActivity() {
             return
         }
         // The window TV mode replaced: the app lives on in the new one, so no shutdown.
-        if (instance !== this) {
+        if (instance !== this || TvMode.isReplaced(this)) {
             super.onDestroy()
             return
         }

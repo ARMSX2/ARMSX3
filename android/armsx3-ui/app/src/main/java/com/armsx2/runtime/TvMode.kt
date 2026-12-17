@@ -55,10 +55,14 @@ object TvMode {
             return
         }
         if (onTv) {
+            appOnTv = true
+            tvActivity = java.lang.ref.WeakReference(activity)
             if (presentation != null) stop()
+            asTvMode(activity, tv)
             if (TvRemoteActivity.current == null) showRemote(activity)
             return
         }
+        appOnTv = false
         // Back on the handheld (the TV was unplugged): the remote screen has nothing to do.
         TvRemoteActivity.current?.let { runCatching { it.finish() } }
         val target = if (gameActive) tv else null
@@ -76,10 +80,54 @@ object TvMode {
 
     private var moveAsked = 0L
 
+    /** The app is on the TV (keys then come in through the handheld's remote screen). */
+    @Volatile var appOnTv = false
+        private set
+    private var tvActivity: java.lang.ref.WeakReference<Activity>? = null
+    private var replaced: java.lang.ref.WeakReference<Activity>? = null
+
+    /** A window TV mode closed because another took its place: it must not shut the app down. */
+    fun isReplaced(activity: Activity) = replaced?.get() === activity
+
+    /** The TV's best 1080p mode, highest refresh first (a TV that boots in 4K often only does
+     *  30 Hz there), so nobody has to change display settings. */
+    private fun asTvMode(activity: Activity, tv: Display?) {
+        val display = tv ?: return
+        runCatching {
+            val best = display.supportedModes
+                .filter { it.physicalHeight == 1080 || it.physicalWidth == 1080 }
+                .maxByOrNull { it.refreshRate }
+                ?: return
+            val lp = activity.window.attributes
+            if (lp.preferredDisplayModeId != best.modeId) {
+                lp.preferredDisplayModeId = best.modeId
+                activity.window.attributes = lp
+            }
+        }
+    }
+
+    /** The TV's refresh rate, for the handheld panel to match. */
+    fun tvRefreshRate(context: Context): Float = tvDisplay(context)?.refreshRate ?: 60f
+
     private fun moveAppTo(activity: Activity, displayId: Int) {
+        // ARMSX3 is already on the TV (opened again from the launcher): go back to that window,
+        // with everything as it was, instead of starting over.
+        val onTvAlready = tvActivity?.get()?.takeIf { !it.isFinishing && !it.isDestroyed && it !== activity }
+        if (onTvAlready != null) {
+            replaced = java.lang.ref.WeakReference(activity)
+            (onTvAlready as? MainActivityRuntime)?.let { MainActivityRuntime.instance = it }
+            runCatching {
+                val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                am.moveTaskToFront(onTvAlready.taskId, 0)
+            }
+            activity.finishAndRemoveTask()
+            android.util.Log.i("ARMSX3", "TV mode: back to the app already on the TV")
+            return
+        }
         val now = android.os.SystemClock.uptimeMillis()
         if (now - moveAsked < 5_000) return
         moveAsked = now
+        replaced = java.lang.ref.WeakReference(activity)
         runCatching {
             // Android does not move a task that already exists to another display, so the app opens
             // anew in a task of its own on the TV and the handheld's one closes. The process and
