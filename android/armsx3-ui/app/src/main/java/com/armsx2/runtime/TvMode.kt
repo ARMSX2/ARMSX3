@@ -43,10 +43,35 @@ object TvMode {
         handler.post { apply(activity) }
     }
 
+    /** The TV mode setting: on (default), ARMSX3 moves to a TV or monitor as soon as one is
+     *  connected; off, a connected screen just mirrors the handheld as Android does by itself. */
+    val enabled = mutableStateOf(true)
+    private const val PREF_ENABLED = "tv.mode"
+    private var enabledLoaded = false
+
+    fun load() {
+        if (enabledLoaded) return
+        enabledLoaded = true
+        enabled.value = runCatching { MainActivityRuntime.prefs.getBoolean(PREF_ENABLED, true) }.getOrDefault(true)
+    }
+
+    fun setEnabled(on: Boolean) {
+        enabled.value = on
+        runCatching { MainActivityRuntime.prefs.edit().putBoolean(PREF_ENABLED, on).apply() }
+        MainActivityRuntime.instance?.let { refresh(it) }
+    }
+
     private fun apply(activity: Activity) {
         if (activity.isFinishing) return
-        val tv = tvDisplay(activity)
+        load()
         val onTv = activityDisplayId(activity) != Display.DEFAULT_DISPLAY
+        val tv = if (enabled.value) tvDisplay(activity) else null
+        // Turned off while on the TV: back to the handheld, the same way it came.
+        // Not mid-game: a game keeps its screen, and the app moves once it stops.
+        if (!enabled.value && onTv) {
+            if (!gameActive) moveAppTo(activity, Display.DEFAULT_DISPLAY)
+            return
+        }
         // The whole app on the TV: moved there when no game is running (a game already up stays
         // where it is, drawn on the TV below, and the app follows once it stops). The handheld then
         // shows TvRemoteActivity, which passes the pads on.
@@ -54,8 +79,8 @@ object TvMode {
             moveAppTo(activity, tv.displayId)
             return
         }
-        if (onTv) {
-            if (!appOnTv) Thread { AynClocks.capForTv(activity.applicationContext) }.start()
+        if (onTv && tv != null) {
+            if (!appOnTv) { appOnTv = true; AynClocks.refresh() }
             appOnTv = true
             tvActivity = java.lang.ref.WeakReference(activity)
             if (presentation != null) stop()
@@ -63,7 +88,7 @@ object TvMode {
             if (TvRemoteActivity.current == null) showRemote(activity)
             return
         }
-        if (appOnTv) Thread { AynClocks.restore() }.start()
+        if (appOnTv) { appOnTv = false; AynClocks.refresh() }
         appOnTv = false
         // Back on the handheld (the TV was unplugged): the remote screen has nothing to do.
         TvRemoteActivity.current?.let { runCatching { it.finish() } }
@@ -114,7 +139,9 @@ object TvMode {
     private fun moveAppTo(activity: Activity, displayId: Int) {
         // ARMSX3 is already on the TV (opened again from the launcher): go back to that window,
         // with everything as it was, instead of starting over.
-        val onTvAlready = tvActivity?.get()?.takeIf { !it.isFinishing && !it.isDestroyed && it !== activity }
+        val onTvAlready = tvActivity?.get()?.takeIf {
+            displayId != Display.DEFAULT_DISPLAY && !it.isFinishing && !it.isDestroyed && it !== activity
+        }
         if (onTvAlready != null) {
             replaced = java.lang.ref.WeakReference(activity)
             (onTvAlready as? MainActivityRuntime)?.let { MainActivityRuntime.instance = it }

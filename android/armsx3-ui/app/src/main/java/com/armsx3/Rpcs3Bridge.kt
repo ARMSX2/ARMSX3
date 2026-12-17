@@ -1258,6 +1258,11 @@ object Rpcs3Bridge {
         fps
     }
 
+    /** Frames the game has presented so far: one cheap counter read, for callers keeping their own
+     *  window (the underclock's Auto mode) without disturbing [getFps]'s shared one. */
+    @JvmStatic
+    fun presentedFrames(): Long = runCatching { ARMSX3.instance.getPresentedFrames() }.getOrDefault(-1L)
+
     private val fpsLock = Any()
     private var fpsFrames = -1L
     private var fpsAtNs = 0L

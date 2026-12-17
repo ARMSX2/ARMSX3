@@ -2576,7 +2576,9 @@ open class MainActivityRuntime : ComponentActivity() {
         com.armsx2.ui.theme.BootLogoPreferences.load()
         com.armsx2.BootIntro.load(applicationContext)
         com.armsx2.ui.ScreenPinning.load()
-        Thread { runCatching { AynClocks.restoreLeftover() } }.start()
+        AynClocks.load()
+        TvMode.load()
+        AynClocks.restoreLeftover()
         com.armsx2.ui.theme.ToolbarPositionPreferences.load()
         com.armsx2.ui.theme.LibraryChromePreferences.load()
         com.armsx2.ui.home.LibraryScreensaver.load()
@@ -6024,7 +6026,8 @@ open class MainActivityRuntime : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         logLifecycle("started")
-        if (TvMode.appOnTv) Thread { runCatching { AynClocks.capForTv(applicationContext) } }.start()
+        // Underclocking holds only while ARMSX3 is in front (AynClocks).
+        AynClocks.onForeground(this, true)
         runCatching { NativeApp.setAppBackgrounded(false) }
         com.armsx2.DiscordPresence.setForeground(true)
         com.armsx2.input.MicDevices.watch(applicationContext)
@@ -6075,8 +6078,8 @@ open class MainActivityRuntime : ComponentActivity() {
         // A window TV mode replaced (the app now runs in a new one on the TV): the app is not
         // going to the background, so nothing here applies.
         if (instance !== this || TvMode.isReplaced(this)) { super.onStop(); return }
-        // Out of sight, so TV mode's underclock is lifted; onStart puts it back.
-        if (TvMode.appOnTv) Thread { runCatching { AynClocks.restore() } }.start()
+        // Out of sight, so any underclock is lifted; onStart applies it again.
+        AynClocks.onForeground(this, false)
         onlineSessionWatch?.cancel()
         onlineSessionWatch = null
         runCatching { NativeApp.setAppBackgrounded(true) }
@@ -6153,7 +6156,7 @@ open class MainActivityRuntime : ComponentActivity() {
             super.onDestroy()
             return
         }
-        // TV mode's underclock ends with the app.
+        // Any underclock ends with the app.
         runCatching { AynClocks.restore() }
         // Real finish only — a configuration recreate must NOT tear the second-display panel
         // down (it would flicker away and rebuild on every rotation/density change).

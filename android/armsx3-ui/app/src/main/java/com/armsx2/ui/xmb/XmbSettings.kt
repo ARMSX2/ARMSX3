@@ -114,20 +114,9 @@ fun xmbSettingsItems(controller: XmbController, scope: SettingsScope, serial: St
             if (com.armsx3.ArcadeGames.isArcade(game)) add(tab(SettingsCategory.Arcade, arcadeTitle, "tex_pd"))
             add(tab(SettingsCategory.Performance, performance, "tex_game"))
             add(tab(SettingsCategory.Patches, patches, "tex_update"))
-            if (forGame) {
-                add(tab(SettingsCategory.Mods, mods, "tex_edyviewer"))
-            } else if (!inGame) {
-                // Underclocking: what ClusterTune does and the way to it, as the screen has them.
-                val power = XmbIcon("explore_category_sysconf", "tex_power", "\u2699")
-                add(XmbNode.Folder("settings.underclock", underclock, power, underclockBody.substringBefore(". ") + ".") {
-                    listOf(
-                        XmbNode.Panel("underclock.about", underclock, power) { _ -> XmbTextPanel(paragraphsOf("$underclockBody\n\n$underclockNote")) },
-                        XmbNode.Action("underclock.open", underclockOpen, power) {
-                            com.armsx2.navigation.openExternalUrl(context, com.armsx2.ui.underclock.CLUSTERTUNE_URL)
-                        },
-                    )
-                })
-            }
+            if (forGame) add(tab(SettingsCategory.Mods, mods, "tex_edyviewer"))
+            // Underclocking and TV mode, as the Underclocking page has them, in a game too.
+            add(underclockFolder(context, underclock, underclockBody, underclockNote, underclockOpen))
         }
     }
 
@@ -847,4 +836,63 @@ internal fun xmbBackground(): Int = when {
     com.armsx2.ui.home.LibraryBackground.flurry.value -> 2
     com.armsx2.ui.home.LibraryBackground.animated2D.value -> 1
     else -> 0
+}
+
+/** Underclocking (AynClocks), TV mode, and the way to ClusterTune: the Underclocking page's rows. */
+internal fun underclockFolder(
+    context: android.content.Context,
+    title: String = com.armsx2.i18n.I18n.get("underclock.title"),
+    body: String = com.armsx2.i18n.I18n.get("underclock.body"),
+    note: String = com.armsx2.i18n.I18n.get("underclock.note"),
+    openLabel: String = com.armsx2.i18n.I18n.get("underclock.open"),
+): XmbNode.Folder {
+    val str = com.armsx2.i18n.I18n::get
+    val power = XmbIcon("explore_category_sysconf", "tex_power", "\u2699")
+    val modes = listOf(str("underclock.off"), str("underclock.light"), str("underclock.medium"), str("underclock.strong"), str("underclock.auto"))
+    val clocks = com.armsx2.runtime.AynClocks.supported
+    val tvOn = str("tvmode.on")
+    val tvOff = str("tvmode.off")
+    val modeLabel = str("underclock.mode.label")
+    val modeDesc = str("underclock.mode.desc")
+    val tvModeLabel = str("underclock.tvMode.label")
+    val tvModeDesc = str("underclock.tvMode.desc")
+    val tvLabel = str("tvmode.label")
+    val tvDesc = str("tvmode.desc")
+    val unavailable = str("underclock.unavailable")
+    val unsupported = str("underclock.unsupported")
+    return XmbNode.Folder("settings.underclock", title, power, if (clocks) modeDesc.substringBefore(". ") + "." else unavailable, live = true) {
+        buildList {
+            if (clocks) {
+                add(XmbNode.Setting(
+                    "underclock.mode", modeLabel, power,
+                    XmbEditor.Choice(modes, { com.armsx2.runtime.AynClocks.mode.intValue }) { com.armsx2.runtime.AynClocks.setMode(it) },
+                    { modes[com.armsx2.runtime.AynClocks.mode.intValue] },
+                    description = modeDesc,
+                    changed = { com.armsx2.runtime.AynClocks.mode.intValue != com.armsx2.runtime.AynClocks.OFF },
+                ))
+                add(XmbNode.Setting(
+                    "underclock.tvMode", tvModeLabel, power,
+                    XmbEditor.Choice(modes, { com.armsx2.runtime.AynClocks.tvMode.intValue }) { com.armsx2.runtime.AynClocks.setTvMode(it) },
+                    { modes[com.armsx2.runtime.AynClocks.tvMode.intValue] },
+                    description = tvModeDesc,
+                    changed = { com.armsx2.runtime.AynClocks.tvMode.intValue != com.armsx2.runtime.AynClocks.AUTO },
+                ))
+            } else {
+                // Listed, but locked: says why instead of offering a choice that does nothing.
+                add(XmbNode.Panel("underclock.mode", modeLabel, power, unsupported) { _ -> XmbTextPanel(paragraphsOf(unavailable)) })
+                add(XmbNode.Panel("underclock.tvMode", tvModeLabel, power, unsupported) { _ -> XmbTextPanel(paragraphsOf(unavailable)) })
+            }
+            add(XmbNode.Setting(
+                "tvmode", tvLabel, power,
+                XmbEditor.Toggle({ com.armsx2.runtime.TvMode.enabled.value }) { com.armsx2.runtime.TvMode.setEnabled(it) },
+                { if (com.armsx2.runtime.TvMode.enabled.value) tvOn else tvOff },
+                description = tvDesc,
+                changed = { !com.armsx2.runtime.TvMode.enabled.value },
+            ))
+            add(XmbNode.Panel("underclock.about", title, power) { _ -> XmbTextPanel(paragraphsOf("$body\n\n$note")) })
+            add(XmbNode.Action("underclock.open", openLabel, power) {
+                com.armsx2.navigation.openExternalUrl(context, com.armsx2.ui.underclock.CLUSTERTUNE_URL)
+            })
+        }
+    }
 }

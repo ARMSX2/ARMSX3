@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.armsx2.i18n.I18n
@@ -33,11 +34,10 @@ import com.armsx2.ui.settings.controllerFocusable
 internal const val CLUSTERTUNE_URL = "https://github.com/AurelioB/ClusterTune"
 
 /**
- * A pointer to ClusterTune, not a clock control of our own.
+ * Underclocking (AynClocks) and TV mode, then ClusterTune for finer control.
  *
- * ARMSX3 cannot cap CPU or GPU clocks: that needs root, or the vendor firmware service AYN and
- * Retroid ship, which only a privileged app may call. ClusterTune already does both, per cluster
- * and per app, so this screen explains what it is and opens its repo rather than duplicating it.
+ * The clock rows show only on a handheld whose firmware has the clock service (most AYN and
+ * Retroid ones); elsewhere the page says so and points to ClusterTune, which can use root.
  */
 @Composable
 fun UnderclockingScreen(onBack: () -> Unit) {
@@ -58,6 +58,27 @@ fun UnderclockingScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Spacer(Modifier.height(4.dp))
+            val clocks = com.armsx2.runtime.AynClocks.supported
+            val modes = listOf(
+                str("underclock.off"), str("underclock.light"), str("underclock.medium"),
+                str("underclock.strong"), str("underclock.auto"),
+            )
+            // Shown either way; greyed out and locked where the firmware has no clock service.
+            val unsupported = str("underclock.unsupported")
+            CycleRow("underclock.mode", str("underclock.mode.label"), str("underclock.mode.desc"),
+                if (clocks) modes[com.armsx2.runtime.AynClocks.mode.intValue] else unsupported, enabled = clocks) {
+                com.armsx2.runtime.AynClocks.setMode((com.armsx2.runtime.AynClocks.mode.intValue + 1) % modes.size)
+            }
+            CycleRow("underclock.tvMode", str("underclock.tvMode.label"), str("underclock.tvMode.desc"),
+                if (clocks) modes[com.armsx2.runtime.AynClocks.tvMode.intValue] else unsupported, enabled = clocks) {
+                com.armsx2.runtime.AynClocks.setTvMode((com.armsx2.runtime.AynClocks.tvMode.intValue + 1) % modes.size)
+            }
+            if (!clocks) Card(str("underclock.unavailable"))
+            CycleRow("tvmode", str("tvmode.label"), str("tvmode.desc"),
+                if (com.armsx2.runtime.TvMode.enabled.value) str("tvmode.on") else str("tvmode.off")) {
+                com.armsx2.runtime.TvMode.setEnabled(!com.armsx2.runtime.TvMode.enabled.value)
+            }
+            Spacer(Modifier.height(4.dp))
             Card(str("underclock.body"))
             Button(
                 onClick = open,
@@ -67,6 +88,35 @@ fun UnderclockingScreen(onBack: () -> Unit) {
             ) { Text(str("underclock.open")) }
             Card(str("underclock.note"))
             Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/** A setting that steps to its next value on a tap or Cross. */
+@Composable
+private fun CycleRow(key: String, title: String, description: String, value: String, enabled: Boolean = true, next: () -> Unit) {
+    val step = { if (enabled) next() }
+    Surface(
+        onClick = step,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth()
+            .controllerFocusable(key, onConfirm = step)
+            .then(if (enabled) Modifier else Modifier.alpha(0.45f)),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f))
+                Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            Text(description, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

@@ -1056,6 +1056,32 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
             com.armsx2.ui.InGameOverlay.setOsdMode(osdModes[next])
         }
         Spacer(Modifier.height(6.dp))
+        // Underclocking (AynClocks): the setting in use now, the TV's while ARMSX3 is on a TV.
+        // Without the firmware's clock service it shows Not supported, and pressing it says why.
+        if (!com.armsx2.runtime.AynClocks.supported) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val why = str("underclock.unavailable")
+            MenuCycleRow(title = str("underclock.mode.label"), valueLabel = str("underclock.unsupported")) { _ ->
+                android.widget.Toast.makeText(ctx, why, android.widget.Toast.LENGTH_LONG).show()
+            }
+            Spacer(Modifier.height(6.dp))
+        } else {
+            val clockModes = listOf(
+                str("underclock.off"), str("underclock.light"), str("underclock.medium"),
+                str("underclock.strong"), str("underclock.auto"),
+            )
+            val onTv = com.armsx2.runtime.TvMode.active.value || com.armsx2.runtime.TvMode.appOnTv
+            val clockMode = if (onTv) com.armsx2.runtime.AynClocks.tvMode.intValue else com.armsx2.runtime.AynClocks.mode.intValue
+            MenuCycleRow(
+                title = if (onTv) str("underclock.tvMode.label") else str("underclock.mode.label"),
+                valueLabel = clockModes[clockMode],
+            ) { step ->
+                val n = clockModes.size
+                val next = ((clockMode + step) % n + n) % n
+                if (onTv) com.armsx2.runtime.AynClocks.setTvMode(next) else com.armsx2.runtime.AynClocks.setMode(next)
+            }
+            Spacer(Modifier.height(6.dp))
+        }
     // Removed: PS2 GS download mode.
         Spacer(Modifier.height(6.dp))
         // Removed: fast-forward speed. Speed control is PCSX2's -- speedhackLimitermode is an

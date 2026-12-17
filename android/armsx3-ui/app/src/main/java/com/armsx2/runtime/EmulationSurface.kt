@@ -208,7 +208,10 @@ class EmulationSurface(context: Context, private val isTv: Boolean = false) :
      * normal power-saving policy.
      */
     fun setGameActive(active: Boolean) {
-        if (!isTv) hostActivity()?.let { TvMode.refresh(it, active) }
+        if (!isTv) {
+            hostActivity()?.let { TvMode.refresh(it, active) }
+            AynClocks.onGameRunning(active)
+        }
         if (gameActive == active) {
             if (active) applyFrameRatePreference()
             return
