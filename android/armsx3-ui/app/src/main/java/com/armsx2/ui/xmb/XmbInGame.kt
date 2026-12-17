@@ -307,6 +307,13 @@ private fun xmbOnScreenNode(): XmbNode {
     ).map { str(it) }
     val tapReveal = str("overlay.pauseTapReveal.label")
     val clockNotices = str("underclock.notices.label")
+    // Underclocking, as the quick menu has it: the setting in use now, the TV's while on a TV.
+    val clockOnTv = com.armsx2.runtime.TvMode.active.value || com.armsx2.runtime.TvMode.appOnTv
+    val clockTitle = if (clockOnTv) str("underclock.tvMode.label") else str("underclock.mode.label")
+    val clockLabels = listOf(
+        str("underclock.off"), str("underclock.light"), str("underclock.medium"),
+        str("underclock.strong"), str("underclock.auto"),
+    )
     val clockNoticesDesc = str("underclock.notices.desc")
     val tapRevealDesc = str("overlay.pauseTapReveal.desc")
     val master = str("overlay.master.label")
@@ -343,6 +350,13 @@ private fun xmbOnScreenNode(): XmbNode {
             toggle("osd.shaderHint", shaderHint, shaderHintDesc, { ps3().showShaderCompileHint }) { v -> update { it.copy(showShaderCompileHint = v) } },
             toggle("osd.spuHint", spuHint, spuHintDesc, { ps3().showSpuCompileHint }) { v -> update { it.copy(showSpuCompileHint = v) } },
             *(if (com.armsx2.runtime.AynClocks.supported) arrayOf(
+                choice(
+                    "osd.clockMode",
+                    clockTitle,
+                    clockLabels,
+                    { if (clockOnTv) com.armsx2.runtime.AynClocks.tvMode.intValue else com.armsx2.runtime.AynClocks.mode.intValue },
+                    { i -> if (clockOnTv) com.armsx2.runtime.AynClocks.setTvMode(i) else com.armsx2.runtime.AynClocks.setMode(i) },
+                ),
                 toggle("osd.clockNotices", clockNotices, clockNoticesDesc, { com.armsx2.runtime.AynClocks.notices.value }) { com.armsx2.runtime.AynClocks.setNotices(it) },
             ) else emptyArray()),
             toggle("osd.tapReveal", tapReveal, tapRevealDesc, { com.armsx2.ui.touch.TouchControls.pauseTapToReveal.value }) {
