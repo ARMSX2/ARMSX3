@@ -280,6 +280,10 @@ private fun DeveloperSection() {
         com.armsx2.ui.xmb.LocalXmbCollector.current?.let { c ->
             val replayTitle = str("adv.replayCapture.label")
             val none = str("adv.replayCapture.none")
+            val deleteWord = str("action.delete")
+            val deleteAsk = str("xmb.music.delete.ask")
+            val yes = str("xmb.yes")
+            val no = str("xmb.no")
             val count = if (captures.isEmpty()) none else str("adv.replayCapture.count").replace("%d", captures.size.toString())
             com.armsx2.ui.xmb.XmbCollected(
                 c,
@@ -293,6 +297,15 @@ private fun DeveloperSection() {
                                 "xmb.replay.${f.name}", f.name.substringBefore('.'), c.icon,
                                 java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(f.lastModified())) +
                                     "   " + "%.1f MB".format(f.length() / 1048576.0),
+                                // Triangle: Delete, asked first with No focused, as the XMB's videos are deleted.
+                                // The list is live, so the capture leaves it once it is gone.
+                                options = listOf(
+                                    com.armsx2.ui.xmb.XmbOption(deleteWord) {
+                                        com.armsx2.ui.xmb.XmbDialogs.target()?.ask(deleteAsk.format(f.name), yes, no, focusNo = true) {
+                                            DevTools.delete(f)
+                                        }
+                                    },
+                                ),
                             ) { DevTools.replay(f) }
                         }
                     }
@@ -331,12 +344,14 @@ private fun DeveloperSection() {
             enabled = captures.isNotEmpty(),
         ) {
             // I18n.get, not str(): this runs in a click handler, outside composition.
-            GlobalConfirm.ask(
+            // Read again here: a capture deleted from the list since the section was drawn is gone.
+            val now = DevTools.captures()
+            if (now.isNotEmpty()) GlobalConfirm.ask(
                 title = I18n.get("adv.replayCapture.label"),
                 message = I18n.get("adv.replayCapture.message"),
                 confirmLabel = I18n.get("adv.replayCapture.newest"),
-                extra = { layer -> CaptureList(layer, captures) },
-                onConfirm = { DevTools.replay(captures.first()) },
+                extra = { layer -> CaptureList(layer, now) },
+                onConfirm = { DevTools.replay(now.first()) },
             )
         }
 
@@ -431,7 +446,12 @@ private fun CaptureList(layer: String, captures: List<File>) {
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
             ) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
                     Text(
                         file.name,
                         style = MaterialTheme.typography.bodyMedium,
@@ -444,6 +464,25 @@ private fun CaptureList(layer: String, captures: List<File>) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                // Asked first; the confirm replaces this list, which is read again the next time it opens.
+                val delete = {
+                    GlobalConfirm.ask(
+                        title = I18n.get("action.delete"),
+                        message = I18n.get("xmb.music.delete.ask").format(file.name),
+                        confirmLabel = I18n.get("action.delete"),
+                        destructive = true,
+                        onConfirm = { DevTools.delete(file) },
+                    )
+                }
+                androidx.compose.material3.TextButton(
+                    onClick = delete,
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .controllerFocusable(controllerId = "$layer.capture.$index.delete", layer = layer, onConfirm = delete),
+                ) {
+                    Text(str("action.delete"), color = MaterialTheme.colorScheme.error)
+                }
                 }
             }
         }

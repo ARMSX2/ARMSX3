@@ -44,6 +44,9 @@ object DevTools {
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
 
+    /** Delete a capture from config/captures/. False if it could not be removed. */
+    fun delete(file: File): Boolean = file.delete() || !file.exists()
+
     /**
      * Replay a capture. Back to the library first, as the settings screen's Play action does, so
      * settings are not left on the back stack behind it; then boot the file like a game, with a bare
