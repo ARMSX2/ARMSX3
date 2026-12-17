@@ -375,14 +375,14 @@ object AynClocks {
         val late = fps < target * 0.95f
         var next = autoLevel
         when {
-            // Close to Android's heat limit: cooler, and on a TV even at the cost of frames.
-            heat >= 0.92f && (onTv || !late) -> next = autoLevel + 1
+            // Close to the heat that cuts the TV: cooler, and on a TV even at the cost of frames.
+            heat >= 0.97f && (onTv || !late) -> next = autoLevel + 1
             late -> {
                 next = autoLevel - 1
                 holdUntil = now + 30_000L
                 calm = 0
             }
-            heat >= 0.85f -> calm = 0 // warm: hold where it is
+            heat >= 0.90f -> calm = 0 // warm: hold where it is
             now >= holdUntil && ++calm >= 2 -> {
                 next = autoLevel + 1
                 calm = 0
@@ -401,13 +401,35 @@ object AynClocks {
         scheduleAuto()
     }
 
-    /** Android's forecast of how close the device will be to throttling in 10 s (1.0 = there). */
+    /**
+     * How close the device will be in 10 s to the heat that cuts the TV, 1.0 = there. Android's
+     * own forecast puts 1.0 at "severe", which on the Odin is 50 C, ten degrees before the TV is
+     * cut at "critical" (60 C); aiming at severe gave up frames for nothing. So the forecast is
+     * scaled by where critical sits on it (Android 15 says), or used as it is where it can't tell.
+     */
     private fun headroom(): Float {
         val ctx = context ?: return 0f
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return 0f
-        return runCatching {
-            (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).getThermalHeadroom(10)
-        }.getOrDefault(0f).takeIf { !it.isNaN() } ?: 0f
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val raw = runCatching { pm.getThermalHeadroom(10) }.getOrDefault(Float.NaN)
+        if (raw.isNaN()) return 0f
+        return raw / criticalAt(pm)
+    }
+
+    private var critical = Float.NaN
+
+    /** Where "critical" sits on the forecast's scale; 1.0 (severe) where Android can't say. */
+    private fun criticalAt(pm: PowerManager): Float {
+        if (!critical.isNaN()) return critical
+        critical = 1f
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            runCatching {
+                pm.thermalHeadroomThresholds[PowerManager.THERMAL_STATUS_CRITICAL]
+                    ?.takeIf { !it.isNaN() && it > 0f }?.let { critical = it }
+            }
+        }
+        android.util.Log.w(TAG, "Clocks: TV heat limit at $critical on Android's forecast")
+        return critical
     }
 
     // ----- crash leftovers -----
