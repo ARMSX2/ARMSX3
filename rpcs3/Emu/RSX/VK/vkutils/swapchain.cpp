@@ -4,6 +4,8 @@
 #include "../VKHelpers.h"
 // Forward-declared rather than including Emu/RSX/RSXThread.h, as vkutils/shared.cpp does.
 namespace rsx { void request_device_lost_shutdown(const char* reason); }
+#endif
+#include "Emu/system_config.h"
 
 // ARMSX3: false while the window is a TV's (TV mode drawing the game from the handheld). Such a
 // window reports the handheld panel's turn (the Odin 3's is a portrait panel, a 90 degree turn)
@@ -16,8 +18,6 @@ extern "C" void _armsx3_setSwapchainPrerotation(bool allowed)
 {
 	g_armsx3_swapchain_prerotation_allowed.store(allowed);
 }
-#endif
-#include "Emu/system_config.h"
 
 namespace vk
 {
