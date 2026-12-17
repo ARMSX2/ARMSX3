@@ -1462,7 +1462,11 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
         // GPU Turbo in-game: the whole point is A/B-ing it against a scene that is actually
         // stuttering, which is impossible if you have to quit to Settings to flip it. Applied
         // live, not just at the next renderer start.
-        MenuSwitchRow(str("renderer.gpuTurbo.label"), settings.ps3.gpuTurbo) { v ->
+        MenuSwitchRow(
+            str("renderer.gpuTurbo.label"),
+            settings.ps3.gpuTurbo,
+            description = if (com.armsx2.runtime.AynClocks.capping()) str("underclock.turboNote") else null,
+        ) { v ->
             viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(gpuTurbo = v)) }
             runCatching { com.armsx3.core.ARMSX3.instance.setGpuTurbo(v) }
         }

@@ -164,7 +164,8 @@ fun PerformanceTab(state: MutableState<Settings>) {
                 label = str("perf.sustainedPerformance.label"),
                 options = listOf(str("common.off"), str("common.on")),
                 selectedIndex = if (sustained.value) 1 else 0,
-                description = str("perf.sustainedPerformance.description"),
+                description = str("perf.sustainedPerformance.description") +
+                    if (com.armsx2.runtime.AynClocks.capping()) "\n\n" + str("underclock.sustainedNote") else "",
                 onChange = {
                     val on = it == 1
                     sustained.value = on
@@ -214,7 +215,8 @@ fun PerformanceTab(state: MutableState<Settings>) {
             label = str("renderer.gpuTurbo.label"),
             options = listOf(str("common.off"), str("common.on")),
             selectedIndex = if (s.ps3.gpuTurbo) 1 else 0,
-            description = str("renderer.gpuTurbo.description"),
+            description = str("renderer.gpuTurbo.description") +
+                if (com.armsx2.runtime.AynClocks.capping()) "\n\n" + str("underclock.turboNote") else "",
             onChange = {
                 val on = it == 1
                 apply(s.copy(ps3 = s.ps3.copy(gpuTurbo = on)))

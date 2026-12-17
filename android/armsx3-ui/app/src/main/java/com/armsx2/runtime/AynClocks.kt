@@ -128,6 +128,22 @@ object AynClocks {
 
     private fun effectiveMode(): Int = if (TvMode.appOnTv) tvMode.intValue else mode.intValue
 
+    /** Underclocking will cap the clocks here and now (for the notes beside GPU Turbo and
+     *  Sustained Performance). */
+    fun capping(): Boolean = supported && effectiveMode() != OFF
+
+    /** GPU Turbo for the running game, or the global setting outside one. */
+    fun turboOn(): Boolean = runCatching {
+        if (gameRunning) com.armsx2.ui.InGameOverlay.settingsState.value.ps3.gpuTurbo
+        else com.armsx2.config.ConfigStore.resolveForGame(null).ps3.gpuTurbo
+    }.getOrDefault(false)
+
+    /** The Underclocking description, with a note when GPU Turbo is on as well. */
+    fun modeDescription(): String {
+        val base = com.armsx2.i18n.I18n.get("underclock.mode.desc")
+        return if (supported && turboOn()) base + "\n\n" + com.armsx2.i18n.I18n.get("underclock.turboOnNote") else base
+    }
+
     // ----- what the app tells it -----
 
     fun onForeground(ctx: Context, inFront: Boolean) {

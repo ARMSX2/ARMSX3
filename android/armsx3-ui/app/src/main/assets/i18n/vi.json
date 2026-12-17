@@ -1734,5 +1734,9 @@
  "underclock.notice": "Hạ xung tự động: %s",
  "underclock.full": "Tốc độ đầy đủ",
  "underclock.notices.label": "Thông báo hạ xung",
- "underclock.notices.desc": "Thông báo ngắn khi hạ xung tự động chuyển mức."
+ "underclock.notices.desc": "Thông báo ngắn khi hạ xung tự động chuyển mức.",
+ "tvmode.heat": "Android đã tắt TV vì máy quá nóng. Trò chơi vẫn tiếp tục ở đây, và ARMSX3 sẽ quay lại TV khi máy nguội.",
+ "underclock.turboNote": "Hạ xung đang bật nên Turbo giữ GPU ở mức xung đã hạ. Như vậy nóng hơn so với để nó tự thay đổi.",
+ "underclock.sustainedNote": "Hạ xung cũng đang bật: giới hạn nào thấp hơn sẽ được áp dụng.",
+ "underclock.turboOnNote": "GPU Turbo đang bật: GPU giữ ở mức xung đã hạ thay vì chậm lại khi có thể, nên nóng hơn."
 }

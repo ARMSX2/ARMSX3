@@ -1734,5 +1734,9 @@
  "underclock.notice": "Auto-Untertakten: %s",
  "underclock.full": "Volle Geschwindigkeit",
  "underclock.notices.label": "Untertakt-Hinweise",
- "underclock.notices.desc": "Ein kurzer Hinweis, wenn Auto-Untertakten auf eine andere Stufe wechselt."
+ "underclock.notices.desc": "Ein kurzer Hinweis, wenn Auto-Untertakten auf eine andere Stufe wechselt.",
+ "tvmode.heat": "Android hat den Fernseher abgeschaltet, weil das Gerät zu heiß ist. Hier geht es weiter, und ARMSX3 kehrt zum Fernseher zurück, sobald es abgekühlt ist.",
+ "underclock.turboNote": "Untertakten ist an, daher hält Turbo die GPU auf dem untertakteten Wert. Das wird wärmer, als sie skalieren zu lassen.",
+ "underclock.sustainedNote": "Untertakten ist ebenfalls an: Es gilt die niedrigere Grenze.",
+ "underclock.turboOnNote": "GPU Turbo ist an: Die GPU bleibt auf dem untertakteten Wert, statt herunterzutakten, wenn sie kann. Das wird wärmer."
 }

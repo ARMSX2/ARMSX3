@@ -88,7 +88,17 @@ object TvMode {
             if (TvRemoteActivity.current == null) showRemote(activity)
             return
         }
-        if (appOnTv) { appOnTv = false; AynClocks.refresh() }
+        if (appOnTv) {
+            appOnTv = false
+            AynClocks.refresh()
+            // Android turns the TV off itself at critical heat (ExternalDisplayPolicy): say so,
+            // so a TV picture that stopped isn't a mystery.
+            val hot = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && runCatching {
+                (activity.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus >=
+                    android.os.PowerManager.THERMAL_STATUS_CRITICAL
+            }.getOrDefault(false)
+            if (hot) com.armsx2.ui.WelcomeBanner.show(com.armsx2.i18n.I18n.get("tvmode.heat"))
+        }
         appOnTv = false
         // Back on the handheld (the TV was unplugged): the remote screen has nothing to do.
         TvRemoteActivity.current?.let { runCatching { it.finish() } }

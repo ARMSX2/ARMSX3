@@ -1734,5 +1734,9 @@
  "underclock.notice": "자동 언더클럭: %s",
  "underclock.full": "최대 속도",
  "underclock.notices.label": "언더클럭 알림",
- "underclock.notices.desc": "자동 언더클럭이 단계를 바꿀 때 짧게 알려 줍니다."
+ "underclock.notices.desc": "자동 언더클럭이 단계를 바꿀 때 짧게 알려 줍니다.",
+ "tvmode.heat": "기기가 너무 뜨거워 Android가 TV를 껐습니다. 게임은 여기서 계속되며, 식으면 ARMSX3가 TV로 돌아갑니다.",
+ "underclock.turboNote": "언더클럭이 켜져 있어 Turbo는 GPU를 낮춘 클럭에 고정합니다. 클럭이 바뀌게 두는 것보다 더 뜨거워집니다.",
+ "underclock.sustainedNote": "언더클럭도 켜져 있습니다. 더 낮은 제한이 적용됩니다.",
+ "underclock.turboOnNote": "GPU Turbo가 켜져 있습니다. GPU가 느려질 수 있을 때도 낮춘 클럭에 머물러 더 뜨거워집니다."
 }

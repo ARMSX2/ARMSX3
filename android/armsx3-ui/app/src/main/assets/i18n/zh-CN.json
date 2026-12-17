@@ -1734,5 +1734,9 @@
  "underclock.notice": "自动降频：%s",
  "underclock.full": "全速",
  "underclock.notices.label": "降频提示",
- "underclock.notices.desc": "自动降频切换档位时显示简短提示。"
+ "underclock.notices.desc": "自动降频切换档位时显示简短提示。",
+ "tvmode.heat": "设备过热，Android 已关闭电视画面。游戏在这里继续，设备冷却后 ARMSX3 会回到电视上。",
+ "underclock.turboNote": "降频已开启，因此 Turbo 会把 GPU 固定在降频后的频率。这比让它自动调节更热。",
+ "underclock.sustainedNote": "降频也已开启：以较低的上限为准。",
+ "underclock.turboOnNote": "GPU Turbo 已开启：GPU 会保持在降频后的频率，而不会在可以时降低，因此更热。"
 }

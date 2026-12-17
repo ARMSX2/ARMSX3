@@ -1735,5 +1735,9 @@
  "underclock.notice": "Redução automática: %s",
  "underclock.full": "Velocidade total",
  "underclock.notices.label": "Avisos de clock",
- "underclock.notices.desc": "Um aviso curto quando a redução automática muda de nível."
+ "underclock.notices.desc": "Um aviso curto quando a redução automática muda de nível.",
+ "tvmode.heat": "O Android desligou a TV porque o aparelho está quente demais. O jogo continua aqui, e o ARMSX3 volta para a TV quando esfriar.",
+ "underclock.turboNote": "A redução de clock está ligada, então o Turbo mantém a GPU no clock reduzido. Isso esquenta mais do que deixá-la variar.",
+ "underclock.sustainedNote": "A redução de clock também está ligada: vale o limite mais baixo.",
+ "underclock.turboOnNote": "O GPU Turbo está ligado: a GPU fica no clock reduzido em vez de desacelerar quando pode, o que esquenta mais."
 }

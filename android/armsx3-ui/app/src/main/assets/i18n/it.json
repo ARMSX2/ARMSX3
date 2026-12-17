@@ -1734,5 +1734,9 @@
  "underclock.notice": "Downclock automatico: %s",
  "underclock.full": "Piena velocità",
  "underclock.notices.label": "Avvisi di downclock",
- "underclock.notices.desc": "Un breve avviso quando il downclock automatico cambia livello."
+ "underclock.notices.desc": "Un breve avviso quando il downclock automatico cambia livello.",
+ "tvmode.heat": "Android ha spento la TV perché il dispositivo è troppo caldo. Si continua a giocare qui e ARMSX3 torna sulla TV appena si raffredda.",
+ "underclock.turboNote": "Il downclock è attivo, quindi Turbo tiene la GPU alla frequenza ridotta. Scalda più che lasciarla variare.",
+ "underclock.sustainedNote": "Anche il downclock è attivo: vale il limite più basso.",
+ "underclock.turboOnNote": "GPU Turbo è attivo: la GPU resta alla frequenza ridotta invece di rallentare quando può, e scalda di più."
 }

@@ -1734,5 +1734,9 @@
  "underclock.notice": "自動アンダークロック: %s",
  "underclock.full": "フルスピード",
  "underclock.notices.label": "アンダークロックの通知",
- "underclock.notices.desc": "自動アンダークロックが段階を切り替えたときに短く通知します。"
+ "underclock.notices.desc": "自動アンダークロックが段階を切り替えたときに短く通知します。",
+ "tvmode.heat": "本体が熱くなりすぎたため、Android が TV をオフにしました。プレイはこちらで続き、冷えたら ARMSX3 は TV に戻ります。",
+ "underclock.turboNote": "アンダークロックがオンのため、Turbo は GPU を下げたクロックに固定します。可変にするより熱くなります。",
+ "underclock.sustainedNote": "アンダークロックもオンです。低いほうの制限が適用されます。",
+ "underclock.turboOnNote": "GPU Turbo がオンです。GPU は下げられるときも下げずに、下げたクロックのままになるため、熱くなります。"
 }

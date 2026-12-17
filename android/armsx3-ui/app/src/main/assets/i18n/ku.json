@@ -1734,5 +1734,9 @@
  "underclock.notice": "Kêmkirina frekansê ya otomatîk: %s",
  "underclock.full": "Leza tevahî",
  "underclock.notices.label": "Agahdariyên frekansê",
- "underclock.notices.desc": "Agahdariyek kurt dema kêmkirina otomatîk diçe astekî din."
+ "underclock.notices.desc": "Agahdariyek kurt dema kêmkirina otomatîk diçe astekî din.",
+ "tvmode.heat": "Android TV girt ji ber ku cîhaz pir germ e. Lîstik li vir berdewam dike, û ARMSX3 dema sar bibe vedigere ser TV.",
+ "underclock.turboNote": "Kêmkirina frekansê vekirî ye, ji ber vê Turbo GPU li ser frekansa kêmkirî digire. Ev ji hiştina wê ya guherbar germtir e.",
+ "underclock.sustainedNote": "Kêmkirina frekansê jî vekirî ye: sînorê nizmtir derbas dibe.",
+ "underclock.turboOnNote": "GPU Turbo vekirî ye: GPU li şûna ku dema dikare hêdî bibe, li ser frekansa kêmkirî dimîne, ev germtir e."
 }

@@ -1734,5 +1734,9 @@
  "underclock.notice": "Bajada automática: %s",
  "underclock.full": "Velocidad completa",
  "underclock.notices.label": "Avisos de frecuencia",
- "underclock.notices.desc": "Un aviso breve cuando la bajada automática cambia de nivel."
+ "underclock.notices.desc": "Un aviso breve cuando la bajada automática cambia de nivel.",
+ "tvmode.heat": "Android apagó la TV porque el dispositivo está demasiado caliente. Se sigue jugando aquí y ARMSX3 vuelve a la TV cuando se enfríe.",
+ "underclock.turboNote": "La bajada de frecuencias está activa, así que Turbo mantiene la GPU a la frecuencia reducida. Eso calienta más que dejarla variar.",
+ "underclock.sustainedNote": "La bajada de frecuencias también está activa: se aplica el límite más bajo.",
+ "underclock.turboOnNote": "GPU Turbo está activo: la GPU se queda a la frecuencia reducida en lugar de bajar cuando puede, lo que calienta más."
 }

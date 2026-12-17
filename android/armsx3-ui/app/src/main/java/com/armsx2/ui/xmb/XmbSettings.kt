@@ -869,7 +869,7 @@ internal fun underclockFolder(
                     "underclock.mode", modeLabel, power,
                     XmbEditor.Choice(modes, { com.armsx2.runtime.AynClocks.mode.intValue }) { com.armsx2.runtime.AynClocks.setMode(it) },
                     { modes[com.armsx2.runtime.AynClocks.mode.intValue] },
-                    description = modeDesc,
+                    description = com.armsx2.runtime.AynClocks.modeDescription(),
                     changed = { com.armsx2.runtime.AynClocks.mode.intValue != com.armsx2.runtime.AynClocks.OFF },
                 ))
                 add(XmbNode.Setting(

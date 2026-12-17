@@ -1734,5 +1734,9 @@
  "underclock.notice": "Otomatik hız düşürme: %s",
  "underclock.full": "Tam hız",
  "underclock.notices.label": "Hız düşürme bildirimleri",
- "underclock.notices.desc": "Otomatik hız düşürme başka bir seviyeye geçince kısa bir bildirim."
+ "underclock.notices.desc": "Otomatik hız düşürme başka bir seviyeye geçince kısa bir bildirim.",
+ "tvmode.heat": "Cihaz çok ısındığı için Android TV'yi kapattı. Oyun burada sürüyor; ARMSX3 cihaz soğuyunca TV'ye döner.",
+ "underclock.turboNote": "Hız düşürme açık, bu yüzden Turbo GPU'yu düşürülmüş hızda tutar. Bu, hızın değişmesine izin vermekten daha çok ısıtır.",
+ "underclock.sustainedNote": "Hız düşürme de açık: hangi sınır daha düşükse o geçerli.",
+ "underclock.turboOnNote": "GPU Turbo açık: GPU, yavaşlayabildiğinde yavaşlamak yerine düşürülmüş hızda kalır; bu daha çok ısıtır."
 }

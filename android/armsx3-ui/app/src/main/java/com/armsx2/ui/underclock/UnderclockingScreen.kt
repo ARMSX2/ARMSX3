@@ -65,7 +65,7 @@ fun UnderclockingScreen(onBack: () -> Unit) {
             )
             // Shown either way; greyed out and locked where the firmware has no clock service.
             val unsupported = str("underclock.unsupported")
-            CycleRow("underclock.mode", str("underclock.mode.label"), str("underclock.mode.desc"),
+            CycleRow("underclock.mode", str("underclock.mode.label"), com.armsx2.runtime.AynClocks.modeDescription(),
                 if (clocks) modes[com.armsx2.runtime.AynClocks.mode.intValue] else unsupported, enabled = clocks) {
                 com.armsx2.runtime.AynClocks.setMode((com.armsx2.runtime.AynClocks.mode.intValue + 1) % modes.size)
             }

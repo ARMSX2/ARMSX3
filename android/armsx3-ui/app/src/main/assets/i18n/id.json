@@ -1734,5 +1734,9 @@
  "underclock.notice": "Underclock otomatis: %s",
  "underclock.full": "Kecepatan penuh",
  "underclock.notices.label": "Pemberitahuan underclock",
- "underclock.notices.desc": "Pemberitahuan singkat saat underclock otomatis berganti tingkat."
+ "underclock.notices.desc": "Pemberitahuan singkat saat underclock otomatis berganti tingkat.",
+ "tvmode.heat": "Android mematikan TV karena perangkat terlalu panas. Permainan berlanjut di sini, dan ARMSX3 kembali ke TV setelah dingin.",
+ "underclock.turboNote": "Underclock aktif, jadi Turbo menahan GPU di kecepatan yang diturunkan. Itu lebih panas daripada membiarkannya naik turun.",
+ "underclock.sustainedNote": "Underclock juga aktif: batas yang lebih rendah yang berlaku.",
+ "underclock.turboOnNote": "GPU Turbo aktif: GPU tetap di kecepatan yang diturunkan alih-alih melambat saat bisa, sehingga lebih panas."
 }
