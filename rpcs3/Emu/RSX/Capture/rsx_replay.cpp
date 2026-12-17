@@ -264,6 +264,18 @@ namespace rsx
 			rsx::context* const ctx = get_current_renderer()->find_context(context_id);
 			const u32 addr = get_address(ctx, memblock.offset, memblock.location);
 
+			// ARMSX3: a block that already holds the captured bytes is left alone. The replay repeats
+			// the frame, and from the second pass on almost every block is unchanged; dropping it anyway
+			// threw away every texture made from it, so each pass uploaded the frame's textures again.
+			// Dead Island (BLUS30790) uploads more than its 256 MB ring holds per pass, and the old
+			// rings piled up until video memory ran out 14 s into the replay. Compared through the
+			// unprotected alias, so a page the texture cache protects is not faulted on.
+			if (!data_block.data.empty() &&
+				std::memcmp(vm::get_super_ptr(addr), data_block.data.data(), data_block.data.size()) == 0)
+			{
+				continue;
+			}
+
 			// ARMSX3: drop what the GPU holds for this range before writing it, without reading it
 			// back. The captured bytes replace the range either way, so a readback is wasted work;
 			// worse, a write into a protected surface made this replay thread flush it and wait on
