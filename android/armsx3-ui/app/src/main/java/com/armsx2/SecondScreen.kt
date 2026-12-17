@@ -165,6 +165,8 @@ object SecondScreen {
             retries = 0
         }
         if (!enabled.value || !foreground) { detach(); return }
+        // TV mode has the display for the game itself.
+        if (com.armsx2.runtime.TvMode.active.value) { detach(); return }
         val target = secondaryDisplay(context)
         if (target == null) { detach(); return }
         // Already showing on this display? Leave it alone.

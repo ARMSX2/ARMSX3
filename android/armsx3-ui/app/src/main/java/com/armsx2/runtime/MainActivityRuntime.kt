@@ -3119,6 +3119,12 @@ open class MainActivityRuntime : ComponentActivity() {
                             })
                     }
 
+                    // TV mode: the game is drawn on the TV, so the handheld shows black behind its
+                    // controls and menus instead of the last frame it drew.
+                    if (com.armsx2.runtime.TvMode.active.value) {
+                        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
+                    }
+
                     if (eState.value == EmuState.STOPPED || eState.value == EmuState.RENDER_UNSUPPORTED || eState.value == EmuState.EMULATOR_UNSUPPORTED) {
                         Box(Modifier
                             .fillMaxSize()
