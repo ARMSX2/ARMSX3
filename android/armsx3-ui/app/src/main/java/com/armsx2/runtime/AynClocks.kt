@@ -43,7 +43,7 @@ import java.io.File
  */
 object AynClocks {
     private const val TAG = "ARMSX3"
-    private const val PREF_SAVED = "tv.clocks.saved"
+    private const val PREF_OURS = "clocks.ours"
     private const val PREF_MODE = "clocks.mode"
     private const val PREF_TV_MODE = "clocks.tvMode"
     private const val PREF_GAME = "clocks.auto."
@@ -204,11 +204,12 @@ object AynClocks {
         }
     }
 
-    /** Puts [d] back once ARMSX3 (pid) is gone, unless it changed meanwhile; ends by itself as soon
-     *  as the limit is no longer [cap]. Its output is closed so the service doesn't wait on it. */
+    /** Puts [d] back to its top once ARMSX3 (pid) is gone, unless it changed meanwhile; ends by
+     *  itself as soon as the limit is no longer [cap]. Its output is closed so the service doesn't
+     *  wait on it. */
     private fun watch(d: Domain, cap: Long, pid: Int) {
         run("f=${d.path};(while [ -d /proc/$pid ]&&[ \"$(cat ${'$'}f)\" = $cap ];do sleep 3;done;" +
-            "[ \"$(cat ${'$'}f)\" = $cap ]&&echo ${d.original} >${'$'}f)</dev/null >/dev/null 2>&1 &", wait = false)
+            "[ \"$(cat ${'$'}f)\" = $cap ]&&echo ${d.top} >${'$'}f)</dev/null >/dev/null 2>&1 &", wait = false)
     }
 
     // ----- clock domains -----
@@ -218,31 +219,58 @@ object AynClocks {
     private fun steps(text: String?): List<Long> =
         text?.split(' ')?.mapNotNull { it.trim().toLongOrNull() }?.distinct()?.sortedDescending() ?: emptyList()
 
-    /** One limit file: what it held before ARMSX3, and its steps from the top down. */
-    private class Domain(val path: String, val original: Long, val steps: List<Long>) {
+    /** One limit file: its hardware top and its steps from the top down. */
+    private class Domain(val path: String, val top: Long, val steps: List<Long>) {
         fun at(level: Int): Long = steps[level.coerceIn(0, steps.size - 1)]
+        val name: String get() = path.substringAfterLast("cpufreq/").substringAfterLast("kgsl-3d0/")
     }
 
-    /** The domains ARMSX3 may cap now: those still at their hardware top. */
-    private fun freeDomains(): List<Domain> {
+    /** Every CPU cluster's limit and the GPU's, read once. */
+    private val all: List<Domain> by lazy {
         val out = mutableListOf<Domain>()
         File(CPUFREQ).listFiles { f -> f.name.startsWith("policy") }?.sortedBy { it.name }?.forEach { p ->
-            val path = "${p.path}/scaling_max_freq"
-            val now = read(path)?.toLongOrNull() ?: return@forEach
             val top = read("${p.path}/cpuinfo_max_freq")?.toLongOrNull() ?: return@forEach
             val st = steps(read("${p.path}/scaling_available_frequencies")).filter { it <= top }
-            if (now >= top && st.size > 1) out += Domain(path, now, st)
+            if (st.size > 1) out += Domain("${p.path}/scaling_max_freq", st.first(), st)
         }
         val gpuSteps = steps(read(GPU_STEPS))
-        val gpuNow = read(GPU_MAX)?.toLongOrNull()
-        if (gpuNow != null && gpuSteps.size > 1 && gpuNow >= gpuSteps.first()) out += Domain(GPU_MAX, gpuNow, gpuSteps)
-        return out
+        if (gpuSteps.size > 1 && File(GPU_MAX).exists()) out += Domain(GPU_MAX, gpuSteps.first(), gpuSteps)
+        out
     }
+
+    /**
+     * Every value ARMSX3 has written to each limit, kept across runs. The service runs commands in
+     * the background, so reading a limit just after writing it can still show the value before;
+     * and a run can end before a limit is put back. Knowing its own values, ARMSX3 can tell a limit
+     * it set (any of them, any run) from one someone else set, without timing.
+     */
+    private val ours = HashMap<String, MutableSet<Long>>()
+    private var oursLoaded = false
+
+    private fun loadOurs() {
+        if (oursLoaded) return
+        oursLoaded = true
+        runCatching { MainActivityRuntime.prefs.getString(PREF_OURS, null) }.getOrNull()?.split(';')?.forEach { e ->
+            val p = e.split('=')
+            if (p.size == 2) ours.getOrPut(p[0]) { HashSet() } += p[1].split(',').mapNotNull { it.toLongOrNull() }
+        }
+    }
+
+    private fun noteOurs(d: Domain, value: Long) {
+        if (!ours.getOrPut(d.path) { HashSet() }.add(value)) return
+        runCatching {
+            MainActivityRuntime.prefs.edit().putString(PREF_OURS,
+                ours.entries.joinToString(";") { (k, v) -> "$k=${v.joinToString(",")}" }).apply()
+        }
+    }
+
+    /** At its top, or at a value ARMSX3 set: ARMSX3's to change. Anything else is someone else's. */
+    private fun mine(d: Domain, now: Long?): Boolean = now != null && (now >= d.top || ours[d.path]?.contains(now) == true)
 
     // ----- applying a level (handler thread only) -----
 
-    private var domains: List<Domain>? = null
     private var level = 0
+    private var holding = false
 
     private fun applyNow() {
         val m = effectiveMode()
@@ -257,52 +285,35 @@ object AynClocks {
         if (foreground && (level > 0 || (m == AUTO && gameRunning))) scheduleAuto() else handler.removeCallbacks(autoTick)
     }
 
+    /**
+     * Brings every limit that is ARMSX3's to [want] (0 = its top). Cheap when nothing changed: a
+     * read per limit, and a write only where the value differs. Called each tick as well, which
+     * is how a limit the system put back to the top (the Odin does every 10 s in a game) or one
+     * that came free is taken in again.
+     */
     private fun setLevel(want: Int) {
-        if (want == level && (want == 0 || domains != null)) return
-        if (want > 0 && domains == null) {
-            if (!available()) return
-            val free = freeDomains()
-            if (free.isEmpty()) {
-                android.util.Log.w(TAG, "Clocks: nothing to cap (capped by something else already, or no clock files)")
-                return
-            }
-            domains = free
-            level = 0
-        }
-        val ds = domains ?: return
-        if (want == 0) {
-            var put = 0
-            for (d in ds) {
-                if (read(d.path)?.toLongOrNull() == d.at(level) && run("echo ${d.original} > ${d.path}")) put++
-            }
-            android.util.Log.w(TAG, "Clocks: back to normal, $put of ${ds.size} limits put back")
-            runCatching { MainActivityRuntime.prefs.edit().remove(PREF_SAVED).apply() }
-            domains = null
-            level = 0
-            return
-        }
+        if (want == 0 && !holding) { level = 0; return }
+        if (want > 0 && !holding && !available()) return
+        loadOurs()
         val pid = android.os.Process.myPid()
-        val prev = level
         var set = 0
-        for (d in ds) {
-            // Still ours? A limit back at the hardware top was reset by the system (the Odin's
-            // performance service does that as a game starts) and is set again; one changed to
-            // anything else is someone else's now.
+        var held = 0
+        for (d in all) {
             val now = read(d.path)?.toLongOrNull()
-            if (now != d.at(prev) && now != d.original) continue
-            val cap = d.at(want)
-            if (run("echo $cap > ${d.path}")) set++
-            // Puts this limit back once ARMSX3 is gone, unless it changed meanwhile; ends by
-            // itself as soon as the limit is no longer this value.
-            watch(d, cap, pid)
+            if (!mine(d, now)) continue
+            held++
+            val target = if (want == 0) d.top else d.at(want)
+            if (now == target) continue
+            if (want > 0) noteOurs(d, target)
+            if (run("echo $target > ${d.path}")) set++
+            if (want > 0) watch(d, target, pid)
         }
+        val changed = want != level
         level = want
-        runCatching {
-            MainActivityRuntime.prefs.edit()
-                .putString(PREF_SAVED, ds.joinToString(";") { "${it.path}=${it.original}=${it.at(want)}" }).apply()
-        }
-        android.util.Log.w(TAG, "Clocks: level $want, $set of ${ds.size} limits set: " +
-            ds.joinToString { "${it.path.substringAfterLast("cpufreq/").substringAfterLast("kgsl-3d0/")} ${it.at(want)}" })
+        holding = want > 0
+        if (changed || set > 0) android.util.Log.w(TAG, if (want == 0) "Clocks: back to normal, $set of $held limits put back"
+            else "Clocks: level $want, $set written, $held of ${all.size} limits ARMSX3's: " +
+                all.joinToString { "${it.name} ${it.at(want)}" })
     }
 
     // ----- Auto (handler thread only) -----
@@ -341,25 +352,9 @@ object AynClocks {
         return best
     }
 
-    /** A limit the system put back to the top since: set again, with its watcher (the old one
-     *  ended when the value changed). Two small file reads per limit. */
-    private fun reassert() {
-        val ds = domains ?: return
-        if (level <= 0) return
-        val pid = android.os.Process.myPid()
-        var set = 0
-        for (d in ds) {
-            val cap = d.at(level)
-            if (cap == d.original || read(d.path)?.toLongOrNull() != d.original) continue
-            if (run("echo $cap > ${d.path}")) set++
-            watch(d, cap, pid)
-        }
-        if (set > 0) android.util.Log.w(TAG, "Clocks: $set limits were reset by the system, set again to level $level")
-    }
-
     private fun autoStep() {
         if (!foreground) return
-        reassert()
+        if (level > 0) setLevel(level)
         if (!(gameRunning && effectiveMode() == AUTO)) { if (level > 0) scheduleAuto(); return }
         // Auto judges every few ticks; the ticks between only keep the cap in place.
         if (++ticks % TICKS_PER_AUTO != 0) { scheduleAuto(); return }
@@ -419,23 +414,19 @@ object AynClocks {
 
     @Volatile private var checkedAtStart = false
 
-    /** Once per process: limits a crash or a kill left capped are put back. */
+    /** Once per process: a limit still at a value ARMSX3 set in an earlier run is put back. */
     fun restoreLeftover() {
         if (checkedAtStart) return
         checkedAtStart = true
         handler.post {
-            val saved = runCatching { MainActivityRuntime.prefs.getString(PREF_SAVED, null) }.getOrNull()
-            if (saved.isNullOrEmpty() || domains != null) return@post
-            if (available()) {
-                var put = 0
-                for (e in saved.split(';')) {
-                    val p = e.split('=')
-                    if (p.size != 3) continue
-                    if (read(p[0]) == p[2] && run("echo ${p[1]} > ${p[0]}")) put++
-                }
-                android.util.Log.w(TAG, "Clocks: put back $put limits left from the last run")
+            if (holding || !available()) return@post
+            loadOurs()
+            var put = 0
+            for (d in all) {
+                val now = read(d.path)?.toLongOrNull() ?: continue
+                if (now < d.top && ours[d.path]?.contains(now) == true && run("echo ${d.top} > ${d.path}")) put++
             }
-            runCatching { MainActivityRuntime.prefs.edit().remove(PREF_SAVED).apply() }
+            if (put > 0) android.util.Log.w(TAG, "Clocks: put back $put limits left from the last run")
         }
     }
 
