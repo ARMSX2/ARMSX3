@@ -13,6 +13,21 @@
 
 namespace rsx
 {
+	// ARMSX3: upstream's rsx_state::color_write_enabled_mask() (184fdd638), kept here, its only user.
+	// rsx_methods.h is part of what the SPU compiler's cache key hashes (spu_codegen_identity.py,
+	// through SPULLVMRecompiler.cpp), so a member added there would have thrown away every
+	// player's SPU cache for a function the SPU compiler never uses.
+	static u32 color_write_enabled_mask(const rsx_state& state)
+	{
+		// Bitmask accumulation, forces the lowest 4 bits to correspond to the logical OR of each MRT's color channels.
+		u32 mrt = state.registers[NV4097_SET_COLOR_MASK_MRT];
+		mrt |= mrt >> 1;
+		mrt = (mrt | (mrt >> 2)) & 0x1111;
+		mrt = (mrt | (mrt >> 3)) & 0x0303;
+		mrt = (mrt | (mrt >> 6)) & 0xe;
+		return mrt | (state.registers[NV4097_SET_COLOR_MASK] ? 1u : 0u);
+	}
+
 	void draw_command_processor::analyse_inputs_interleaved(vertex_input_layout& result, const vertex_program_metadata_t& vp_metadata)
 	{
 		const rsx_state& state = *REGS(m_ctx);
@@ -753,7 +768,7 @@ namespace rsx
 
 		if (fragment_program.ctrl & RSX_SHADER_CONTROL_PROGRAMMABLE_BLENDING)
 		{
-			const auto blend_enable_mask = REGS(m_ctx)->blend_enabled_mask() & REGS(m_ctx)->color_write_enabled_mask() & REGS(m_ctx)->surface_color_target_mask();
+			const auto blend_enable_mask = REGS(m_ctx)->blend_enabled_mask() & color_write_enabled_mask(*REGS(m_ctx)) & REGS(m_ctx)->surface_color_target_mask();
 			rop_control.set_blend_target_mask(blend_enable_mask);
 		}
 
