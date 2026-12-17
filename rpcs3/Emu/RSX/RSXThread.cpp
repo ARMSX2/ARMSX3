@@ -585,6 +585,12 @@ namespace rsx
 	thread::thread(utils::serial* _ar)
 		: cpu_thread(0x5555'5555)
 	{
+		// A new RSX thread brings a new renderer and a new device, so a loss latched by the last
+		// session no longer applies. Left set, every later boot in the same app process skipped
+		// presenting (VKPresent.cpp returns early while it is set) and the screen kept the last
+		// image: after one replay lost the GPU, every replay and game after it showed that frame.
+		g_gpu_device_lost = false;
+
 		// Context 0 must be the first thing created.
 		m_contexts.emplace(0, std::make_unique<context>(0, this));
 		m_context_count = 1;
