@@ -61,6 +61,9 @@ object AynClocks {
     private val PRESET_STEPS = intArrayOf(0, 2, 4, 6)
     private const val AUTO_MAX = 7
     private const val AUTO_PERIOD_MS = 4_000L
+    /** How often a cap the system put back to the top is set again (the Odin does every 10 s). */
+    private const val TICK_MS = 1_000L
+    private const val TICKS_PER_AUTO = (AUTO_PERIOD_MS / TICK_MS).toInt()
 
     /** The setting for the handheld screen, and the one used while ARMSX3 is on a TV. */
     val mode = mutableIntStateOf(OFF)
@@ -158,8 +161,16 @@ object AynClocks {
     /** [available], looked up once: what the menus show. */
     val supported: Boolean by lazy { available() }
 
-    private fun run(command: String): Boolean {
-        if (command.toByteArray().size > 255) return false
+    /**
+     * Runs [command] through the service. [wait] = false sends it one-way, for the watchers: the
+     * service waits for a command's output to close, and a watcher runs until ARMSX3 is gone, so a
+     * call that waited for it would hold this thread, and every later change, for good.
+     */
+    private fun run(command: String, wait: Boolean = true): Boolean {
+        if (command.toByteArray().size > 255) {
+            android.util.Log.w(TAG, "Clocks: command too long (${command.toByteArray().size} bytes)")
+            return false
+        }
         val b = binder() ?: return false
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
@@ -167,7 +178,7 @@ object AynClocks {
             data.writeInt(2)
             data.writeString(command)
             data.writeString("0")
-            b.transact(0, data, reply, 0)
+            b.transact(0, data, if (wait) reply else null, if (wait) 0 else IBinder.FLAG_ONEWAY)
         } catch (e: Exception) {
             android.util.Log.w(TAG, "Clocks: the system service refused: ${e.message}")
             false
@@ -175,6 +186,13 @@ object AynClocks {
             data.recycle()
             reply.recycle()
         }
+    }
+
+    /** Puts [d] back once ARMSX3 (pid) is gone, unless it changed meanwhile; ends by itself as soon
+     *  as the limit is no longer [cap]. Its output is closed so the service doesn't wait on it. */
+    private fun watch(d: Domain, cap: Long, pid: Int) {
+        run("f=${d.path};(while [ -d /proc/$pid ]&&[ \"$(cat ${'$'}f)\" = $cap ];do sleep 3;done;" +
+            "[ \"$(cat ${'$'}f)\" = $cap ]&&echo ${d.original} >${'$'}f)</dev/null >/dev/null 2>&1 &", wait = false)
     }
 
     // ----- clock domains -----
@@ -229,7 +247,7 @@ object AynClocks {
             if (!available()) return
             val free = freeDomains()
             if (free.isEmpty()) {
-                android.util.Log.i(TAG, "Clocks: nothing to cap (capped by something else already, or no clock files)")
+                android.util.Log.w(TAG, "Clocks: nothing to cap (capped by something else already, or no clock files)")
                 return
             }
             domains = free
@@ -241,7 +259,7 @@ object AynClocks {
             for (d in ds) {
                 if (read(d.path)?.toLongOrNull() == d.at(level) && run("echo ${d.original} > ${d.path}")) put++
             }
-            android.util.Log.i(TAG, "Clocks: back to normal, $put of ${ds.size} limits put back")
+            android.util.Log.w(TAG, "Clocks: back to normal, $put of ${ds.size} limits put back")
             runCatching { MainActivityRuntime.prefs.edit().remove(PREF_SAVED).apply() }
             domains = null
             level = 0
@@ -260,15 +278,14 @@ object AynClocks {
             if (run("echo $cap > ${d.path}")) set++
             // Puts this limit back once ARMSX3 is gone, unless it changed meanwhile; ends by
             // itself as soon as the limit is no longer this value.
-            run("f=${d.path};(while [ -d /proc/$pid ]&&[ \"$(cat ${'$'}f)\" = $cap ];do sleep 3;done;" +
-                "[ \"$(cat ${'$'}f)\" = $cap ]&&echo ${d.original} >${'$'}f)&")
+            watch(d, cap, pid)
         }
         level = want
         runCatching {
             MainActivityRuntime.prefs.edit()
                 .putString(PREF_SAVED, ds.joinToString(";") { "${it.path}=${it.original}=${it.at(want)}" }).apply()
         }
-        android.util.Log.i(TAG, "Clocks: level $want, $set of ${ds.size} limits set: " +
+        android.util.Log.w(TAG, "Clocks: level $want, $set of ${ds.size} limits set: " +
             ds.joinToString { "${it.path.substringAfterLast("cpufreq/").substringAfterLast("kgsl-3d0/")} ${it.at(want)}" })
     }
 
@@ -284,9 +301,11 @@ object AynClocks {
 
     private val autoTick = Runnable { autoStep() }
 
+    private var ticks = 0
+
     private fun scheduleAuto() {
         handler.removeCallbacks(autoTick)
-        handler.postDelayed(autoTick, AUTO_PERIOD_MS)
+        handler.postDelayed(autoTick, TICK_MS)
     }
 
     private fun autoReset() {
@@ -317,16 +336,17 @@ object AynClocks {
             val cap = d.at(level)
             if (cap == d.original || read(d.path)?.toLongOrNull() != d.original) continue
             if (run("echo $cap > ${d.path}")) set++
-            run("f=${d.path};(while [ -d /proc/$pid ]&&[ \"$(cat ${'$'}f)\" = $cap ];do sleep 3;done;" +
-                "[ \"$(cat ${'$'}f)\" = $cap ]&&echo ${d.original} >${'$'}f)&")
+            watch(d, cap, pid)
         }
-        if (set > 0) android.util.Log.i(TAG, "Clocks: $set limits were reset by the system, set again to level $level")
+        if (set > 0) android.util.Log.w(TAG, "Clocks: $set limits were reset by the system, set again to level $level")
     }
 
     private fun autoStep() {
         if (!foreground) return
         reassert()
         if (!(gameRunning && effectiveMode() == AUTO)) { if (level > 0) scheduleAuto(); return }
+        // Auto judges every few ticks; the ticks between only keep the cap in place.
+        if (++ticks % TICKS_PER_AUTO != 0) { scheduleAuto(); return }
         val now = SystemClock.elapsedRealtime()
         val frames = com.armsx3.Rpcs3Bridge.presentedFrames()
         val prevFrames = lastFrames
@@ -397,7 +417,7 @@ object AynClocks {
                     if (p.size != 3) continue
                     if (read(p[0]) == p[2] && run("echo ${p[1]} > ${p[0]}")) put++
                 }
-                android.util.Log.i(TAG, "Clocks: put back $put limits left from the last run")
+                android.util.Log.w(TAG, "Clocks: put back $put limits left from the last run")
             }
             runCatching { MainActivityRuntime.prefs.edit().remove(PREF_SAVED).apply() }
         }
