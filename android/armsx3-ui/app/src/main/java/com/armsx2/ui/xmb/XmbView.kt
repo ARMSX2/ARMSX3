@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -1018,10 +1019,15 @@ private fun XmbClock(m: Metrics, font: FontFamily) {
         java.text.SimpleDateFormat("$date $time", locale).format(java.util.Date(now))
     }
     val barLeft = minOf(887f * m.u, m.width - 300f * m.u)
+    // Held to the right edge and at least the console's width, growing to the left when its
+    // contents need more (both avatars, a long date). A fixed width squeezed the last item, and
+    // the battery's "%" wrapped under the bar where it could not be seen.
     Box(
         Modifier
-            .offset { IntOffset((barLeft * density).roundToInt(), ((50f * m.u) * density).roundToInt()) }
-            .width((m.width - barLeft).dp)
+            .fillMaxWidth()
+            .wrapContentWidth(Alignment.End)
+            .offset { IntOffset(0, ((50f * m.u) * density).roundToInt()) }
+            .widthIn(min = (m.width - barLeft).dp)
             .height((37f * m.u).dp)
             // The console's is mostly an outline: a faint fill and a light edge.
             .background(
@@ -1032,7 +1038,7 @@ private fun XmbClock(m: Metrics, font: FontFamily) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = (60f * m.u).dp),
+            modifier = Modifier.align(Alignment.CenterEnd).padding(start = (24f * m.u).dp, end = (60f * m.u).dp),
         ) {
             // The player's Discord picture first, when an account is linked, then the RPCN avatar
             // before the date, as the console shows its user.
@@ -1053,12 +1059,12 @@ private fun XmbClock(m: Metrics, font: FontFamily) {
                 )
                 Spacer(Modifier.width((12f * m.u).dp))
             }
-            Text(text, style = xmbText(font, m.labelSp * 1.2f), maxLines = 1)
+            Text(text, style = xmbText(font, m.labelSp * 1.2f), maxLines = 1, softWrap = false)
             if (battery.first >= 0) {
                 Spacer(Modifier.width((16f * m.u).dp))
                 XmbBatteryGlyph(battery.first, battery.second, m)
                 Spacer(Modifier.width((6f * m.u).dp))
-                Text("${battery.first}%", style = xmbText(font, m.labelSp * 1.05f), maxLines = 1)
+                Text("${battery.first}%", style = xmbText(font, m.labelSp * 1.05f), maxLines = 1, softWrap = false)
             }
         }
     }
