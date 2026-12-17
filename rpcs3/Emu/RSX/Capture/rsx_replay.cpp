@@ -6,6 +6,7 @@
 #include "Emu/Cell/lv2/sys_rsx.h"
 #include "Emu/Cell/lv2/sys_memory.h"
 #include "Emu/RSX/RSXThread.h"
+#include "Emu/RSX/Core/RSXEngLock.hpp"
 
 #include "util/asm.hpp"
 
@@ -105,6 +106,16 @@ namespace rsx
 
 	void rsx_replay_thread::apply_frame_state(be_t<u32> context_id, const frame_capture_data::replay_command& replay_cmd)
 	{
+		// ARMSX3: the RSX thread holds still while the GPU's copies of these ranges are dropped below.
+		// The FIFO stop only means the commands were fetched; the last of them can still be running,
+		// and dropping a texture under a draw from this thread stalled the replay after its first
+		// second (vblank count stuck at 59, Arkham City 20:39 capture).
+		std::optional<rsx::eng_lock> rsx_held;
+		if (!replay_cmd.memory_state.empty())
+		{
+			rsx_held.emplace(get_current_renderer());
+		}
+
 		// apply memory needed for command
 		for (const auto& state : replay_cmd.memory_state)
 		{
