@@ -3301,11 +3301,15 @@ open class MainActivityRuntime : ComponentActivity() {
             }
         }
         // The PS (or guide) button in a game: a tap opens the quick menu, so a player on the couch
-        // never needs the handheld; a hold sends the PS3's own PS button. Only while nothing is
-        // bound to Menu / Pause, which keeps a player's own binding as it was.
+        // never needs the handheld; a hold sends the PS3's own PS button. Unless the player bound the
+        // PS button itself to a hotkey, which then keeps doing what they chose.
+        if (kc == KeyEvent.KEYCODE_BUTTON_MODE && !psPassthrough && event.repeatCount == 0) {
+            android.util.Log.i("ARMSX3", "PS button ${if (event.action == KeyEvent.ACTION_DOWN) "down" else "up"}: game ${eState.value}, " +
+                "bound to ${ControllerMappings.hotkeyFor(kc)}, on the TV ${TvMode.appOnTv}")
+        }
         if (kc == KeyEvent.KEYCODE_BUTTON_MODE && !psPassthrough &&
             (eState.value == EmuState.RUNNING || eState.value == EmuState.PAUSED) &&
-            ControllerMappings.hotkeyLabel(ControllerMappings.SysHotkey.MENU).isEmpty()
+            ControllerMappings.hotkeyFor(kc) == null
         ) {
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) psDownAt = event.eventTime
