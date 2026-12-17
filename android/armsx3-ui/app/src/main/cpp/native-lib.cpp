@@ -35,7 +35,6 @@ struct CoreApi {
   // Remote play capture (android/src/remote_play.cpp in the core).
   bool (*remotePlayStart)(int maxWidth, int maxHeight);
   void (*remotePlayStop)();
-  void (*setSwapchainPrerotation)(bool);
   int (*remotePlayPollVideo)(uint8_t *dst, int64_t cap, int32_t *info, int timeoutMs);
   int (*remotePlayPollAudio)(int16_t *dst, int capFrames, int timeoutMs);
   void (*remotePlayCounters)(uint32_t *out);
@@ -241,7 +240,6 @@ struct CoreLibrary : CoreApi {
     result.overlayPadPressure = reinterpret_cast<decltype(overlayPadPressure)>(dlsym(handle, "_armsx3_overlayPadPressure"));
     result.remotePlayStart = reinterpret_cast<decltype(remotePlayStart)>(dlsym(handle, "_armsx3_remotePlayStart"));
     result.remotePlayStop = reinterpret_cast<decltype(remotePlayStop)>(dlsym(handle, "_armsx3_remotePlayStop"));
-    result.setSwapchainPrerotation = reinterpret_cast<decltype(setSwapchainPrerotation)>(dlsym(handle, "_armsx3_setSwapchainPrerotation"));
     result.remotePlayPollVideo = reinterpret_cast<decltype(remotePlayPollVideo)>(dlsym(handle, "_armsx3_remotePlayPollVideo"));
     result.remotePlayPollAudio = reinterpret_cast<decltype(remotePlayPollAudio)>(dlsym(handle, "_armsx3_remotePlayPollAudio"));
     result.remotePlayCounters = reinterpret_cast<decltype(remotePlayCounters)>(dlsym(handle, "_armsx3_remotePlayCounters"));
@@ -1390,13 +1388,6 @@ Java_com_armsx3_core_ARMSX3_supportsCustomDriverLoading(JNIEnv *env,
 // hardware or if the open fails. So it is safe to call unconditionally, including before the core
 // is loaded. Ported from an earlier Android fork, which ships it default-off; kept default-off here
 // for the same reason.
-// TV mode's window must not be pre-rotated (vkutils/swapchain.cpp says why). Set before a window is
-// handed to the renderer; the swapchain built for it reads it.
-extern "C" JNIEXPORT void JNICALL
-Java_com_armsx3_core_ARMSX3_setSwapchainPrerotation(JNIEnv *, jobject, jboolean allowed) {
-  if (coreLib.setSwapchainPrerotation != nullptr) coreLib.setSwapchainPrerotation(allowed == JNI_TRUE);
-}
-
 extern "C" JNIEXPORT void JNICALL
 Java_com_armsx3_core_ARMSX3_setGpuTurbo(JNIEnv *, jobject, jboolean on) {
 #if defined(__aarch64__)

@@ -394,9 +394,6 @@ class ARMSX3 {
      *  Costs heat and battery, so it is opt-in. Safe before the core is loaded -- adrenotools
      *  is linked into the JNI library, not the core. */
     external fun setGpuTurbo(on: Boolean)
-
-    /** False while the window handed to the renderer is a TV's (see native-lib.cpp). */
-    external fun setSwapchainPrerotation(allowed: Boolean)
     /** ADPF telemetry: flip-to-flip period, CPU work in that window, and the presenting
      *  thread's OS tid. All return 0 when not yet measured -- treat 0 as "skip". */
     external fun getFramePeriodNs(): Long

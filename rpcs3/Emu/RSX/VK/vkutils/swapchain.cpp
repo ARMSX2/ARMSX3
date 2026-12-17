@@ -7,18 +7,6 @@ namespace rsx { void request_device_lost_shutdown(const char* reason); }
 #endif
 #include "Emu/system_config.h"
 
-// ARMSX3: false while the window is a TV's (TV mode drawing the game from the handheld). Such a
-// window reports the handheld panel's turn (the Odin 3's is a portrait panel, a 90 degree turn)
-// though nothing turns it, so turned images came out 1080x1920 for a 1920x1080 window and Android
-// dropped every one of them: a black TV with the game running. Set from Java before the window
-// is handed over (EmulationSurface), read when the swapchain is built.
-std::atomic<bool> g_armsx3_swapchain_prerotation_allowed{true};
-
-extern "C" void _armsx3_setSwapchainPrerotation(bool allowed)
-{
-	g_armsx3_swapchain_prerotation_allowed.store(allowed);
-}
-
 namespace vk
 {
 	// Whether the WSI images were created with TRANSFER_SRC, so a frame dump can read the screen
@@ -524,7 +512,6 @@ namespace vk
 		const bool framegen_on = lsfg_wanted();
 
 		if (surface_turns && !g_cfg.video.disable_swapchain_prerotation && !framegen_on &&
-			g_armsx3_swapchain_prerotation_allowed.load() &&
 			(surface_descriptors.supportedTransforms & surface_descriptors.currentTransform))
 		{
 			const u32 image_w = (surface_turns & 1) ? m_height : m_width;

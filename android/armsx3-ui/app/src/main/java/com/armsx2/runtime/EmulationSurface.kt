@@ -114,7 +114,6 @@ class EmulationSurface(context: Context, private val isTv: Boolean = false) :
                 pushDisplayCutoutInset(surfaceWidth, surfaceHeight)
                 reportActualDisplayRefreshRate()
                 delivered = this
-                prerotation()
                 NativeApp.onNativeSurfaceChanged(current, surfaceWidth, surfaceHeight)
             }
         }
@@ -139,14 +138,7 @@ class EmulationSurface(context: Context, private val isTv: Boolean = false) :
         reportActualDisplayRefreshRate()
         applyFrameRatePreference()
         pushDisplayCutoutInset(width, height)
-        prerotation()
         NativeApp.onNativeSurfaceChanged(holder.surface, width, height)
-    }
-
-    /** A TV's window reports the handheld panel's turn though nothing turns it, so the renderer
-     *  must not pre-rotate for it (vkutils/swapchain.cpp). */
-    private fun prerotation() {
-        runCatching { com.armsx3.core.ARMSX3.instance.setSwapchainPrerotation(!isTv) }
     }
 
     /**

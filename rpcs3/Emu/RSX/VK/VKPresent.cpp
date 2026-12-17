@@ -1854,6 +1854,14 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 	if (m_display_epoch != m_frame->display_epoch())
 	{
 		swapchain_unavailable = true;
+
+		// ARMSX3: and the SURFACE is rebuilt on the new window, not only the swapchain. When the old
+		// window is destroyed first, presenting on it fails and the lost-surface path does that; but
+		// when it stays alive, nothing failed and the swapchain was rebuilt on the old surface, so the
+		// game went on drawing into the window it was meant to leave. TV mode handing the game to a
+		// TV mid-play is that case (the handheld's window stays): the frames went to the handheld,
+		// under its black cover, and the TV stayed black with the game running (Odin 3, 12-17).
+		m_surface_lost = true;
 	}
 
 	if (m_vsync_mode != g_cfg.video.vsync)
