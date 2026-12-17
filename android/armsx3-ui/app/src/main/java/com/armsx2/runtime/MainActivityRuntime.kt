@@ -2576,6 +2576,7 @@ open class MainActivityRuntime : ComponentActivity() {
         com.armsx2.ui.theme.BootLogoPreferences.load()
         com.armsx2.BootIntro.load(applicationContext)
         com.armsx2.ui.ScreenPinning.load()
+        Thread { runCatching { AynClocks.restoreLeftover() } }.start()
         com.armsx2.ui.theme.ToolbarPositionPreferences.load()
         com.armsx2.ui.theme.LibraryChromePreferences.load()
         com.armsx2.ui.home.LibraryScreensaver.load()
@@ -6149,6 +6150,8 @@ open class MainActivityRuntime : ComponentActivity() {
             super.onDestroy()
             return
         }
+        // TV mode's underclock ends with the app.
+        runCatching { AynClocks.restore() }
         // Real finish only — a configuration recreate must NOT tear the second-display panel
         // down (it would flicker away and rebuild on every rotation/density change).
         runCatching { com.armsx2.SecondScreen.release(applicationContext) }

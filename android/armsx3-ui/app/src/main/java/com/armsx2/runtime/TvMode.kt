@@ -55,6 +55,7 @@ object TvMode {
             return
         }
         if (onTv) {
+            if (!appOnTv) Thread { AynClocks.capForTv(activity.applicationContext) }.start()
             appOnTv = true
             tvActivity = java.lang.ref.WeakReference(activity)
             if (presentation != null) stop()
@@ -62,6 +63,7 @@ object TvMode {
             if (TvRemoteActivity.current == null) showRemote(activity)
             return
         }
+        if (appOnTv) Thread { AynClocks.restore() }.start()
         appOnTv = false
         // Back on the handheld (the TV was unplugged): the remote screen has nothing to do.
         TvRemoteActivity.current?.let { runCatching { it.finish() } }
