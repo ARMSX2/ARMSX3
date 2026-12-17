@@ -22,7 +22,18 @@ class TvRemoteActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         current = this
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Never focusable: Android redraws and sends keys to the focused window, and that has to be
+        // ARMSX3 on the TV. With nothing focusable here, focus stays there even after a touch.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        // The TV is drawn on the handheld panel's clock, so the panel runs at the TV's 60 Hz while
+        // this is up: at 120 Hz the two drift apart and the TV judders.
+        runCatching {
+            val modes = display?.supportedModes ?: emptyArray()
+            val cur = display?.mode
+            modes.filter { cur == null || (it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight) }
+                .minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+                ?.let { m -> window.attributes = window.attributes.also { it.preferredDisplayModeId = m.modeId } }
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
