@@ -44,12 +44,62 @@ object TvMode {
     }
 
     private fun apply(activity: Activity) {
-        val target = if (gameActive && !activity.isFinishing) tvDisplay(activity) else null
+        if (activity.isFinishing) return
+        val tv = tvDisplay(activity)
+        val onTv = activityDisplayId(activity) != Display.DEFAULT_DISPLAY
+        // The whole app on the TV: moved there when no game is running (a game already up stays
+        // where it is, drawn on the TV below, and the app follows once it stops). The handheld then
+        // shows TvRemoteActivity, which passes the pads on.
+        if (tv != null && !onTv && !gameActive && presentation == null) {
+            moveAppTo(activity, tv.displayId)
+            return
+        }
+        if (onTv) {
+            if (presentation != null) stop()
+            if (TvRemoteActivity.current == null) showRemote(activity)
+            return
+        }
+        // Back on the handheld (the TV was unplugged): the remote screen has nothing to do.
+        TvRemoteActivity.current?.let { runCatching { it.finish() } }
+        val target = if (gameActive) tv else null
         val current = presentation
         if (current != null && target != null && current.display?.displayId == target.displayId) return
         if (current != null) stop()
         if (target != null) start(activity, target)
     }
+
+    private fun activityDisplayId(activity: Activity): Int =
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) activity.display?.displayId
+            else @Suppress("DEPRECATION") activity.windowManager.defaultDisplay.displayId
+        }.getOrNull() ?: Display.DEFAULT_DISPLAY
+
+    private var moveAsked = 0L
+
+    private fun moveAppTo(activity: Activity, displayId: Int) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - moveAsked < 5_000) return
+        moveAsked = now
+        runCatching {
+            val intent = android.content.Intent(activity, activity.javaClass)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                .putExtra(EXTRA_TV_MOVE, true)
+            activity.startActivity(intent, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle())
+            android.util.Log.i("ARMSX3", "TV mode: moving the app to display $displayId")
+            // Once Android has moved it, the handheld gets the remote screen.
+            handler.postDelayed({ refresh(activity) }, 1_500)
+        }.onFailure { e -> android.util.Log.w("ARMSX3", "TV mode: could not move the app: ${e.message}") }
+    }
+
+    private fun showRemote(activity: Activity) {
+        runCatching {
+            val intent = android.content.Intent(activity, TvRemoteActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            activity.startActivity(intent, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle())
+        }.onFailure { e -> android.util.Log.w("ARMSX3", "TV mode: no remote screen on the handheld: ${e.message}") }
+    }
+
+    const val EXTRA_TV_MOVE = "com.armsx2.TV_MOVE"
 
     private fun tvDisplay(context: Context): Display? {
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager ?: return null

@@ -212,6 +212,15 @@
         -->
         <!-- Restarts the app when the last game will not stop, then boots the next one. Its own
              process so it outlives the app process it was started from. -->
+        <!-- TV mode: the handheld's screen while ARMSX3 is on a TV; passes the pads on. -->
+        <activity
+            android:name="com.armsx2.runtime.TvRemoteActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.armsx3.tvremote"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|navigation"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
         <activity
             android:name="com.armsx2.runtime.RestartActivity"
             android:process=":restart"

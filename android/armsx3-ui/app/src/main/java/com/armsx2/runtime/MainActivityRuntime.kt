@@ -3254,6 +3254,10 @@ open class MainActivityRuntime : ComponentActivity() {
     private var sonyKeyInFlight: KeyEvent? = null
     private var sonyMotionInFlight: MotionEvent? = null
 
+    private var psPassthrough = false
+    private var psDownAt = 0L
+    private val PS_HOLD_MS = 500L
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // A DualSense or DualShock 4 that Android delivers out of the standard layout (Bluetooth on
         // phones whose kernel lacks the PlayStation driver: Circle and R1 as Button C / Z, every
@@ -3295,6 +3299,34 @@ open class MainActivityRuntime : ComponentActivity() {
                 KeyEvent.ACTION_DOWN -> heldKeys.add(kc)
                 KeyEvent.ACTION_UP -> heldKeys.remove(kc)
             }
+        }
+        // The PS (or guide) button in a game: a tap opens the quick menu, so a player on the couch
+        // never needs the handheld; a hold sends the PS3's own PS button. Only while nothing is
+        // bound to Menu / Pause, which keeps a player's own binding as it was.
+        if (kc == KeyEvent.KEYCODE_BUTTON_MODE && !psPassthrough &&
+            (eState.value == EmuState.RUNNING || eState.value == EmuState.PAUSED) &&
+            ControllerMappings.hotkeyLabel(ControllerMappings.SysHotkey.MENU).isEmpty()
+        ) {
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) psDownAt = event.eventTime
+                KeyEvent.ACTION_UP -> {
+                    if (event.eventTime - psDownAt < PS_HOLD_MS) {
+                        InGameOverlay.toggle()
+                    } else {
+                        val press = KeyEvent(
+                            event.downTime, event.eventTime, KeyEvent.ACTION_DOWN, kc, 0,
+                            event.metaState, event.deviceId, event.scanCode, event.flags, event.source,
+                        )
+                        psPassthrough = true
+                        try { dispatchKeyEvent(press) } finally { psPassthrough = false }
+                        window.decorView.postDelayed({
+                            psPassthrough = true
+                            try { dispatchKeyEvent(KeyEvent.changeAction(press, KeyEvent.ACTION_UP)) } finally { psPassthrough = false }
+                        }, 120)
+                    }
+                }
+            }
+            return true
         }
         // The pad does nothing while XMB mode powers down: XMB mode is already off behind the black
         // and the intro, and the library there would take the presses (Cross would start the
@@ -6039,6 +6071,7 @@ open class MainActivityRuntime : ComponentActivity() {
         super.onResume()
         logLifecycle("resumed")
         runCatching { com.armsx2.SecondScreen.setForeground(applicationContext, true) }
+        TvMode.refresh(this)
         // Woke from a real sleep (paired with the onPause sleep chime): play the wake chime + a brief
         // top-left "Welcome Back!". A plain background return never set wasAsleep, so this only fires
         // after an actual screen-off sleep.
@@ -6074,8 +6107,16 @@ open class MainActivityRuntime : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // TV mode moving the app to the TV: nothing to launch.
+        if (intent.getBooleanExtra(TvMode.EXTRA_TV_MOVE, false)) return
         setIntent(intent)
         handleExternalLaunchIntent(intent)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Moving between the handheld and a TV arrives as a configuration change.
+        TvMode.refresh(this)
     }
 
     override fun onDestroy() {
