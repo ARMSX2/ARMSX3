@@ -20,8 +20,12 @@ import java.io.File
  * to 255 bytes) is as documented by ClusterTune (github.com/AurelioB/ClusterTune, MIT), whose
  * underclocking is where the idea for this comes from.
  *
- * The original limits are kept in prefs until restored, so a crash or a kill while capped is undone
- * at the next start.
+ * Rules, so it lives alongside ClusterTune or anything else that sets clocks:
+ *  - A limit already below the hardware top is someone else's: left alone, never raised.
+ *  - Only a limit still at exactly the value ARMSX3 set is put back; a later change is kept.
+ *  - The cap holds only while ARMSX3 runs. Leaving it lifts the cap, and for a kill (no callback
+ *    runs) each cap starts a small watcher through the same service, which puts the limit back as
+ *    soon as the ARMSX3 process is gone. A record in prefs covers what is left after that.
  */
 object AynClocks {
     private const val TAG = "ARMSX3"
@@ -63,6 +67,8 @@ object AynClocks {
 
     private fun read(path: String): String? = runCatching { File(path).readText().trim() }.getOrNull()
 
+    private fun steps(text: String?): List<Long> = text?.split(' ')?.mapNotNull { it.trim().toLongOrNull() } ?: emptyList()
+
     private fun policies(): List<File> =
         File(CPUFREQ).listFiles { f -> f.name.startsWith("policy") }?.sortedBy { it.name } ?: emptyList()
 
@@ -72,30 +78,62 @@ object AynClocks {
         return steps.filter { it <= top * CAP }.maxOrNull()
     }
 
-    fun capForTv(context: Context) {
-        if (capped || !available()) return
-        val saved = StringBuilder()
-        val cmds = mutableListOf<String>()
-        for (p in policies()) {
-            val now = read("${p.path}/scaling_max_freq") ?: continue
-            val steps = read("${p.path}/scaling_available_frequencies")?.split(' ')?.mapNotNull { it.toLongOrNull() }
-                ?: continue
-            val cap = capStep(steps) ?: continue
-            saved.append("${p.path}/scaling_max_freq=$now;")
-            cmds += "echo $cap > ${p.path}/scaling_max_freq"
-        }
-        read(GPU_MAX)?.let { now ->
-            val steps = read(GPU_STEPS)?.split(' ')?.mapNotNull { it.toLongOrNull() }
-            capStep(steps ?: emptyList())?.let { cap ->
-                saved.append("$GPU_MAX=$now;")
-                cmds += "echo $cap > $GPU_MAX"
+    /** One limit: the file, what it held, what ARMSX3 set. */
+    private data class Limit(val path: String, val original: Long, val cap: Long) {
+        fun encode() = "$path=$original=$cap"
+        companion object {
+            fun decode(s: String): Limit? = s.split('=').takeIf { it.size == 3 }?.let { p ->
+                val o = p[1].toLongOrNull() ?: return null
+                val c = p[2].toLongOrNull() ?: return null
+                Limit(p[0], o, c)
             }
         }
-        if (cmds.isEmpty()) return
-        MainActivityRuntime.prefs.edit().putString(PREF_SAVED, saved.toString()).apply()
+    }
+
+    private fun targets(): List<Limit> {
+        val out = mutableListOf<Limit>()
+        for (p in policies()) {
+            val path = "${p.path}/scaling_max_freq"
+            val now = read(path)?.toLongOrNull() ?: continue
+            val top = read("${p.path}/cpuinfo_max_freq")?.toLongOrNull() ?: continue
+            if (now < top) continue // capped by someone else: theirs
+            val cap = capStep(steps(read("${p.path}/scaling_available_frequencies"))) ?: continue
+            if (cap < now) out += Limit(path, now, cap)
+        }
+        val gpuSteps = steps(read(GPU_STEPS))
+        val gpuNow = read(GPU_MAX)?.toLongOrNull()
+        val gpuTop = gpuSteps.maxOrNull()
+        if (gpuNow != null && gpuTop != null && gpuNow >= gpuTop) {
+            capStep(gpuSteps)?.takeIf { it < gpuNow }?.let { out += Limit(GPU_MAX, gpuNow, it) }
+        }
+        return out
+    }
+
+    private fun saved(): List<Limit> =
+        runCatching { MainActivityRuntime.prefs.getString(PREF_SAVED, null) }.getOrNull()
+            ?.split(';')?.mapNotNull { Limit.decode(it) } ?: emptyList()
+
+    fun capForTv(context: Context) {
+        if (capped || !available()) return
+        val limits = targets()
+        if (limits.isEmpty()) {
+            android.util.Log.i(TAG, "TV clocks: nothing to cap (already capped by something else, or no clock files)")
+            return
+        }
+        MainActivityRuntime.prefs.edit().putString(PREF_SAVED, limits.joinToString(";") { it.encode() }).apply()
         capped = true
-        val ok = cmds.count { run(it) }
-        android.util.Log.i(TAG, "TV clocks: capped for the TV, $ok of ${cmds.size} limits set: $cmds")
+        val pid = android.os.Process.myPid()
+        var set = 0
+        for (l in limits) {
+            if (run("echo ${l.cap} > ${l.path}")) set++
+            // Puts this limit back once ARMSX3 is gone, unless it was changed meanwhile; and ends
+            // by itself as soon as the limit is no longer ARMSX3's.
+            val watcher = "f=${l.path};(while [ -d /proc/$pid ]&&[ \"$(cat ${'$'}f)\" = ${l.cap} ];do sleep 3;done;" +
+                "[ \"$(cat ${'$'}f)\" = ${l.cap} ]&&echo ${l.original} >${'$'}f)&"
+            if (!run(watcher)) android.util.Log.w(TAG, "TV clocks: no watcher for ${l.path} (${watcher.length} bytes)")
+        }
+        android.util.Log.i(TAG, "TV clocks: capped $set of ${limits.size} limits for the TV: " +
+            limits.joinToString { "${it.path.substringAfterLast("cpufreq/")} ${it.original} -> ${it.cap}" })
     }
 
     @Volatile private var checkedAtStart = false
@@ -104,18 +142,19 @@ object AynClocks {
     fun restoreLeftover() {
         if (checkedAtStart) return
         checkedAtStart = true
-        if (!runCatching { MainActivityRuntime.prefs.getString(PREF_SAVED, null) }.getOrNull().isNullOrEmpty()) restore()
+        if (saved().isNotEmpty()) restore()
     }
 
-    /** Puts back the limits [capForTv] replaced; also undoes one left behind by a crash. */
+    /** Puts back the limits [capForTv] set, each only if it still holds ARMSX3's value. */
     fun restore() {
-        val saved = runCatching { MainActivityRuntime.prefs.getString(PREF_SAVED, null) }.getOrNull()
-        if (saved.isNullOrEmpty()) { capped = false; return }
-        val ok = saved.split(';').filter { '=' in it }.count {
-            val (path, value) = it.split('=', limit = 2)
-            run("echo $value > $path")
+        val limits = saved()
+        if (limits.isNotEmpty() && available()) {
+            var put = 0
+            for (l in limits) {
+                if (read(l.path)?.toLongOrNull() == l.cap && run("echo ${l.original} > ${l.path}")) put++
+            }
+            android.util.Log.i(TAG, "TV clocks: put back $put of ${limits.size} limits")
         }
-        android.util.Log.i(TAG, "TV clocks: restored $ok limits")
         MainActivityRuntime.prefs.edit().remove(PREF_SAVED).apply()
         capped = false
     }

@@ -6024,6 +6024,7 @@ open class MainActivityRuntime : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         logLifecycle("started")
+        if (TvMode.appOnTv) Thread { runCatching { AynClocks.capForTv(applicationContext) } }.start()
         runCatching { NativeApp.setAppBackgrounded(false) }
         com.armsx2.DiscordPresence.setForeground(true)
         com.armsx2.input.MicDevices.watch(applicationContext)
@@ -6074,6 +6075,8 @@ open class MainActivityRuntime : ComponentActivity() {
         // A window TV mode replaced (the app now runs in a new one on the TV): the app is not
         // going to the background, so nothing here applies.
         if (instance !== this || TvMode.isReplaced(this)) { super.onStop(); return }
+        // Out of sight, so TV mode's underclock is lifted; onStart puts it back.
+        if (TvMode.appOnTv) Thread { runCatching { AynClocks.restore() } }.start()
         onlineSessionWatch?.cancel()
         onlineSessionWatch = null
         runCatching { NativeApp.setAppBackgrounded(true) }
