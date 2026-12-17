@@ -77,3 +77,5 @@ GPL-2.0-only, the same as RPCS3. See LICENSE. Some files may be licensed
 differently, check the file headers.
 
 Based on RPCS3, https://github.com/RPCS3/rpcs3
+
+Check out our [Google Play release](https://play.google.com/store/apps/details?id=com.armsx3.play&hl=en_US)
