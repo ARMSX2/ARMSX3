@@ -1220,6 +1220,19 @@ bool Emulator::BootRsxCapture(const std::string& path)
 	Init();
 	g_cfg.video.disable_on_disk_shader_cache.set(true);
 
+#ifdef __ANDROID__
+	// A replay writes the capture's whole memory state back before its first frame, so every
+	// texture the frame uses is uploaded at once, where the game streamed them in over time.
+	// The texture upload ring only reclaims at a flip, so that first frame alone grew it past the
+	// 2048 MB cap that phones run games under, and the replay died on the next allocation (Arkham
+	// City, 150 MB capture). The cap is there to keep a game's long sessions in check; a replay
+	// is one frame on repeat, so give it 4096 MB when the device has the memory.
+	if (g_cfg.video.vk.vram_allocation_limit < 4096)
+	{
+		g_cfg.video.vk.vram_allocation_limit.set(4096);
+	}
+#endif
+
 	vm::init();
 	vm::reserve_map(vm::main, 0x10000, 0x1FFF0000, vm::page_64k_size);
 	g_fxo->init(false);
