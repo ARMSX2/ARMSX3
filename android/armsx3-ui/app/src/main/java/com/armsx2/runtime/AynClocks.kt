@@ -401,7 +401,7 @@ object AynClocks {
         best = 0f
         calm = 0
         holdUntil = 0L
-        val key = runCatching { com.armsx3.Rpcs3Bridge.getTitleId() }.getOrDefault("").ifEmpty { null }
+        val key = titleId()
         gameKey = key
         autoLevel = if (key != null) runCatching { MainActivityRuntime.prefs.getInt(PREF_GAME + key, PRESET_STEPS[LIGHT]) }
             .getOrDefault(PRESET_STEPS[LIGHT]).coerceIn(0, AUTO_MAX) else PRESET_STEPS[LIGHT]
@@ -413,6 +413,21 @@ object AynClocks {
         gpuExtra = 0
         tvLearned = if (key != null) runCatching { MainActivityRuntime.prefs.getInt(PREF_TV_GAME + key, -1) }
             .getOrDefault(-1).coerceIn(-1, AUTO_MAX_TV) else -1
+    }
+
+    private fun titleId(): String? = runCatching { com.armsx3.Rpcs3Bridge.getTitleId() }.getOrDefault("").ifEmpty { null }
+
+    /**
+     * The game's title, once it is known. Auto starts with the game's window, before the game has
+     * loaded far enough to have an ID, so nothing was ever remembered or recalled for it: NHL on
+     * the Odin 3 (12-17) started from scratch each session. Asked again at each judge until it comes.
+     */
+    private fun learnTitle() {
+        if (gameKey != null) return
+        val key = titleId() ?: return
+        gameKey = key
+        tvLearned = runCatching { MainActivityRuntime.prefs.getInt(PREF_TV_GAME + key, -1) }.getOrDefault(-1).coerceIn(-1, AUTO_MAX_TV)
+        android.util.Log.w(TAG, "Clocks: auto for $key${if (tvLearned >= 0) ", its TV level $tvLearned" else ""}")
     }
 
     /**
@@ -460,7 +475,10 @@ object AynClocks {
         }
         // A level that has held the heat a while without needing more is this game's TV level.
         if (steadySince > 0 && now - steadySince >= TV_LEARN_MS && autoLevel > 0) {
-            gameKey?.let { k -> runCatching { MainActivityRuntime.prefs.edit().putInt(PREF_TV_GAME + k, autoLevel).apply() } }
+            gameKey?.let { k ->
+                runCatching { MainActivityRuntime.prefs.edit().putInt(PREF_TV_GAME + k, autoLevel).apply() }
+                android.util.Log.w(TAG, "Clocks: TV level $autoLevel remembered for $k")
+            }
             steadySince = 0L
         }
     }
@@ -532,6 +550,7 @@ object AynClocks {
         val onTv = TvMode.appOnTv || TvMode.active.value
         val late = fps < target * 0.95f
         gpuStep(late)
+        learnTitle()
         // The heat's trend, smoothed over a few judges, so one noisy reading doesn't move a level.
         if (!lastHeat.isNaN()) heatSlope = heatSlope * 0.5f + (heat - lastHeat) * 0.5f
         lastHeat = heat
