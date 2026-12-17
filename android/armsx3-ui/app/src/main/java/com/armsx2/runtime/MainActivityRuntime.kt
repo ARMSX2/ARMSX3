@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
@@ -3124,8 +3125,21 @@ open class MainActivityRuntime : ComponentActivity() {
 
                     // TV mode: the game is drawn on the TV, so the handheld shows black behind its
                     // controls and menus instead of the last frame it drew.
+                    // It says where the game went, as the remote screen does when the whole app is on the TV.
                     if (com.armsx2.runtime.TvMode.active.value) {
-                        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
+                        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+                            Column(
+                                Modifier.align(Alignment.Center).padding(horizontal = 48.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text("ARMSX3 is on your TV", fontSize = 22.sp, color = androidx.compose.ui.graphics.Color.White,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                Text("Your controllers play there. Unplug the TV to bring ARMSX3 back.", fontSize = 15.sp,
+                                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.67f),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.padding(top = 12.dp))
+                            }
+                        }
                     }
 
                     if (eState.value == EmuState.STOPPED || eState.value == EmuState.RENDER_UNSUPPORTED || eState.value == EmuState.EMULATOR_UNSUPPORTED) {
