@@ -6060,6 +6060,9 @@ open class MainActivityRuntime : ComponentActivity() {
 
     override fun onStop() {
         logLifecycle("stopped, finishing=$isFinishing")
+        // A window TV mode replaced (the app now runs in a new one on the TV): the app is not
+        // going to the background, so nothing here applies.
+        if (instance !== this) { super.onStop(); return }
         onlineSessionWatch?.cancel()
         onlineSessionWatch = null
         runCatching { NativeApp.setAppBackgrounded(true) }
@@ -6128,6 +6131,11 @@ open class MainActivityRuntime : ComponentActivity() {
         // Do NOT tear down the native VM or hard-kill the process then — that races the
         // recreate and crashes ("this app has a bug"). Only shut down on a real finish.
         if (isChangingConfigurations()) {
+            super.onDestroy()
+            return
+        }
+        // The window TV mode replaced: the app lives on in the new one, so no shutdown.
+        if (instance !== this) {
             super.onDestroy()
             return
         }

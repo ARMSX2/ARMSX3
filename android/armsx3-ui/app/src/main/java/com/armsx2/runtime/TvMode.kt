@@ -70,8 +70,8 @@ object TvMode {
 
     private fun activityDisplayId(activity: Activity): Int =
         runCatching {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) activity.display?.displayId
-            else @Suppress("DEPRECATION") activity.windowManager.defaultDisplay.displayId
+            // The window's own display: where the app really is, not where it was asked to go.
+            activity.window?.decorView?.display?.displayId
         }.getOrNull() ?: Display.DEFAULT_DISPLAY
 
     private var moveAsked = 0L
@@ -81,17 +81,24 @@ object TvMode {
         if (now - moveAsked < 5_000) return
         moveAsked = now
         runCatching {
+            // Android does not move a task that already exists to another display, so the app opens
+            // anew in a task of its own on the TV and the handheld's one closes. The process and
+            // the emulator stay as they are: the old window stands down quietly (instance moves on).
             val intent = android.content.Intent(activity, activity.javaClass)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                 .putExtra(EXTRA_TV_MOVE, true)
             activity.startActivity(intent, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle())
+            activity.finishAndRemoveTask()
             android.util.Log.i("ARMSX3", "TV mode: moving the app to display $displayId")
-            // Once Android has moved it, the handheld gets the remote screen.
-            handler.postDelayed({ refresh(activity) }, 1_500)
         }.onFailure { e -> android.util.Log.w("ARMSX3", "TV mode: could not move the app: ${e.message}") }
     }
 
+    private var remoteAsked = 0L
+
     private fun showRemote(activity: Activity) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - remoteAsked < 3_000) return
+        remoteAsked = now
         runCatching {
             val intent = android.content.Intent(activity, TvRemoteActivity::class.java)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK)

@@ -215,6 +215,7 @@
         <!-- TV mode: the handheld's screen while ARMSX3 is on a TV; passes the pads on. -->
         <activity
             android:name="com.armsx2.runtime.TvRemoteActivity"
+            android:launchMode="singleTask"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity="com.armsx3.tvremote"
