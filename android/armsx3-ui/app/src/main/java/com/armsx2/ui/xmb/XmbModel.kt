@@ -543,6 +543,8 @@ class XmbController(initialColumn: String? = null, initialFocus: Map<String, Int
  */
 object XmbInput {
     @Volatile var controller: XmbController? = null
+    /** The registration holding [controller] (see XmbView). */
+    @Volatile var owner: Any? = null
     @Volatile var blocked = false
 
     /** While [blocked] by the boot animation, Cross or Circle skips it. */

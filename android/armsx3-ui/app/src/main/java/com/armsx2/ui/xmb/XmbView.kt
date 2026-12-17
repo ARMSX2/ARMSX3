@@ -104,9 +104,19 @@ fun XmbView(
         controller.back()
     }
     if (takesPad) {
+        // Released by the registration that made it, not by the controller: the controller outlives
+        // a window (TV mode opens the app in a new one), and the old window closing after the new
+        // one took the pad left the XMB with no pad at all.
+        val token = remember { Any() }
         DisposableEffect(controller) {
             XmbInput.controller = controller
-            onDispose { if (XmbInput.controller === controller) XmbInput.controller = null }
+            XmbInput.owner = token
+            onDispose {
+                if (XmbInput.owner === token) {
+                    XmbInput.controller = null
+                    XmbInput.owner = null
+                }
+            }
         }
     }
     val font = rememberXmbFont()

@@ -152,7 +152,7 @@
         <activity
             android:name=".Main"
             android:launchMode="singleTop"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|colorMode|touchscreen|navigation"
             android:hardwareAccelerated="true"
             android:exported="true"
             android:resizeableActivity="true">
