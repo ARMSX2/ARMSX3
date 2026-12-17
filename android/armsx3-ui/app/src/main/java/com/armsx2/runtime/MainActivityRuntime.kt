@@ -5953,6 +5953,9 @@ open class MainActivityRuntime : ComponentActivity() {
             "paused, finishing=$isFinishing, screen on=" +
                 (getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager)?.isInteractive,
         )
+        // A window TV mode replaced: it pauses after the new one on the TV has resumed, so the app
+        // is not leaving and the music, menus and game must carry on.
+        if (instance !== this) { super.onPause(); return }
         // Take the second-display panel down with the app. A Presentation is not torn down by the
         // activity stopping, so it otherwise stayed on the external screen while the user was off
         // doing something else (reported).
