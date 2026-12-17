@@ -2313,7 +2313,7 @@ bool VKGSRender::clear_on_load(const std::vector<VkClearAttachment>& clears, boo
 		{
 			done = vk::begin_renderpass_cleared(*m_device, *m_current_command_buffer, m_current_renderpass_key, get_render_pass(),
 				m_draw_fbo->value, { positionu{0u, 0u}, sizeu{m_draw_fbo->width(), m_draw_fbo->height()} },
-				color_mask, ds_aspects, attachment_count, values.data());
+				color_mask, ds_aspects, attachment_count, values.data(), m_fbo_images);
 			depth = done && (ds_aspects & VK_IMAGE_ASPECT_DEPTH_BIT);
 		}
 	}

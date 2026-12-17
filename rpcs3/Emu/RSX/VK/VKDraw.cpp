@@ -216,7 +216,7 @@ void VKGSRender::begin_render_pass(bool writes_depth_stencil)
 			{
 				if (vk::begin_renderpass_cleared(*m_device, *m_current_command_buffer, m_current_renderpass_key, get_render_pass(),
 					m_draw_fbo->value, { positionu{0u, 0u}, sizeu{m_draw_fbo->width(), m_draw_fbo->height()} },
-					color_mask, ds_aspects, attachment_count, values.data()))
+					color_mask, ds_aspects, attachment_count, values.data(), m_fbo_images))
 				{
 					for (auto* rtt : cleared)
 					{

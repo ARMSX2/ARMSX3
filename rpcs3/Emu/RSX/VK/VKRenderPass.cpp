@@ -5,6 +5,7 @@
 #include "VKRenderPass.h"
 #include "VKHelpers.h"
 #include "vkutils/image.h"
+#include "vkutils/barriers.h"
 #include "vkutils/gpu_timer.h"
 
 #include "Emu/RSX/Common/unordered_map.hpp"
@@ -626,13 +627,46 @@ namespace vk
 	}
 
 	bool begin_renderpass_cleared(VkDevice dev, const vk::command_buffer& cmd, u64 renderpass_key, VkRenderPass pass, VkFramebuffer target,
-		const coordu& framebuffer_region, u32 color_clear_mask, VkImageAspectFlags ds_clear_aspects, u32 clear_value_count, const VkClearValue* clear_values)
+		const coordu& framebuffer_region, u32 color_clear_mask, VkImageAspectFlags ds_clear_aspects, u32 clear_value_count, const VkClearValue* clear_values,
+		const std::vector<vk::image*>& attachments)
 	{
 		auto& renderpass_info = g_current_renderpass[cmd];
 		if (renderpass_info.pass == pass && renderpass_info.fbo == target)
 		{
 			// Already inside this pass: its loads happened at its start, so the clear has to be done in place.
 			return false;
+		}
+
+		// The clear is a write at the start of the pass, and these passes declare no dependency on the
+		// ones before them, so nothing orders it after an earlier pass's store to the same image. On
+		// Turnip that store can land after the clear: Batman: Arkham City draws its sky probe into the
+		// corner of the depth buffer, clears the whole buffer on load two passes later, and the probe's
+		// depth came back, leaving a dark unfogged block on screen. Clearing in place loads first, which
+		// kept the order by luck. Write after write, so stages only, for the attachments cleared.
+		if (renderpass_info.pass != VK_NULL_HANDLE)
+		{
+			end_renderpass(cmd);
+		}
+
+		for (u32 i = 0; i < attachments.size(); ++i)
+		{
+			auto* image = attachments[i];
+			const bool is_ds = !!(image->aspect() & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT));
+			if (is_ds ? !ds_clear_aspects : !(color_clear_mask & (1u << i)))
+			{
+				continue;
+			}
+
+			const VkPipelineStageFlags stages = is_ds
+				? (VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT)
+				: VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+			const VkAccessFlags access = is_ds
+				? VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT
+				: VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+
+			vk::insert_image_memory_barrier(cmd, image->value, image->current_layout, image->current_layout,
+				stages | VK_PIPELINE_STAGE_TRANSFER_BIT, stages, access | VK_ACCESS_TRANSFER_WRITE_BIT, access,
+				{ image->aspect(), 0, 1, 0, 1 });
 		}
 
 		renderpass_key_blob key(renderpass_key);
