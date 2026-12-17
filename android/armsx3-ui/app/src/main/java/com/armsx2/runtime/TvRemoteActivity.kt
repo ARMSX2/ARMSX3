@@ -22,9 +22,9 @@ class TvRemoteActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         current = this
-        // Never focusable: Android redraws and sends keys to the focused window, and that has to be
-        // ARMSX3 on the TV. With nothing focusable here, focus stays there even after a touch.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        // Focusable on purpose: an activity with no focusable window makes Android wait on it for
+        // input until it reports the app as not responding. The keys it gets go on to the TV.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // The TV is drawn on the handheld panel's clock, so the panel runs at the TV's 60 Hz while
         // this is up: at 120 Hz the two drift apart and the TV judders.
         runCatching {
