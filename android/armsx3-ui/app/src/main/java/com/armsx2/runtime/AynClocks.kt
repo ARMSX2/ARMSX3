@@ -60,6 +60,10 @@ object AynClocks {
     /** Steps below the top for each preset, and the range Auto moves in. */
     private val PRESET_STEPS = intArrayOf(0, 2, 4, 6)
     private const val AUTO_MAX = 7
+    /** On a TV, the share of the way to the critical status (headroom()) Auto starts cooling at, and
+     *  the one below which it may give levels back to a game that is behind. */
+    private const val TV_COOL_AT = 0.85f
+    private const val TV_HOLD_AT = 0.75f
     private const val AUTO_PERIOD_MS = 4_000L
     /** How often a cap the system put back to the top is set again (the Odin does every 10 s). */
     private const val TICK_MS = 1_000L
@@ -373,12 +377,19 @@ object AynClocks {
         best = maxOf(best * 0.995f, fps)
         val target = target()
         val heat = headroom()
-        val onTv = TvMode.appOnTv
+        val onTv = TvMode.appOnTv || TvMode.active.value
         val late = fps < target * 0.95f
         var next = autoLevel
         when {
-            // Close to the heat that cuts the TV: cooler, and on a TV even at the cost of frames.
-            heat >= 0.97f && (onTv || !late) -> next = autoLevel + 1
+            // On a TV, heat comes first: Android turns the TV off at the critical status, and losing
+            // the picture is worse than losing frames. The Odin 3's skin climbs from there to the cut
+            // within seconds, so the TV starts cooling well before it, and never speeds up again
+            // for a slow game while it is warm. NHL on the TV (12-17) went from 0.97 to the cut while
+            // the old rules traded levels back for frames every few seconds.
+            onTv && heat >= TV_COOL_AT -> next = autoLevel + 1
+            onTv && heat >= TV_HOLD_AT -> calm = 0
+            // Close to the heat Android starts slowing the device at: cooler, unless the game is behind.
+            heat >= 0.97f && !late -> next = autoLevel + 1
             late -> {
                 next = autoLevel - 1
                 holdUntil = now + 30_000L
