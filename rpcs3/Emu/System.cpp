@@ -1218,6 +1218,40 @@ bool Emulator::BootRsxCapture(const std::string& path)
 	m_ar.reset();
 
 	Init();
+
+	// ARMSX3: replay under the captured game's own settings. Init() loads the global config only,
+	// so a replay drew the game's frame without what its database entry or custom config turns on
+	// (Arkham City's sets Write Color Buffers, Write Depth Buffer and more), and that frame hung
+	// the GPU on its first occlusion query. Captures are named <serial>_<date>_capture.rrc, so the
+	// serial comes from the file name. A custom config wins over the database, as at a game boot.
+	{
+		const std::string name = path.substr(path.find_last_of("/\\") + 1);
+		const std::string serial = name.substr(0, name.find('_'));
+		const bool serial_shaped = serial.size() == 9 &&
+			std::all_of(serial.begin(), serial.begin() + 4, [](char c) { return c >= 'A' && c <= 'Z'; }) &&
+			std::all_of(serial.begin() + 4, serial.end(), [](char c) { return c >= '0' && c <= '9'; });
+
+		if (serial_shaped)
+		{
+			bool applied = false;
+
+			if (fs::file cfg_file{rpcs3::utils::get_custom_config_path(serial)})
+			{
+				applied = g_cfg.from_string(cfg_file.to_string());
+				sys_log.notice("Capture replay: %s the custom config of %s", applied ? "applied" : "could not apply", serial);
+			}
+
+			if (!applied && g_emu_callbacks.get_database_config)
+			{
+				if (const std::string db = g_emu_callbacks.get_database_config(serial); !db.empty())
+				{
+					applied = g_cfg.from_string(db);
+					sys_log.notice("Capture replay: %s the database config of %s", applied ? "applied" : "could not apply", serial);
+				}
+			}
+		}
+	}
+
 	g_cfg.video.disable_on_disk_shader_cache.set(true);
 
 #ifdef __ANDROID__
