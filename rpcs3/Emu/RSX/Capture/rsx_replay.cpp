@@ -142,7 +142,12 @@ namespace rsx
 			{
 				if (auto backend = get_current_renderer()->renderer())
 				{
-					backend->on_invalidate_memory_range(ctx, utils::address_range32::start_length(addr, ::size32(data_block.data)), rsx::invalidation_cause::unmap);
+					// A write that skips the readback. Not "unmap": that cause keeps the pages protected
+					// because they are about to go away, and with nothing left to own the protection
+					// this thread then faulted on every page for 100 ms each until the fault guard
+					// gave up on it, which held the 20:39 replay on its first frame.
+					constexpr u32 write_without_readback = rsx::invalidation_cause::cause_is_write | rsx::invalidation_cause::cause_skips_flush;
+					backend->on_invalidate_memory_range(ctx, utils::address_range32::start_length(addr, ::size32(data_block.data)), rsx::invalidation_cause(write_without_readback));
 				}
 			}
 
