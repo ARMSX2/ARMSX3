@@ -218,8 +218,9 @@ object AynClocks {
             m == AUTO -> if (gameRunning) autoLevel else PRESET_STEPS[LIGHT]
             else -> PRESET_STEPS[m]
         }
-        if (m == AUTO && foreground && gameRunning) scheduleAuto() else handler.removeCallbacks(autoTick)
         setLevel(want)
+        // The tick: Auto's check during a game, and any cap the system resets, put back.
+        if (foreground && (level > 0 || (m == AUTO && gameRunning))) scheduleAuto() else handler.removeCallbacks(autoTick)
     }
 
     private fun setLevel(want: Int) {
@@ -250,8 +251,11 @@ object AynClocks {
         val prev = level
         var set = 0
         for (d in ds) {
-            // Still ours? A limit changed by someone else since is theirs now.
-            if (read(d.path)?.toLongOrNull() != d.at(prev)) continue
+            // Still ours? A limit back at the hardware top was reset by the system (the Odin's
+            // performance service does that as a game starts) and is set again; one changed to
+            // anything else is someone else's now.
+            val now = read(d.path)?.toLongOrNull()
+            if (now != d.at(prev) && now != d.original) continue
             val cap = d.at(want)
             if (run("echo $cap > ${d.path}")) set++
             // Puts this limit back once ARMSX3 is gone, unless it changed meanwhile; ends by
@@ -302,8 +306,27 @@ object AynClocks {
         return best
     }
 
+    /** A limit the system put back to the top since: set again, with its watcher (the old one
+     *  ended when the value changed). Two small file reads per limit. */
+    private fun reassert() {
+        val ds = domains ?: return
+        if (level <= 0) return
+        val pid = android.os.Process.myPid()
+        var set = 0
+        for (d in ds) {
+            val cap = d.at(level)
+            if (cap == d.original || read(d.path)?.toLongOrNull() != d.original) continue
+            if (run("echo $cap > ${d.path}")) set++
+            run("f=${d.path};(while [ -d /proc/$pid ]&&[ \"$(cat ${'$'}f)\" = $cap ];do sleep 3;done;" +
+                "[ \"$(cat ${'$'}f)\" = $cap ]&&echo ${d.original} >${'$'}f)&")
+        }
+        if (set > 0) android.util.Log.i(TAG, "Clocks: $set limits were reset by the system, set again to level $level")
+    }
+
     private fun autoStep() {
-        if (!(foreground && gameRunning && effectiveMode() == AUTO)) return
+        if (!foreground) return
+        reassert()
+        if (!(gameRunning && effectiveMode() == AUTO)) { if (level > 0) scheduleAuto(); return }
         val now = SystemClock.elapsedRealtime()
         val frames = com.armsx3.Rpcs3Bridge.presentedFrames()
         val prevFrames = lastFrames
