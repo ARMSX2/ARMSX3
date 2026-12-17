@@ -116,9 +116,11 @@ fun XmbBoot(onProgress: (Float) -> Unit, onFinished: () -> Unit) {
             XmbOriginalColors.bootWave = 1f
             XmbOriginalColors.bootColor = 1f
             XmbOriginalColors.bootSparkles = 1f
-            // The sound plays on past the animation, as the console's does; with none, the music
-            // comes in now.
-            if (ready?.sound == null) XmbBootMusic.release()
+            // The sound plays on past the animation, as the console's does; with none, or none
+            // started yet (the window closed early: TV mode moving ARMSX3 to a TV or back), the
+            // music comes in now. Otherwise nothing would ever let it go and every track, the
+            // user's own included, would stay silent for the rest of the run.
+            if (!XmbBootMusic.soundPlaying()) XmbBootMusic.release()
         }
     }
     LaunchedEffect(skipped) {
@@ -291,6 +293,9 @@ object XmbBootMusic {
         job?.cancel()
         com.armsx2.LibraryMusic.setShare(0f)
     }
+
+    /** Whether a boot sound has been started and not yet let go. */
+    fun soundPlaying(): Boolean = player != null
 
     /** Start the boot sound; the music follows when it ends. */
     fun play(sound: MediaPlayer?) {
