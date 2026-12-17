@@ -74,9 +74,12 @@ object AynClocks {
      * at once when heading for [TV_DANGER], and gives a level back only when well under
      * [TV_AIM] - [TV_BAND] and not rising.
      */
-    private const val TV_AIM = 0.78f
-    private const val TV_BAND = 0.06f
-    private const val TV_DANGER = 0.93f
+    // 0.78 +- 0.06 held NHL on the Odin 3 at 53 C with Auto at its coolest level for good (12-17):
+    // flat, 7 C under the cut, and frames given up for margin nobody needed. Aimed nearer the cut it
+    // settles around 55-56 C a level or two faster; heading for danger still cools two levels at once.
+    private const val TV_AIM = 0.87f
+    private const val TV_BAND = 0.03f
+    private const val TV_DANGER = 0.95f
     /** Lower clocks take this long to show in the heat (the Odin 3's skin lags its chip): no level is
      *  given back sooner after cooling, or Auto undoes its own step before it could work. */
     private const val TV_SETTLE_MS = 45_000L
