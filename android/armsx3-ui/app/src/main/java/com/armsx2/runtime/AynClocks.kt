@@ -37,9 +37,11 @@ import java.io.File
  *
  * Auto: every [AUTO_PERIOD_MS] it reads two numbers, both cheap (one frame counter, one thermal
  * forecast), and only writes when the level changes. Frames on target with time to spare: one
- * step down. Frames late: one step back up, and it stays there a while. Heat close to Android's
- * limit: a step down. On a TV, heat wins over frames, as the TV being cut is worse than a few
- * frames. The level that held each game's speed is remembered for its next session.
+ * step down. Frames late: one step back up, and it stays there a while. Heat heading for Android's
+ * limit, on its own trend: a step down before it arrives, and no step back up while that cooling is
+ * still reaching the skin. On a TV, heat wins over frames and is held at a set point (tvStep), as the
+ * TV being cut is worse than a few frames. The level that held each game's speed is remembered for
+ * its next session, and on a TV the level that held its heat.
  */
 object AynClocks {
     private const val TAG = "ARMSX3"
@@ -484,23 +486,36 @@ object AynClocks {
             scheduleAuto()
             return
         }
+        // On the handheld, frames come first, but with the TV's foresight: where the heat is heading
+        // on its trend, and time for a cooling step to show in the skin before it is undone.
+        val ahead = heat + maxOf(0f, heatSlope) * 5f
+        val settling = now - cooledAt < TV_SETTLE_MS
         var next = autoLevel
+        var cooled = false
         when {
-            // Close to the heat Android starts slowing the device at: cooler, unless the game is behind.
-            heat >= 0.97f && !late -> next = autoLevel + 1
-            late -> {
+            // Heading past the point Android cuts in itself: its own throttling would slow the game
+            // far more than a step does, so cooler even when the game is behind.
+            ahead >= 1.0f -> { next = autoLevel + 1; cooled = true }
+            // Heading for it: cooler, before the heat arrives, unless the game is behind.
+            ahead >= 0.92f && !late -> { next = autoLevel + 1; cooled = true }
+            // Behind: speed back, unless a cooling step is still taking effect while it is warm,
+            // which would only bring the same heat back.
+            late && !(settling && heat >= 0.85f) -> {
                 next = autoLevel - 1
                 holdUntil = now + 30_000L
                 calm = 0
             }
-            heat >= 0.90f -> calm = 0 // warm: hold where it is
+            heat >= 0.85f || late -> calm = 0 // warm, or behind but settling: hold where it is
             now >= holdUntil && ++calm >= 2 -> {
                 next = autoLevel + 1
                 calm = 0
             }
         }
         next = next.coerceIn(0, AUTO_MAX)
+        if (cooled && next != autoLevel) cooledAt = now
         if (next != autoLevel) {
+            android.util.Log.w(TAG, "Clocks: auto level $autoLevel -> $next, heat %.2f heading %.2f, %.0f of %.0f fps"
+                .format(heat, ahead, fps, target))
             // The level that held full speed is the one remembered: after a step back up, this one.
             if (late) gameKey?.let { k -> runCatching { MainActivityRuntime.prefs.edit().putInt(PREF_GAME + k, next).apply() } }
             val shown = levelName(autoLevel)
