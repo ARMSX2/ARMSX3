@@ -1275,7 +1275,13 @@ namespace rsx
 					// Write if and only if no one else has trashed section memory already
 					// TODO: Proper section management should prevent this from happening
 					// TODO: Blit engine section merge support and/or partial texture memory buffering
-					if (tex.is_dirty())
+					//
+					// ARMSX3: a cause that skips the flush and releases the pages means the caller is
+					// about to overwrite the memory, so the section's contents are clobbered just the
+					// same. No game cause combines the two (unmap and superseded_by_fbo both keep the
+					// fault range protected); only a capture replay's memory write does, and without
+					// this the unflushed section reached discard_set and failed its flushed-or-dirty check.
+					if (tex.is_dirty() || (cause.skip_flush() && !cause.keep_fault_range_protection()))
 					{
 						// Contents clobbered, destroy this
 						if (!tex.is_dirty())
