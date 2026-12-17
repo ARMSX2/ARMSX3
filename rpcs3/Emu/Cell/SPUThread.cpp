@@ -5923,7 +5923,8 @@ void spu_thread::do_putlluc(const spu_mfc_cmd& args)
 {
 	const ppu_watch_putll_report watch_report_{*this, args.eal, "PUTLLUC"};
 
-#ifdef __APPLE__
+// Android and Apple: no counter read per PUTLLUC; the reading is only used by the perf report.
+#if defined(__APPLE__) || defined(__ANDROID__)
 	perf_meter<"PUTLLUC"_u64> perf0(nullptr);
 #else
 	perf_meter<"PUTLLUC"_u64> perf0;

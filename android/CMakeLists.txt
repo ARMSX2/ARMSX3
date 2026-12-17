@@ -254,6 +254,14 @@ if(USE_LTO)
     set_target_properties(armsx3-core PROPERTIES INTERPROCEDURAL_OPTIMIZATION ON)
 endif()
 
+# Calls from the core to its own functions bind inside the core at link time
+# instead of going through the PLT and the dynamic linker. The core exports
+# about 80,000 symbols (the JIT and JNI look some of them up by name, so they
+# stay exported), and before this some 27,000 of its own call sites, hot ones
+# like vm::writer_lock included, jumped through a PLT slot that the linker
+# pointed straight back into the core. Data references keep their GOT entries.
+target_link_options(armsx3-core PRIVATE "LINKER:-Bsymbolic-functions")
+
 # ---------------------------------------------------------------------------
 # Profile-guided optimisation
 # ---------------------------------------------------------------------------
@@ -284,8 +292,15 @@ if(ARMSX3_PGO STREQUAL "generate")
     # The Last of Us, which hung the profile write and, through it, the game's
     # loading screen. Block counts are what PGO mostly uses. Use mode passes it
     # too, so the profile and the build agree on having no value sites.
+    #
+    # -static-func-full-module-prefix=false keys static and anonymous-namespace
+    # functions by file name instead of the absolute source path. Without it a
+    # profile recorded from one checkout applies to none of those functions in a
+    # build from any other folder (a quarter of the 12-03 profile's records).
+    # Both modes must pass it, or the names will not match.
     foreach(pgo_target rpcs3_emu armsx3-core)
-        target_compile_options(${pgo_target} PRIVATE -fprofile-generate "SHELL:-mllvm -disable-vp")
+        target_compile_options(${pgo_target} PRIVATE -fprofile-generate "SHELL:-mllvm -disable-vp"
+            "SHELL:-mllvm -static-func-full-module-prefix=false")
         target_link_options(${pgo_target} PRIVATE -fprofile-generate)
     endforeach()
 
@@ -314,6 +329,7 @@ elseif(ARMSX3_PGO STREQUAL "use")
         target_compile_options(${pgo_target} PRIVATE
             -fprofile-use=${ARMSX3_PGO_PROFILE}
             "SHELL:-mllvm -disable-vp"
+            "SHELL:-mllvm -static-func-full-module-prefix=false"
             -Wno-error=profile-instr-out-of-date
             -Wno-error=profile-instr-unprofiled
             -Wno-profile-instr-out-of-date

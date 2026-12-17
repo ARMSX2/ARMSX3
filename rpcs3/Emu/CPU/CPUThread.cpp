@@ -1444,7 +1444,7 @@ bool cpu_thread::suspend_work::push(cpu_thread* _this) noexcept
 	if (!next)
 	{
 		// Monitor the performance only of the actual suspend processing owner
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__ANDROID__)
 		perf_meter<"SUSPEND"_u64> perf0(nullptr);
 #else
 		perf_meter<"SUSPEND"_u64> perf0;

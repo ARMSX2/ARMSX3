@@ -83,7 +83,7 @@ SPEED_ONLY = re.compile(
 )
 
 # Passed as -mllvm <option>, so they come in pairs.
-SPEED_ONLY_MLLVM = {"-disable-vp"}
+SPEED_ONLY_MLLVM = {"-disable-vp", "-static-func-full-module-prefix=false"}
 
 
 def drop_speed_only(args):
