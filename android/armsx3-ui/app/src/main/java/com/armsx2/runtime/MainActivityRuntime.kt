@@ -481,6 +481,9 @@ open class MainActivityRuntime : ComponentActivity() {
 
         private var m_szGamefile = ""
         private val pendingExternalLaunch = mutableStateOf<String?>(null)
+        // The queued launch is ARMSX3's own restart (RestartActivity), not another app's: the
+        // player picked it in ARMSX3, so stopping it returns to the library like any other game.
+        @Volatile private var pendingLaunchIsRestart = false
         // A library game tapped before native init finished — deferred and fired once
         // nativeReady. Fixes the first-cold-launch / DeX crash: applyRendererPrefs
         // pushed GS settings before the base settings layer existed → native SIGSEGV.
@@ -1140,13 +1143,15 @@ open class MainActivityRuntime : ComponentActivity() {
             val queued = pendingExternalLaunch.value
             if (queued.isNullOrEmpty()) return
             pendingExternalLaunch.value = null
+            val restart = pendingLaunchIsRestart
+            pendingLaunchIsRestart = false
             // Launching from a frontend (Cocoon/Daijisho/ES-DE) used to pass a null GameInfo,
             // so settingsKey was null and launchGame resolved GLOBAL settings — per-game
             // settings, per-game memory cards and per-game orientation all silently ignored,
             // while the same title launched from our own library applied them correctly.
             // Build a GameInfo for the incoming URI so the external path keys off the same
             // settingsKey the library path does (serial for discs, filename stem otherwise).
-            launchGame(queued, externalGameInfo(queued), external = true)
+            launchGame(queued, externalGameInfo(queued), external = !restart)
         }
 
         /**
@@ -6095,6 +6100,7 @@ open class MainActivityRuntime : ComponentActivity() {
         intent?.getStringExtra(RestartActivity.EXTRA_BOOT)?.let { game ->
             intent.removeExtra(RestartActivity.EXTRA_BOOT)
             currentGame.value = null
+            pendingLaunchIsRestart = true
             pendingExternalLaunch.value = game
             return
         }
