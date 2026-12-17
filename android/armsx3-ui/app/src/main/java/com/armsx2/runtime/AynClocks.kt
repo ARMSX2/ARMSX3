@@ -126,7 +126,9 @@ object AynClocks {
         android.os.Handler(android.os.Looper.getMainLooper()).post { com.armsx2.ui.WelcomeBanner.show(text, compact = true) }
     }
 
-    private fun effectiveMode(): Int = if (TvMode.appOnTv) tvMode.intValue else mode.intValue
+    /** The TV's setting while anything of ARMSX3's is on a TV: the whole app, or a game drawn there
+     *  from the handheld. */
+    private fun effectiveMode(): Int = if (TvMode.appOnTv || TvMode.active.value) tvMode.intValue else mode.intValue
 
     /** Underclocking will cap the clocks here and now (for the notes beside GPU Turbo and
      *  Sustained Performance). */

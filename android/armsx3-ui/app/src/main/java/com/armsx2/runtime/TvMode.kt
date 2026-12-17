@@ -215,6 +215,7 @@ object TvMode {
             screen.surface.setGameActive(true)
             presentation = screen
             active.value = true
+            AynClocks.refresh()
             android.util.Log.i("ARMSX3", "TV mode: game on display ${display.displayId} (${display.name}, ${display.mode.physicalWidth}x${display.mode.physicalHeight} @ ${display.mode.refreshRate} Hz)")
         }.onFailure { e ->
             android.util.Log.w("ARMSX3", "TV mode: could not show on display ${display.displayId}: ${e.message}")
@@ -229,6 +230,7 @@ object TvMode {
         val screen = presentation ?: return
         presentation = null
         active.value = false
+        AynClocks.refresh()
         // Back to the handheld first, so the emulator never holds a window that is going away, then
         // take the TV window down.
         EmulationSurface.owner = null
