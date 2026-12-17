@@ -90,7 +90,7 @@ fun XmbNotices() {
 
 /** One notice: the console's glass box, [shown] of it, with [content] in a row. */
 @Composable
-private fun XmbNoticeBox(u: Float, shown: Float, content: @Composable RowScope.() -> Unit) {
+private fun XmbNoticeBox(u: Float, shown: Float, compact: Boolean = false, content: @Composable RowScope.() -> Unit) {
     val shape = RoundedCornerShape((6f * u).dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -99,7 +99,7 @@ private fun XmbNoticeBox(u: Float, shown: Float, content: @Composable RowScope.(
             .graphicsLayer { alpha = shown }
             .background(Brush.verticalGradient(listOf(Color(0xE0303036), Color(0xE0141418))), shape)
             .border(1.dp, Color.White.copy(alpha = 0.3f), shape)
-            .padding(horizontal = (14f * u).dp, vertical = (10f * u).dp),
+            .padding(horizontal = ((if (compact) 10f else 14f) * u).dp, vertical = ((if (compact) 5f else 10f) * u).dp),
         content = content,
     )
 }
@@ -131,16 +131,22 @@ private fun picture(u: Float) = Modifier
 @Composable
 private fun WelcomeNote(u: Float, m: Metrics, font: FontFamily) {
     val token = WelcomeBanner.token.intValue
+    val compact = WelcomeBanner.compact.value
     LaunchedEffect(token) {
         if (WelcomeBanner.text.value == null) return@LaunchedEffect
-        delay(4250)
+        delay(if (compact) 2500 else 4250)
         WelcomeBanner.text.value = null
     }
     val (msg, shown) = fading(WelcomeBanner.text.value)
     msg ?: return
     val avatar = if (WelcomeBanner.welcome.value) com.armsx2.ui.settings.rememberCurrentAvatar() else null
     val mark = rememberMark()
-    XmbNoticeBox(u, shown) {
+    XmbNoticeBox(u, shown, compact) {
+        if (compact) {
+            // A small note: the words alone, in the XMB's smaller size.
+            Text(msg, style = xmbText(font, m.subtitleSp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            return@XmbNoticeBox
+        }
         if (avatar != null) {
             Image(avatar, contentDescription = null, modifier = picture(u))
         } else {

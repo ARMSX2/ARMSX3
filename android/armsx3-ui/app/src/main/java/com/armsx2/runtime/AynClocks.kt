@@ -123,7 +123,7 @@ object AynClocks {
     private fun notice(steps: Int) {
         if (!notices.value) return
         val text = com.armsx2.i18n.I18n.get("underclock.notice").replace("%s", levelName(steps))
-        android.os.Handler(android.os.Looper.getMainLooper()).post { com.armsx2.ui.WelcomeBanner.show(text) }
+        android.os.Handler(android.os.Looper.getMainLooper()).post { com.armsx2.ui.WelcomeBanner.show(text, compact = true) }
     }
 
     private fun effectiveMode(): Int = if (TvMode.appOnTv) tvMode.intValue else mode.intValue
