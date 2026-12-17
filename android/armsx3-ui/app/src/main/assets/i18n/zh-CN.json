@@ -1730,5 +1730,9 @@
  "tvmode.desc": "连接电视或显示器后，ARMSX3 会移到那块屏幕上，手柄就在那里游玩。关闭时，电视照常显示掌机画面。",
  "tvmode.on": "开",
  "tvmode.off": "关",
- "underclock.unsupported": "不支持"
+ "underclock.unsupported": "不支持",
+ "underclock.notice": "自动降频：%s",
+ "underclock.full": "全速",
+ "underclock.notices.label": "降频提示",
+ "underclock.notices.desc": "自动降频切换档位时显示简短提示。"
 }

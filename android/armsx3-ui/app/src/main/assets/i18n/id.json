@@ -1730,5 +1730,9 @@
  "tvmode.desc": "Saat TV atau monitor tersambung, ARMSX3 pindah ke sana dan controller kamu bermain di sana. Jika mati, TV menampilkan layar handheld seperti biasa.",
  "tvmode.on": "Nyala",
  "tvmode.off": "Mati",
- "underclock.unsupported": "Tidak didukung"
+ "underclock.unsupported": "Tidak didukung",
+ "underclock.notice": "Underclock otomatis: %s",
+ "underclock.full": "Kecepatan penuh",
+ "underclock.notices.label": "Pemberitahuan underclock",
+ "underclock.notices.desc": "Pemberitahuan singkat saat underclock otomatis berganti tingkat."
 }

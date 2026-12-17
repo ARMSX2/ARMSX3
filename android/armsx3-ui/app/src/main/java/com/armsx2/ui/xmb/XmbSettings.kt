@@ -860,6 +860,8 @@ internal fun underclockFolder(
     val tvDesc = str("tvmode.desc")
     val unavailable = str("underclock.unavailable")
     val unsupported = str("underclock.unsupported")
+    val noticesLabel = str("underclock.notices.label")
+    val noticesDesc = str("underclock.notices.desc")
     return XmbNode.Folder("settings.underclock", title, power, if (clocks) modeDesc.substringBefore(". ") + "." else unavailable, live = true) {
         buildList {
             if (clocks) {
@@ -876,6 +878,13 @@ internal fun underclockFolder(
                     { modes[com.armsx2.runtime.AynClocks.tvMode.intValue] },
                     description = tvModeDesc,
                     changed = { com.armsx2.runtime.AynClocks.tvMode.intValue != com.armsx2.runtime.AynClocks.AUTO },
+                ))
+                add(XmbNode.Setting(
+                    "underclock.notices", noticesLabel, power,
+                    XmbEditor.Toggle({ com.armsx2.runtime.AynClocks.notices.value }) { com.armsx2.runtime.AynClocks.setNotices(it) },
+                    { if (com.armsx2.runtime.AynClocks.notices.value) tvOn else tvOff },
+                    description = noticesDesc,
+                    changed = { !com.armsx2.runtime.AynClocks.notices.value },
                 ))
             } else {
                 // Listed, but locked: says why instead of offering a choice that does nothing.

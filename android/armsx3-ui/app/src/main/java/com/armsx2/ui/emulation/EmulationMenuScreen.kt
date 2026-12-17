@@ -1081,6 +1081,12 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
                 if (onTv) com.armsx2.runtime.AynClocks.setTvMode(next) else com.armsx2.runtime.AynClocks.setMode(next)
             }
             Spacer(Modifier.height(6.dp))
+            MenuSwitchRow(
+                str("underclock.notices.label"),
+                com.armsx2.runtime.AynClocks.notices.value,
+                description = str("underclock.notices.desc"),
+            ) { com.armsx2.runtime.AynClocks.setNotices(it) }
+            Spacer(Modifier.height(6.dp))
         }
     // Removed: PS2 GS download mode.
         Spacer(Modifier.height(6.dp))

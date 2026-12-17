@@ -1730,5 +1730,9 @@
  "tvmode.desc": "عند توصيل تلفاز أو شاشة، ينتقل ARMSX3 إليها وتلعب يداتك هناك. عند الإيقاف، يعرض التلفاز شاشة الجهاز المحمول كالمعتاد.",
  "tvmode.on": "تشغيل",
  "tvmode.off": "إيقاف",
- "underclock.unsupported": "غير مدعوم"
+ "underclock.unsupported": "غير مدعوم",
+ "underclock.notice": "خفض التردد التلقائي: %s",
+ "underclock.full": "السرعة الكاملة",
+ "underclock.notices.label": "إشعارات خفض التردد",
+ "underclock.notices.desc": "إشعار قصير عندما ينتقل خفض التردد التلقائي إلى مستوى آخر."
 }

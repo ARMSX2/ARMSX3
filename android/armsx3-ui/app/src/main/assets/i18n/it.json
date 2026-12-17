@@ -1730,5 +1730,9 @@
  "tvmode.desc": "Quando colleghi una TV o un monitor, ARMSX3 si sposta lì e i controller giocano lì. Se disattivata, la TV mostra lo schermo del portatile come al solito.",
  "tvmode.on": "Sì",
  "tvmode.off": "No",
- "underclock.unsupported": "Non supportato"
+ "underclock.unsupported": "Non supportato",
+ "underclock.notice": "Downclock automatico: %s",
+ "underclock.full": "Piena velocità",
+ "underclock.notices.label": "Avvisi di downclock",
+ "underclock.notices.desc": "Un breve avviso quando il downclock automatico cambia livello."
 }

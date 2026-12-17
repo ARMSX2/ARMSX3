@@ -1730,5 +1730,9 @@
  "tvmode.desc": "Quand une TV ou un écran est branché, ARMSX3 s'y affiche et vos manettes y jouent. Désactivé, la TV affiche l'écran de la console comme d'habitude.",
  "tvmode.on": "Activé",
  "tvmode.off": "Désactivé",
- "underclock.unsupported": "Non pris en charge"
+ "underclock.unsupported": "Non pris en charge",
+ "underclock.notice": "Sous-cadencement auto : %s",
+ "underclock.full": "Pleine vitesse",
+ "underclock.notices.label": "Avis de sous-cadencement",
+ "underclock.notices.desc": "Un court avis quand le sous-cadencement auto change de niveau."
 }

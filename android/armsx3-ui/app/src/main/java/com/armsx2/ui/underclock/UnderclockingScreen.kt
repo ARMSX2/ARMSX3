@@ -73,6 +73,11 @@ fun UnderclockingScreen(onBack: () -> Unit) {
                 if (clocks) modes[com.armsx2.runtime.AynClocks.tvMode.intValue] else unsupported, enabled = clocks) {
                 com.armsx2.runtime.AynClocks.setTvMode((com.armsx2.runtime.AynClocks.tvMode.intValue + 1) % modes.size)
             }
+            CycleRow("underclock.notices", str("underclock.notices.label"), str("underclock.notices.desc"),
+                if (!clocks) str("underclock.unsupported") else if (com.armsx2.runtime.AynClocks.notices.value) str("tvmode.on") else str("tvmode.off"),
+                enabled = clocks) {
+                com.armsx2.runtime.AynClocks.setNotices(!com.armsx2.runtime.AynClocks.notices.value)
+            }
             if (!clocks) Card(str("underclock.unavailable"))
             CycleRow("tvmode", str("tvmode.label"), str("tvmode.desc"),
                 if (com.armsx2.runtime.TvMode.enabled.value) str("tvmode.on") else str("tvmode.off")) {

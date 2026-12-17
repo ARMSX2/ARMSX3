@@ -306,6 +306,8 @@ private fun xmbOnScreenNode(): XmbNode {
         "overlay.position.bottomLeft", "overlay.position.bottomRight",
     ).map { str(it) }
     val tapReveal = str("overlay.pauseTapReveal.label")
+    val clockNotices = str("underclock.notices.label")
+    val clockNoticesDesc = str("underclock.notices.desc")
     val tapRevealDesc = str("overlay.pauseTapReveal.desc")
     val master = str("overlay.master.label")
     val colour = str("overlay.osdColor.label")
@@ -340,6 +342,9 @@ private fun xmbOnScreenNode(): XmbNode {
             choice("osd.position", position, positionLabels, { ps3().overlayPosition.coerceIn(0, 3) }, { i -> update { it.copy(overlayPosition = i) } }),
             toggle("osd.shaderHint", shaderHint, shaderHintDesc, { ps3().showShaderCompileHint }) { v -> update { it.copy(showShaderCompileHint = v) } },
             toggle("osd.spuHint", spuHint, spuHintDesc, { ps3().showSpuCompileHint }) { v -> update { it.copy(showSpuCompileHint = v) } },
+            *(if (com.armsx2.runtime.AynClocks.supported) arrayOf(
+                toggle("osd.clockNotices", clockNotices, clockNoticesDesc, { com.armsx2.runtime.AynClocks.notices.value }) { com.armsx2.runtime.AynClocks.setNotices(it) },
+            ) else emptyArray()),
             toggle("osd.tapReveal", tapReveal, tapRevealDesc, { com.armsx2.ui.touch.TouchControls.pauseTapToReveal.value }) {
                 com.armsx2.ui.touch.TouchControls.setPauseTapToReveal(it)
             },

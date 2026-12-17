@@ -1730,5 +1730,9 @@
  "tvmode.desc": "TV やモニターをつなぐと、ARMSX3 がそちらに移り、コントローラーでそこで遊べます。オフのときは、いつもどおり TV に携帯機の画面が映ります。",
  "tvmode.on": "オン",
  "tvmode.off": "オフ",
- "underclock.unsupported": "非対応"
+ "underclock.unsupported": "非対応",
+ "underclock.notice": "自動アンダークロック: %s",
+ "underclock.full": "フルスピード",
+ "underclock.notices.label": "アンダークロックの通知",
+ "underclock.notices.desc": "自動アンダークロックが段階を切り替えたときに短く通知します。"
 }

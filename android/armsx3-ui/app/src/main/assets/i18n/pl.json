@@ -1730,5 +1730,9 @@
  "tvmode.desc": "Po podłączeniu telewizora lub monitora ARMSX3 przenosi się na niego, a kontrolery grają tam. Gdy wyłączony, telewizor jak zwykle pokazuje ekran handhelda.",
  "tvmode.on": "Wł.",
  "tvmode.off": "Wył.",
- "underclock.unsupported": "Nieobsługiwane"
+ "underclock.unsupported": "Nieobsługiwane",
+ "underclock.notice": "Automatyczne obniżanie: %s",
+ "underclock.full": "Pełna prędkość",
+ "underclock.notices.label": "Powiadomienia o taktowaniu",
+ "underclock.notices.desc": "Krótkie powiadomienie, gdy automatyczne obniżanie zmienia poziom."
 }

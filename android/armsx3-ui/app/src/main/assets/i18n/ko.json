@@ -1730,5 +1730,9 @@
  "tvmode.desc": "TV나 모니터를 연결하면 ARMSX3가 그 화면으로 옮겨 가고 컨트롤러로 그곳에서 플레이합니다. 끄면 평소처럼 TV에 휴대기기 화면이 나옵니다.",
  "tvmode.on": "켬",
  "tvmode.off": "끔",
- "underclock.unsupported": "지원 안 됨"
+ "underclock.unsupported": "지원 안 됨",
+ "underclock.notice": "자동 언더클럭: %s",
+ "underclock.full": "최대 속도",
+ "underclock.notices.label": "언더클럭 알림",
+ "underclock.notices.desc": "자동 언더클럭이 단계를 바꿀 때 짧게 알려 줍니다."
 }

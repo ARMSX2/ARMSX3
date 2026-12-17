@@ -66,6 +66,10 @@ object AynClocks {
     val mode = mutableIntStateOf(OFF)
     val tvMode = mutableIntStateOf(AUTO)
 
+    /** A short notice each time Auto changes the clock level (the XMB shows it as its own notice). */
+    val notices = androidx.compose.runtime.mutableStateOf(true)
+    private const val PREF_NOTICES = "clocks.notices"
+
     private val thread = HandlerThread("armsx3-clocks").apply { start() }
     private val handler = Handler(thread.looper)
 
@@ -82,6 +86,7 @@ object AynClocks {
         runCatching {
             mode.intValue = MainActivityRuntime.prefs.getInt(PREF_MODE, OFF).coerceIn(OFF, AUTO)
             tvMode.intValue = MainActivityRuntime.prefs.getInt(PREF_TV_MODE, AUTO).coerceIn(OFF, AUTO)
+            notices.value = MainActivityRuntime.prefs.getBoolean(PREF_NOTICES, true)
         }
     }
 
@@ -95,6 +100,27 @@ object AynClocks {
         tvMode.intValue = value.coerceIn(OFF, AUTO)
         runCatching { MainActivityRuntime.prefs.edit().putInt(PREF_TV_MODE, tvMode.intValue).apply() }
         refresh()
+    }
+
+    fun setNotices(on: Boolean) {
+        notices.value = on
+        runCatching { MainActivityRuntime.prefs.edit().putBoolean(PREF_NOTICES, on).apply() }
+    }
+
+    /** What Auto's level is called: the preset it is at or nearest below. */
+    private fun levelName(steps: Int): String = com.armsx2.i18n.I18n.get(
+        when {
+            steps <= 0 -> "underclock.full"
+            steps <= PRESET_STEPS[LIGHT] -> "underclock.light"
+            steps <= PRESET_STEPS[MEDIUM] -> "underclock.medium"
+            else -> "underclock.strong"
+        },
+    )
+
+    private fun notice(steps: Int) {
+        if (!notices.value) return
+        val text = com.armsx2.i18n.I18n.get("underclock.notice").replace("%s", levelName(steps))
+        android.os.Handler(android.os.Looper.getMainLooper()).post { com.armsx2.ui.WelcomeBanner.show(text) }
     }
 
     private fun effectiveMode(): Int = if (TvMode.appOnTv) tvMode.intValue else mode.intValue
@@ -312,8 +338,11 @@ object AynClocks {
         if (next != autoLevel) {
             // The level that held full speed is the one remembered: after a step back up, this one.
             if (late) gameKey?.let { k -> runCatching { MainActivityRuntime.prefs.edit().putInt(PREF_GAME + k, next).apply() } }
+            val shown = levelName(autoLevel)
             autoLevel = next
             setLevel(next)
+            // Named only when it crosses into another preset's range, so it isn't a notice every few seconds.
+            if (levelName(next) != shown) notice(next)
         }
         scheduleAuto()
     }

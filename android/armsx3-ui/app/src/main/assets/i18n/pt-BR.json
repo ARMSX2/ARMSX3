@@ -1731,5 +1731,9 @@
  "tvmode.desc": "Quando uma TV ou monitor é conectado, o ARMSX3 vai para ela e seus controles jogam lá. Desligado, a TV mostra a tela do portátil como de costume.",
  "tvmode.on": "Ligado",
  "tvmode.off": "Desligado",
- "underclock.unsupported": "Não suportado"
+ "underclock.unsupported": "Não suportado",
+ "underclock.notice": "Redução automática: %s",
+ "underclock.full": "Velocidade total",
+ "underclock.notices.label": "Avisos de clock",
+ "underclock.notices.desc": "Um aviso curto quando a redução automática muda de nível."
 }

@@ -1730,5 +1730,9 @@
  "tvmode.desc": "Khi cắm TV hoặc màn hình, ARMSX3 chuyển sang đó và tay cầm chơi ở đó. Khi tắt, TV hiển thị màn hình máy cầm tay như thường lệ.",
  "tvmode.on": "Bật",
  "tvmode.off": "Tắt",
- "underclock.unsupported": "Không hỗ trợ"
+ "underclock.unsupported": "Không hỗ trợ",
+ "underclock.notice": "Hạ xung tự động: %s",
+ "underclock.full": "Tốc độ đầy đủ",
+ "underclock.notices.label": "Thông báo hạ xung",
+ "underclock.notices.desc": "Thông báo ngắn khi hạ xung tự động chuyển mức."
 }

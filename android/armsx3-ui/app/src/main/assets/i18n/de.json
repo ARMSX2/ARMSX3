@@ -1730,5 +1730,9 @@
  "tvmode.desc": "Wenn ein Fernseher oder Monitor angeschlossen ist, wechselt ARMSX3 dorthin und deine Controller spielen dort. Ist er aus, zeigt der Fernseher wie gewohnt den Handheld-Bildschirm.",
  "tvmode.on": "An",
  "tvmode.off": "Aus",
- "underclock.unsupported": "Nicht unterstützt"
+ "underclock.unsupported": "Nicht unterstützt",
+ "underclock.notice": "Auto-Untertakten: %s",
+ "underclock.full": "Volle Geschwindigkeit",
+ "underclock.notices.label": "Untertakt-Hinweise",
+ "underclock.notices.desc": "Ein kurzer Hinweis, wenn Auto-Untertakten auf eine andere Stufe wechselt."
 }

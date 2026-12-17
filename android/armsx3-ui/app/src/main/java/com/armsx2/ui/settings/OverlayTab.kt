@@ -238,6 +238,15 @@ fun OverlayTab(state: MutableState<Settings>) {
             com.armsx2.runtime.MainActivityRuntime.prefs.edit { putBoolean("ui.hotkeyToasts", it) }
         }
         SettingsDivider()
+        // Auto underclock's level changes (AynClocks); only where the clocks can be set.
+        if (com.armsx2.runtime.AynClocks.supported) {
+            ToggleRow(
+                str("underclock.notices.label"),
+                com.armsx2.runtime.AynClocks.notices.value,
+                description = str("underclock.notices.desc"),
+            ) { com.armsx2.runtime.AynClocks.setNotices(it) }
+            SettingsDivider()
+        }
         // Device temperatures on the perf overlay. Android exposes no supported API for SoC
         // temperatures, so these come from the thermal sysfs, whose zone naming and units are
         // vendor-specific -- a device with no readable zone simply shows nothing here.

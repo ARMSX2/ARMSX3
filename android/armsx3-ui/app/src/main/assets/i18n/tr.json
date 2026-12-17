@@ -1730,5 +1730,9 @@
  "tvmode.desc": "Bir TV veya monitör bağlanınca ARMSX3 ona geçer ve kontrolcülerin orada oynar. Kapalıyken TV her zamanki gibi el konsolu ekranını gösterir.",
  "tvmode.on": "Açık",
  "tvmode.off": "Kapalı",
- "underclock.unsupported": "Desteklenmiyor"
+ "underclock.unsupported": "Desteklenmiyor",
+ "underclock.notice": "Otomatik hız düşürme: %s",
+ "underclock.full": "Tam hız",
+ "underclock.notices.label": "Hız düşürme bildirimleri",
+ "underclock.notices.desc": "Otomatik hız düşürme başka bir seviyeye geçince kısa bir bildirim."
 }

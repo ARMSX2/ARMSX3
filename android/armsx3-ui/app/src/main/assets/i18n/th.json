@@ -1730,5 +1730,9 @@
  "tvmode.desc": "เมื่อต่อทีวีหรือจอภาพ ARMSX3 จะย้ายไปที่นั่นและคอนโทรลเลอร์เล่นบนจอนั้น เมื่อปิด ทีวีจะแสดงหน้าจอเครื่องพกพาตามปกติ",
  "tvmode.on": "เปิด",
  "tvmode.off": "ปิด",
- "underclock.unsupported": "ไม่รองรับ"
+ "underclock.unsupported": "ไม่รองรับ",
+ "underclock.notice": "ลดความถี่อัตโนมัติ: %s",
+ "underclock.full": "เต็มความเร็ว",
+ "underclock.notices.label": "การแจ้งเตือนลดความถี่",
+ "underclock.notices.desc": "แจ้งเตือนสั้นๆ เมื่อการลดความถี่อัตโนมัติเปลี่ยนระดับ"
 }

@@ -1730,5 +1730,9 @@
  "tvmode.desc": "وقتی تلویزیون یا مانیتور وصل شود، ARMSX3 به آن منتقل می‌شود و دسته‌ها آنجا بازی می‌کنند. وقتی خاموش است، تلویزیون مثل همیشه صفحه دستگاه دستی را نشان می‌دهد.",
  "tvmode.on": "روشن",
  "tvmode.off": "خاموش",
- "underclock.unsupported": "پشتیبانی نمی‌شود"
+ "underclock.unsupported": "پشتیبانی نمی‌شود",
+ "underclock.notice": "کاهش فرکانس خودکار: %s",
+ "underclock.full": "سرعت کامل",
+ "underclock.notices.label": "اعلان‌های کاهش فرکانس",
+ "underclock.notices.desc": "اعلانی کوتاه وقتی کاهش فرکانس خودکار به سطح دیگری می‌رود."
 }

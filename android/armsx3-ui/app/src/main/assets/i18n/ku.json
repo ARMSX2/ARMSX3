@@ -1730,5 +1730,9 @@
  "tvmode.desc": "Dema TV an monîtorek tê girêdan, ARMSX3 diçe ser wê û kontrolkerên te li wir dilîzin. Dema girtî be, TV wekî her car ekrana cîhaza destî nîşan dide.",
  "tvmode.on": "Vekirî",
  "tvmode.off": "Girtî",
- "underclock.unsupported": "Nayê piştgirîkirin"
+ "underclock.unsupported": "Nayê piştgirîkirin",
+ "underclock.notice": "Kêmkirina frekansê ya otomatîk: %s",
+ "underclock.full": "Leza tevahî",
+ "underclock.notices.label": "Agahdariyên frekansê",
+ "underclock.notices.desc": "Agahdariyek kurt dema kêmkirina otomatîk diçe astekî din."
 }
