@@ -118,7 +118,24 @@ namespace rsx
 				fmt::throw_exception("requested memory data state for command not found in memory_data_map");
 
 			const auto& data_block = it_data->first;
-			std::memcpy(vm::base(get_address(get_current_renderer()->find_context(context_id), memblock.offset, memblock.location)), data_block.data.data(), data_block.data.size());
+			rsx::context* const ctx = get_current_renderer()->find_context(context_id);
+			const u32 addr = get_address(ctx, memblock.offset, memblock.location);
+
+			// ARMSX3: drop what the GPU holds for this range before writing it, without reading it
+			// back. The captured bytes replace the range either way, so a readback is wasted work;
+			// worse, a write into a protected surface made this replay thread flush it and wait on
+			// its DMA fence, which nothing submitted while the RSX thread sat idle at the FIFO stop:
+			// the wait timed out and the GPU was reported lost (Arkham City BLUS30538, 20:41
+			// capture, every replay).
+			if (!data_block.data.empty())
+			{
+				if (auto backend = get_current_renderer()->renderer())
+				{
+					backend->on_invalidate_memory_range(ctx, utils::address_range32::start_length(addr, ::size32(data_block.data)), rsx::invalidation_cause::unmap);
+				}
+			}
+
+			std::memcpy(vm::base(addr), data_block.data.data(), data_block.data.size());
 		}
 
 		if (replay_cmd.display_buffer_state != 0 && replay_cmd.display_buffer_state != cs.display_buffer_hash)
@@ -176,6 +193,71 @@ namespace rsx
 	void rsx_replay_thread::cpu_task()
 	{
 		be_t<u32> context_id = allocate_context();
+
+		// ARMSX3: show the image the frame drew, whichever display buffer its flip names. A capture
+		// holds one frame, but the game's flip can name a buffer drawn in an earlier frame (Arkham
+		// City draws into 0x4a0000 and its flip shows 0x840000, last frame's buffer); in the replay
+		// that buffer was never drawn, so the screen stayed black. The colour target the frame
+		// writes last is its finished image: when it is one of the display buffers, every display
+		// buffer is pointed at it, so any flip of this frame shows it.
+		{
+			u32 final_target = umax;
+			u32 reg = 0, remaining = 0;
+			bool increment = true;
+
+			for (const auto& rc : frame->replay_commands)
+			{
+				if (remaining == 0)
+				{
+					const u32 header = rc.rsx_command.first;
+					if ((header & RSX_METHOD_NON_METHOD_CMD_MASK) && (header & RSX_METHOD_NON_INCREMENT_CMD_MASK) != RSX_METHOD_NON_INCREMENT_CMD)
+					{
+						continue; // jumps, calls and returns carry no method arguments
+					}
+
+					remaining = (header >> 18) & 0x7ff;
+					reg = (header & 0xfffc) >> 2;
+					increment = (header & RSX_METHOD_NON_INCREMENT_CMD_MASK) != RSX_METHOD_NON_INCREMENT_CMD;
+
+					if (remaining == 0)
+					{
+						continue;
+					}
+				}
+
+				if (reg == NV4097_SET_SURFACE_COLOR_AOFFSET)
+				{
+					final_target = rc.rsx_command.second;
+				}
+
+				remaining--;
+				if (increment)
+				{
+					reg++;
+				}
+			}
+
+			for (auto& [state, hash] : frame->display_buffers_map)
+			{
+				auto& db = const_cast<frame_capture_data::display_buffers_state&>(state);
+				const u32 count = std::min<u32>(db.count, ::size32(db.buffers));
+				const bool drawn_into_one = std::any_of(db.buffers.begin(), db.buffers.begin() + count, [&](const auto& b) { return b.offset == final_target; });
+
+				if (!drawn_into_one)
+				{
+					continue;
+				}
+
+				for (u32 i = 0; i < count; ++i)
+				{
+					if (db.buffers[i].offset != final_target)
+					{
+						rsx_log.notice("Capture replay: display buffer %u shows the frame's image at 0x%x (was 0x%x)", i, final_target, db.buffers[i].offset);
+						db.buffers[i].offset = final_target;
+					}
+				}
+			}
+		}
 
 		auto fifo_stops = alloc_write_fifo(context_id);
 
