@@ -556,9 +556,18 @@ std::string VertexProgramDecompiler::Decompile()
 		}
 
 		AddCode(fmt::format("int jump_position = %u;", jump_position));
+		// The guest's branches become a jump loop. A loop whose exit test never passes on the
+		// host (it can when a value the guest relies on differs, e.g. a NaN or a boolean the
+		// capture or the game left unset) runs forever on the GPU: the driver kills the device
+		// (Ratchet ToD on Turnip, GitHub #394 captures, VK_ERROR_DEVICE_LOST every time). A cap
+		// far above any real loop turns that hang into one wrong vertex: a vertex that reaches
+		// it keeps what it has written so far.
+		AddCode("uint _vp_jumps = 0u;");
 		AddCode("while (true)");
 		AddCode("{");
 		m_cur_instr->open_scopes++;
+
+		AddCode("if (++_vp_jumps > 4096u) break;");
 
 		AddCode("if (jump_position <= 0)");
 		AddCode("{");
