@@ -1056,31 +1056,9 @@ private fun OnScreenCard(state: EmulationMenuUiState, viewModel: EmulationMenuVi
             com.armsx2.ui.InGameOverlay.setOsdMode(osdModes[next])
         }
         Spacer(Modifier.height(6.dp))
-        // Underclocking (AynClocks): the setting in use now, the TV's while ARMSX3 is on a TV.
-        // Without the firmware's clock service it shows Not supported, and pressing it says why.
-        if (!com.armsx2.runtime.AynClocks.supported) {
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            val why = str("underclock.unavailable")
-            MenuCycleRow(title = str("underclock.mode.label"), valueLabel = str("underclock.unsupported")) { _ ->
-                android.widget.Toast.makeText(ctx, why, android.widget.Toast.LENGTH_LONG).show()
-            }
-            Spacer(Modifier.height(6.dp))
-        } else {
-            val clockModes = listOf(
-                str("underclock.off"), str("underclock.light"), str("underclock.medium"),
-                str("underclock.strong"), str("underclock.auto"),
-            )
-            val onTv = com.armsx2.runtime.TvMode.active.value || com.armsx2.runtime.TvMode.appOnTv
-            val clockMode = if (onTv) com.armsx2.runtime.AynClocks.tvMode.intValue else com.armsx2.runtime.AynClocks.mode.intValue
-            MenuCycleRow(
-                title = if (onTv) str("underclock.tvMode.label") else str("underclock.mode.label"),
-                valueLabel = clockModes[clockMode],
-            ) { step ->
-                val n = clockModes.size
-                val next = ((clockMode + step) % n + n) % n
-                if (onTv) com.armsx2.runtime.AynClocks.setTvMode(next) else com.armsx2.runtime.AynClocks.setMode(next)
-            }
-            Spacer(Modifier.height(6.dp))
+        // Underclocking's notices are on-screen messages, so their switch stays here; the setting
+        // itself is in Performance, above frame generation.
+        if (com.armsx2.runtime.AynClocks.supported) {
             MenuSwitchRow(
                 str("underclock.notices.label"),
                 com.armsx2.runtime.AynClocks.notices.value,
@@ -1619,6 +1597,8 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
     // Removed: PS2 wait-loop detection.
     // The PS3's processors, not the PS2's. EE/IOP/VU0/VU1/Fastmem are PCSX2
     // recompiler toggles for silicon that does not exist here.
+    // Underclocking, above frame generation (both change how the game runs on this device).
+    UnderclockCard()
     // Frame generation first: it is the one setting here that changes the framerate rather than
     // how fast the emulator runs. ZeroFG's card is in every build; the experimental one only in the github build.
     ZeroFgCard(settings, viewModel)
