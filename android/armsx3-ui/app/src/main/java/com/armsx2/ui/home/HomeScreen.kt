@@ -542,24 +542,6 @@ fun HomeScreen(
                                 onScreensaverDelay = { screensaverDelay = true },
                                 onExitApp = { showExitConfirm = true },
                             )
-                            if (showExitConfirm) {
-                                AlertDialog(
-                                    onDismissRequest = { showExitConfirm = false },
-                                    title = { Text(str("games.exit.title")) },
-                                    text = { Text(str("games.exit.message")) },
-                                    confirmButton = {
-                                        TextButton(onClick = {
-                                            showExitConfirm = false
-                                            MainActivityRuntime.exitApp()
-                                        }) { Text(str("games.toolbar.exit")) }
-                                    },
-                                    dismissButton = {
-                                        TextButton(onClick = { showExitConfirm = false }) {
-                                            Text(str("action.cancel"))
-                                        }
-                                    },
-                                )
-                            }
                         }
                     },
                     horizontalPadding = 0.dp,
@@ -897,6 +879,23 @@ fun HomeScreen(
         // well would draw it twice, and a per-screen host is what made it invisible from
         // Settings (a nav destination that unmounts this screen).
     }
+    }
+
+    // Exit ARMSX3?, from the library's menu. An overlay for the reason below: as an AlertDialog a
+    // controller could not reach Cancel or Exit.
+    if (showExitConfirm) {
+        com.armsx2.ui.common.ConfirmOverlay(
+            title = str("games.exit.title"),
+            message = str("games.exit.message"),
+            confirmLabel = str("games.toolbar.exit"),
+            destructive = true,
+            idPrefix = "exit-app",
+            onConfirm = {
+                showExitConfirm = false
+                MainActivityRuntime.exitApp()
+            },
+            onDismiss = { showExitConfirm = false },
+        )
     }
 
     // Sits outside the grid so it draws over the whole library. Not an AlertDialog — a Compose

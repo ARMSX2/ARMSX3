@@ -144,6 +144,7 @@ fun NavigationDrawer(
             }
         }
     }
+    val exitConfirm = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visibleState = scrimState,
@@ -173,37 +174,34 @@ fun NavigationDrawer(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
                 shadowElevation = 18.dp,
             ) {
-                DrawerContent(selected, onNavigate, onDismiss)
+                DrawerContent(selected, onNavigate, onDismiss, onExit = { exitConfirm.value = true })
             }
+        }
+        // Exit keeps its confirmation: quitting mid-session without one loses whatever is not
+        // saved. Drawn over the whole screen rather than inside the drawer, and an overlay rather
+        // than an AlertDialog, whose window a controller could not reach (no way to pick Cancel or
+        // Exit).
+        if (exitConfirm.value) {
+            com.armsx2.ui.common.ConfirmOverlay(
+                title = str("games.exit.title"),
+                message = str("games.exit.message"),
+                confirmLabel = str("games.toolbar.exit"),
+                destructive = true,
+                idPrefix = "drawer-exit",
+                onConfirm = {
+                    exitConfirm.value = false
+                    MainActivityRuntime.exitApp()
+                },
+                onDismiss = { exitConfirm.value = false },
+            )
         }
     }
 }
 
 @Composable
-private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, onDismiss: () -> Unit) {
+private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, onDismiss: () -> Unit, onExit: () -> Unit) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val context = LocalContext.current
-    // Exit moved here from the library overflow menu; it keeps its confirmation, which is the whole
-    // point of the row — quitting mid-session without one loses whatever is not saved.
-    val exitConfirm = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    if (exitConfirm.value) {
-        com.armsx2.ui.common.AlertDialog(
-            onDismissRequest = { exitConfirm.value = false },
-            title = { androidx.compose.material3.Text(str("games.exit.title")) },
-            text = { androidx.compose.material3.Text(str("games.exit.message")) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    exitConfirm.value = false
-                    MainActivityRuntime.exitApp()
-                }) { androidx.compose.material3.Text(str("games.toolbar.exit")) }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { exitConfirm.value = false }) {
-                    androidx.compose.material3.Text(str("action.cancel"))
-                }
-            },
-        )
-    }
     // Intuitive glyphs that read as what they do — matching the in-game overlay's emoji-icon style
     // (the old box-drawing characters like ▦ ◉ ⌁ ✦ were unclear per tester feedback).
     val primary = listOf(
@@ -282,7 +280,7 @@ private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, on
     // GitHub links, where nobody would think to look for "quit".
     val session = listOf(
         DrawerItem("games.toolbar.exit", "⏻", iconRes = com.armsx2.R.drawable.ic_power,
-            iconTint = ExitRed, onAction = { exitConfirm.value = true }),
+            iconTint = ExitRed, onAction = onExit),
     )
 
     Column(
