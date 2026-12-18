@@ -259,25 +259,35 @@ fun UpdaterEntry() {
  * ONLY if a newer release exists — no "up to date" popup, no noise on every boot. Reuses the exact
  * check/download/install path as the manual button.
  */
-private var launchCheckDone = false
+/**
+ * The launch check, once per run and outside any window: TV mode opens ARMSX3 anew on the TV (and
+ * again back on the handheld) and closes the window it started in, which would cancel a check
+ * running in that window's composition, and a check in each new window would offer the update
+ * again. The offer shows in whichever window is up. From ARMSX2.
+ */
+private object LaunchCheck {
+    var started = false
+    val state = mutableStateOf<UpdateState>(UpdateState.Idle)
+    val scope = kotlinx.coroutines.MainScope()
+}
 
 @Composable
 fun AutoUpdateGate() {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    var state by LaunchCheck.state
     val checkFailedPrefix = str("update.checkFailed")
     val downloadFailedPrefix = str("update.downloadFailed")
 
     LaunchedEffect(Unit) {
-        // Once per run: TV mode opens ARMSX3 anew on the TV (and again back on the handheld), and
-        // each new window would check and offer the update again. From ARMSX2.
-        if (launchCheckDone) return@LaunchedEffect
-        launchCheckDone = true
+        if (LaunchCheck.started) return@LaunchedEffect
+        LaunchCheck.started = true
         if (MainActivityRuntime.prefs.getBoolean("update.checkOnLaunch", false)) {
-            val result = checkForUpdate(checkFailedPrefix)
-            if (result is UpdateState.Available) state = result  // stay silent on up-to-date / errors
+            LaunchCheck.scope.launch {
+                val result = checkForUpdate(checkFailedPrefix)
+                if (result is UpdateState.Available) LaunchCheck.state.value = result  // stay silent on up-to-date / errors
+            }
         }
     }
 
