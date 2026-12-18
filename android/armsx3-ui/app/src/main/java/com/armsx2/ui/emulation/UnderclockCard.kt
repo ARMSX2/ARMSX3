@@ -18,6 +18,7 @@ internal fun UnderclockCard() {
     val title = str(if (onTv) "underclock.tvMode.label" else "underclock.mode.label")
     if (!AynClocks.supported) {
         val why = str("underclock.unavailable")
+        val unsupported = str("underclock.unsupported")
         SectionCard(title) {
             com.armsx2.ui.xmb.LocalXmbCollector.current?.let { c ->
                 com.armsx2.ui.xmb.XmbCollected(
@@ -26,8 +27,8 @@ internal fun UnderclockCard() {
                         key = "ingame.underclock",
                         title = title,
                         icon = c.icon,
-                        editor = com.armsx2.ui.xmb.XmbEditor.Choice(listOf(str("underclock.unsupported")), { 0 }) { },
-                        value = { str("underclock.unsupported") },
+                        editor = com.armsx2.ui.xmb.XmbEditor.Choice(listOf(unsupported), { 0 }) { },
+                        value = { unsupported },
                         description = why,
                     ),
                 )
