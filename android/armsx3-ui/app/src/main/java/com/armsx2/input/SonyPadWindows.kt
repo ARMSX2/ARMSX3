@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -22,15 +23,83 @@ import androidx.compose.ui.window.DialogWindowProvider
  * else.
  */
 object SonyPadWindows {
-    /** A dialog's window callback with the correction in front of it. */
-    private class Corrected(private val base: Window.Callback) : Window.Callback by base {
+    /**
+     * A dialog's window callback with the correction in front of it, and the D-pad made to work
+     * there. On the Odin 3 and handhelds like it the D-pad is a HAT axis, never a key, and the
+     * activity turns it into menu moves itself; a dialog never saw a D-pad press at all, so a
+     * controller could not reach any of its buttons. Here the HAT (and the left stick, pushed past
+     * half) becomes D-pad key presses for the dialog's own focus to follow, and pad input shows the
+     * focus ring as it does in the app's window. Cross confirms and Circle cancels through Android's
+     * own fallbacks (DPAD_CENTER and BACK).
+     */
+    private class Corrected(private val base: Window.Callback, private val window: Window) : Window.Callback by base {
+        private var heldX = 0
+        private var heldY = 0
+
+        /**
+         * The first pad press in a dialog still in touch mode (the pad's HAT never leaves it) only
+         * takes the dialog out of it: Compose's buttons cannot take focus in touch mode, which is
+         * why asking for focus as the dialog opened did nothing. [padEntered] then tells the dialog
+         * to put its focus on its first button, so the press shows where the selection is, as the
+         * app's own screens do. True when the press was spent that way.
+         */
+        private fun enterPadMode(): Boolean {
+            val decor = window.peekDecorView() ?: return false
+            if (!decor.isInTouchMode) return false
+            (compose(decor) ?: decor).requestFocusFromTouch()
+            padEntered.intValue++
+            return true
+        }
+
+        private fun compose(v: View): View? {
+            if (v.javaClass.name.endsWith("AndroidComposeView")) return v
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) compose(v.getChildAt(i))?.let { return it }
+            return null
+        }
+
+        private fun press(code: Int, source: MotionEvent) {
+            if (enterPadMode()) return
+            val now = android.os.SystemClock.uptimeMillis()
+            val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, 0, source.deviceId, 0, 0, InputDevice.SOURCE_DPAD)
+            base.dispatchKeyEvent(down)
+            base.dispatchKeyEvent(KeyEvent.changeAction(down, KeyEvent.ACTION_UP))
+        }
+
+        /** The direction an axis pair points, -1/0/1 each way, the HAT first. */
+        private fun direction(event: MotionEvent, axis: Int, stick: Int): Int {
+            val hat = event.getAxisValue(axis)
+            val v = if (hat != 0f) hat else event.getAxisValue(stick).takeIf { kotlin.math.abs(it) > 0.5f } ?: 0f
+            return if (v > 0.5f) 1 else if (v < -0.5f) -1 else 0
+        }
+
+        private fun dpad(event: MotionEvent): Boolean {
+            if (event.actionMasked != MotionEvent.ACTION_MOVE ||
+                !(event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.isFromSource(InputDevice.SOURCE_GAMEPAD))
+            ) return false
+            val x = direction(event, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_X)
+            val y = direction(event, MotionEvent.AXIS_HAT_Y, MotionEvent.AXIS_Y)
+            // Once per push, as a key press is.
+            if (x != heldX && x != 0) press(if (x > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT, event)
+            if (y != heldY && y != 0) press(if (y > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP, event)
+            heldX = x
+            heldY = y
+            return true
+        }
+
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            com.armsx2.ui.common.PadInput.onKey(event)
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+                (KeyEvent.isGamepadButton(event.keyCode) || event.keyCode in DPAD_KEYS) &&
+                event.keyCode != KeyEvent.KEYCODE_BUTTON_B && enterPadMode()
+            ) return true
             val fixed = SonyPadLayout.fixKey(event)
             if (fixed === event) return base.dispatchKeyEvent(event)
             return SonyPadLayout.dispatchFixed(fixed) { base.dispatchKeyEvent(it) }
         }
 
         override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+            com.armsx2.ui.common.PadInput.onMotion(event)
+            if (dpad(event)) return true
             val fixed = SonyPadLayout.fixMotion(event)
             if (fixed === event) return base.dispatchGenericMotionEvent(event)
             try {
@@ -60,10 +129,18 @@ object SonyPadWindows {
         }
     }
 
+    /** Counts the times a dialog left touch mode for the pad; a dialog re-places its focus on it. */
+    val padEntered = androidx.compose.runtime.mutableIntStateOf(0)
+
+    private val DPAD_KEYS = intArrayOf(
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
+        KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER,
+    )
+
     /** Corrects [window], a dialog's. Call it once the dialog is created; it goes with its window. */
     fun correct(window: Window?) {
         val base = window?.callback ?: return
-        if (base !is Corrected) window.callback = Corrected(base)
+        if (base !is Corrected) window.callback = Corrected(base, window)
     }
 
     /** Corrects the window [view] is in, unless that is the activity's own. Returns how to undo it. */
