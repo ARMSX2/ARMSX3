@@ -140,7 +140,30 @@ object SonyPadWindows {
     /** Corrects [window], a dialog's. Call it once the dialog is created; it goes with its window. */
     fun correct(window: Window?) {
         val base = window?.callback ?: return
-        if (base !is Corrected) window.callback = Corrected(base, window)
+        if (base !is Corrected) {
+            window.callback = Corrected(base, window)
+            synchronized(open) {
+                open.removeAll { it.get() == null }
+                open.add(java.lang.ref.WeakReference(window))
+            }
+        }
+    }
+
+    private val open = ArrayList<java.lang.ref.WeakReference<Window>>()
+
+    /**
+     * The newest dialog showing on [displayId], for TV mode: there the handheld's window has the
+     * input focus and hands every key on (TvRemoteActivity), so a dialog on the TV gets nothing
+     * unless it is sent there.
+     */
+    fun topDialog(displayId: Int): Window? = synchronized(open) {
+        open.removeAll { it.get() == null }
+        open.asReversed().firstNotNullOfOrNull { ref ->
+            ref.get()?.takeIf { w ->
+                val decor = w.peekDecorView()
+                decor != null && decor.isAttachedToWindow && decor.isShown && decor.display?.displayId == displayId
+            }
+        }
     }
 
     /** Corrects the window [view] is in, unless that is the activity's own. Returns how to undo it. */

@@ -76,14 +76,36 @@ class TvRemoteActivity : Activity() {
         }
     }
 
+    /** A dialog showing on the TV, which then gets the pads instead of the screen under it. */
+    private fun tvDialog(main: MainActivityRuntime): android.view.View? {
+        val id = main.window.decorView.display?.displayId ?: return null
+        return com.armsx2.input.SonyPadWindows.topDialog(id)?.peekDecorView()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val main = MainActivityRuntime.instance ?: return super.dispatchKeyEvent(event)
+        tvDialog(main)?.let { dialog ->
+            if (dialog.dispatchKeyEvent(event)) return true
+            // A key sent by hand gets none of Android's fallbacks: Cross presses (DPAD_CENTER) and
+            // Circle closes (BACK) as they do in a dialog that has the focus.
+            val fallback = when (event.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER
+                KeyEvent.KEYCODE_BUTTON_B -> KeyEvent.KEYCODE_BACK
+                else -> return true
+            }
+            dialog.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, fallback,
+                event.repeatCount, event.metaState, event.deviceId, 0, event.flags, event.source))
+            return true
+        }
         focusTv(main)
         return main.dispatchKeyEvent(event) || event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE
     }
 
-    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
-        MainActivityRuntime.instance?.dispatchGenericMotionEvent(event) ?: super.dispatchGenericMotionEvent(event)
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        val main = MainActivityRuntime.instance ?: return super.dispatchGenericMotionEvent(event)
+        tvDialog(main)?.let { it.dispatchGenericMotionEvent(event); return true }
+        return main.dispatchGenericMotionEvent(event)
+    }
 
     companion object {
         @Volatile var current: TvRemoteActivity? = null

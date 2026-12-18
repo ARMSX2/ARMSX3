@@ -259,6 +259,8 @@ fun UpdaterEntry() {
  * ONLY if a newer release exists — no "up to date" popup, no noise on every boot. Reuses the exact
  * check/download/install path as the manual button.
  */
+private var launchCheckDone = false
+
 @Composable
 fun AutoUpdateGate() {
     val context = LocalContext.current
@@ -269,6 +271,10 @@ fun AutoUpdateGate() {
     val downloadFailedPrefix = str("update.downloadFailed")
 
     LaunchedEffect(Unit) {
+        // Once per run: TV mode opens ARMSX3 anew on the TV (and again back on the handheld), and
+        // each new window would check and offer the update again. From ARMSX2.
+        if (launchCheckDone) return@LaunchedEffect
+        launchCheckDone = true
         if (MainActivityRuntime.prefs.getBoolean("update.checkOnLaunch", false)) {
             val result = checkForUpdate(checkFailedPrefix)
             if (result is UpdateState.Available) state = result  // stay silent on up-to-date / errors
