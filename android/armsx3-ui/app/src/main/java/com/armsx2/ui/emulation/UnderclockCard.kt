@@ -10,34 +10,15 @@ import com.armsx2.runtime.TvMode
 /**
  * Underclocking in the pause menu's Performance tab and the in-game XMB, above frame generation,
  * laid out as the frame generation card is. It sets the setting in use now: the TV's while ARMSX3
- * is on a TV, the handheld's otherwise. Without the firmware's clock service it says why instead.
+ * is on a TV, the handheld's otherwise. Not shown at all without the firmware's clock service.
  */
 @Composable
 internal fun UnderclockCard() {
     val onTv = TvMode.active.value || TvMode.appOnTv
     val title = str(if (onTv) "underclock.tvMode.label" else "underclock.mode.label")
-    if (!AynClocks.supported) {
-        val why = str("underclock.unavailable")
-        val unsupported = str("underclock.unsupported")
-        SectionCard(title) {
-            com.armsx2.ui.xmb.LocalXmbCollector.current?.let { c ->
-                com.armsx2.ui.xmb.XmbCollected(
-                    c,
-                    com.armsx2.ui.xmb.XmbNode.Setting(
-                        key = "ingame.underclock",
-                        title = title,
-                        icon = c.icon,
-                        editor = com.armsx2.ui.xmb.XmbEditor.Choice(listOf(unsupported), { 0 }) { },
-                        value = { unsupported },
-                        description = why,
-                    ),
-                )
-                return@SectionCard
-            }
-            Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        return
-    }
+    // Only where the firmware's clock service is: elsewhere the card is left out, as a greyed row
+    // here reads as unpressable and hides its reason. The Underclocking page still says why.
+    if (!AynClocks.supported) return
     val options = listOf(
         str("underclock.off"), str("underclock.light"), str("underclock.medium"),
         str("underclock.strong"), str("underclock.auto"),
