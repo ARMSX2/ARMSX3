@@ -244,7 +244,7 @@ private fun xmbSystemIcons(): (XmbNode) -> XmbIcon? {
         put(sound, "app.menuSfx", "app.menuSfx.volume", "app.menuSfx.choose", "app.menuSfx.reset")
         put(trophy, "app.trophySound", "app.trophySound.volume", "app.trophySound.choose", "app.trophySound.clear", "app.trophySound.test")
         put(power, "app.batteryWarnings")
-        put(display, "secondScreen.label", "secondScreen.moveOsd", "app.launcherRotation")
+        put(display, "tvmode.label", "secondScreen.label", "secondScreen.moveOsd", "app.launcherRotation")
         put(security, "app.blockHome", "app.resetAll", "app.reset")
         put(logo, "app.bootLogo", "app.bootLogo.choose", "app.bootLogo.reset")
         put(words, "app.language", "app.keyboard.systemIme")
@@ -856,8 +856,6 @@ internal fun underclockFolder(
     val modeDesc = str("underclock.mode.desc")
     val tvModeLabel = str("underclock.tvMode.label")
     val tvModeDesc = str("underclock.tvMode.desc")
-    val tvLabel = str("tvmode.label")
-    val tvDesc = str("tvmode.desc")
     val unavailable = str("underclock.unavailable")
     val unsupported = str("underclock.unsupported")
     val noticesLabel = str("underclock.notices.label")
@@ -891,13 +889,6 @@ internal fun underclockFolder(
                 add(XmbNode.Panel("underclock.mode", modeLabel, power, unsupported) { _ -> XmbTextPanel(paragraphsOf(unavailable)) })
                 add(XmbNode.Panel("underclock.tvMode", tvModeLabel, power, unsupported) { _ -> XmbTextPanel(paragraphsOf(unavailable)) })
             }
-            add(XmbNode.Setting(
-                "tvmode", tvLabel, power,
-                XmbEditor.Toggle({ com.armsx2.runtime.TvMode.enabled.value }) { com.armsx2.runtime.TvMode.setEnabled(it) },
-                { if (com.armsx2.runtime.TvMode.enabled.value) tvOn else tvOff },
-                description = tvDesc,
-                changed = { !com.armsx2.runtime.TvMode.enabled.value },
-            ))
             add(XmbNode.Panel("underclock.about", title, power) { _ -> XmbTextPanel(paragraphsOf("$body\n\n$note")) })
             add(XmbNode.Action("underclock.open", openLabel, power) {
                 com.armsx2.navigation.openExternalUrl(context, com.armsx2.ui.underclock.CLUSTERTUNE_URL)

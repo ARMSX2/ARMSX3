@@ -749,6 +749,16 @@ private fun AppTabRest() {
             onChange = { com.armsx2.ui.ScreenPinning.set(it) },
         )
 
+        // TV mode (on by default): with it off a TV or monitor just mirrors the handheld, or shows
+        // the second-screen panel below. Next to that panel's switch, as both decide what an
+        // external display shows; it was on the Underclocking page before.
+        ToggleRow(
+            label = str("tvmode.label"),
+            value = com.armsx2.runtime.TvMode.enabled.value,
+            description = str("tvmode.desc"),
+            onChange = { com.armsx2.runtime.TvMode.setEnabled(it) },
+        )
+
         ToggleRow(
             label = str("secondScreen.label"),
             value = com.armsx2.SecondScreen.enabled.value,
