@@ -162,7 +162,7 @@ private fun ReleaseContributors(people: List<News.Contributor>) {
  * nobody scrolled to. Until then the space is held at the picture's own shape.
  */
 @Composable
-private fun NotePicture(image: News.Block.Image, modifier: Modifier = Modifier) {
+internal fun NotePicture(image: News.Block.Image, modifier: Modifier = Modifier) {
     var near by remember(image.url) { mutableStateOf(false) }
 
     Box(

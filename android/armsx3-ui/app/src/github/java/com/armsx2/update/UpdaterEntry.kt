@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import com.armsx2.ui.common.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -222,12 +227,7 @@ fun UpdaterEntry() {
             onDismissRequest = { state = UpdateState.Idle },
             title = { Text("${str("update.available")}  ${avail.version}") },
             text = {
-                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    Text(
-                        readableNotes(avail.notes).ifBlank { str("update.notesUnavailable") },
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
+                UpdateNotes(avail.notes, 320.dp)
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -321,9 +321,7 @@ fun AutoUpdateGate() {
             },
             text = {
                 when (val cur = state) {
-                    is UpdateState.Available -> Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                        Text(readableNotes(cur.notes).ifBlank { str("update.notesUnavailable") }, style = MaterialTheme.typography.bodySmall)
-                    }
+                    is UpdateState.Available -> UpdateNotes(cur.notes, 380.dp)
                     is UpdateState.Downloading -> Column {
                         Text("${cur.pct}%", style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(6.dp))
@@ -613,3 +611,46 @@ internal fun readableNotes(raw: String): String = raw
     .replace(Regex("[ \\t]+\\n"), "\n")
     .replace(Regex("\\n{3,}"), "\n\n")
     .trim()
+
+/**
+ * The release notes in an update offer as the News page shows them: text, and the pictures in
+ * them. A controller reaches them with Up from the buttons and scrolls them with Up and Down;
+ * Down at their end goes back to the buttons. From ARMSX2.
+ */
+@Composable
+private fun UpdateNotes(notes: String, maxHeight: androidx.compose.ui.unit.Dp) {
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val blocks = remember(notes) { com.armsx2.News.blocksFrom(notes) }
+    val none = str("update.notesUnavailable")
+    Column(
+        Modifier
+            .heightIn(max = maxHeight)
+            .onKeyEvent { e ->
+                if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onKeyEvent false
+                val step = when (e.key) {
+                    androidx.compose.ui.input.key.Key.DirectionDown -> 1
+                    androidx.compose.ui.input.key.Key.DirectionUp -> -1
+                    else -> return@onKeyEvent false
+                }
+                if ((step > 0 && !scroll.canScrollForward) || (step < 0 && !scroll.canScrollBackward)) return@onKeyEvent false
+                scope.launch { scroll.animateScrollBy(step * 240f) }
+                true
+            }
+            .focusable()
+            .verticalScroll(scroll),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (blocks.isEmpty()) {
+            Text(readableNotes(notes).ifBlank { none }, style = MaterialTheme.typography.bodySmall)
+        }
+        blocks.forEach { block ->
+            when (block) {
+                is com.armsx2.News.Block.Text -> readableNotes(block.text).takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall)
+                }
+                is com.armsx2.News.Block.Image -> com.armsx2.ui.news.NotePicture(block)
+            }
+        }
+    }
+}
