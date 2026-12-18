@@ -101,7 +101,17 @@ fun XmbHome(
 
     val columns = xmbHomeColumns(state, viewModel, controller, onGameMenu)
     var bootT by remember { mutableFloatStateOf(if (XmbMode.booting.value) 0f else XmbBootTimeline.END) }
-    val reveal = if (XmbMode.booting.value) XmbBootTimeline.reveal(bootT) else 1f
+    // An update found at launch is offered before the boot, which waits for the answer and then
+    // plays from the start, as in ARMSX2's PS2 Mode. The check takes a moment, so a boot already
+    // under way stops, and its sound with it.
+    val bootHeld = XmbMode.booting.value && controller.panel?.key == "update.offer"
+    LaunchedEffect(bootHeld) {
+        if (bootHeld) {
+            bootT = 0f
+            XmbBootMusic.release()
+        }
+    }
+    val reveal = if (XmbMode.booting.value && !bootHeld) XmbBootTimeline.reveal(bootT) else 1f
 
     Box(Modifier.fillMaxSize()) {
         XmbView(
@@ -111,7 +121,7 @@ fun XmbHome(
             backdrop = { XmbGameBackdrop(it) },
         )
         XmbSnd0Preview(controller)
-        if (XmbMode.booting.value) {
+        if (XmbMode.booting.value && !bootHeld) {
             XmbBoot(
                 onProgress = { bootT = it },
                 onFinished = {
