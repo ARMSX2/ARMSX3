@@ -1738,5 +1738,6 @@
  "tvmode.heat": "设备过热，Android 已关闭电视画面。游戏在这里继续，设备冷却后 ARMSX3 会回到电视上。",
  "underclock.turboNote": "降频已开启，因此 Turbo 会让 GPU 始终保持在降低后的最高频率，即使游戏需求较低也不降下来。比只开 Turbo 凉快，比只开降频热。",
  "underclock.sustainedNote": "降频也已开启：以较低的上限为准。",
- "underclock.turboOnNote": "GPU Turbo 已开启，因此 GPU 会始终保持在降低后的最高频率，即使游戏需求较低也不降下来。比只开 Turbo 凉快，比只开降频热。"
+ "underclock.turboOnNote": "GPU Turbo 已开启，因此 GPU 会始终保持在降低后的最高频率，即使游戏需求较低也不降下来。比只开 Turbo 凉快，比只开降频热。",
+ "tvmode.playHere": "在此屏幕上游玩"
 }

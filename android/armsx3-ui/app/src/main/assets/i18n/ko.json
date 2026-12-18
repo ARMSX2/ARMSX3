@@ -1738,5 +1738,6 @@
  "tvmode.heat": "기기가 너무 뜨거워 Android가 TV를 껐습니다. 게임은 여기서 계속되며, 식으면 ARMSX3가 TV로 돌아갑니다.",
  "underclock.turboNote": "언더클럭이 켜져 있어 Turbo는 게임이 덜 필요로 할 때도 GPU를 낮춘 최고 클럭에 계속 고정합니다. Turbo만 켤 때보다 시원하고, 언더클럭만 켤 때보다 뜨겁습니다.",
  "underclock.sustainedNote": "언더클럭도 켜져 있습니다. 더 낮은 제한이 적용됩니다.",
- "underclock.turboOnNote": "GPU Turbo가 켜져 있어 GPU는 게임이 덜 필요로 할 때도 낮춘 최고 클럭에 계속 머뭅니다. Turbo만 켤 때보다 시원하고, 언더클럭만 켤 때보다 뜨겁습니다."
+ "underclock.turboOnNote": "GPU Turbo가 켜져 있어 GPU는 게임이 덜 필요로 할 때도 낮춘 최고 클럭에 계속 머뭅니다. Turbo만 켤 때보다 시원하고, 언더클럭만 켤 때보다 뜨겁습니다.",
+ "tvmode.playHere": "이 화면에서 플레이"
 }

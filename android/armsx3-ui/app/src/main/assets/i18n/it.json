@@ -1738,5 +1738,6 @@
  "tvmode.heat": "Android ha spento la TV perché il dispositivo è troppo caldo. Si continua a giocare qui e ARMSX3 torna sulla TV appena si raffredda.",
  "underclock.turboNote": "Il downclock è attivo, quindi Turbo tiene sempre la GPU alla sua frequenza massima ridotta invece di lasciarla rallentare quando il gioco chiede meno. Più fresco del solo Turbo, più caldo del solo downclock.",
  "underclock.sustainedNote": "Anche il downclock è attivo: vale il limite più basso.",
- "underclock.turboOnNote": "GPU Turbo è attivo, quindi la GPU resta sempre alla sua frequenza massima ridotta invece di rallentare quando il gioco chiede meno. Più fresco del solo Turbo, più caldo del solo downclock."
+ "underclock.turboOnNote": "GPU Turbo è attivo, quindi la GPU resta sempre alla sua frequenza massima ridotta invece di rallentare quando il gioco chiede meno. Più fresco del solo Turbo, più caldo del solo downclock.",
+ "tvmode.playHere": "Gioca su questo schermo"
 }

@@ -1738,5 +1738,6 @@
  "tvmode.heat": "本体が熱くなりすぎたため、Android が TV をオフにしました。プレイはこちらで続き、冷えたら ARMSX3 は TV に戻ります。",
  "underclock.turboNote": "アンダークロックがオンのため、Turbo はゲームの負荷が軽いときも GPU を下げた上限クロックに常に固定します。Turbo だけより涼しく、アンダークロックだけより熱くなります。",
  "underclock.sustainedNote": "アンダークロックもオンです。低いほうの制限が適用されます。",
- "underclock.turboOnNote": "GPU Turbo がオンのため、GPU はゲームの負荷が軽いときも下げた上限クロックのままになります。Turbo だけより涼しく、アンダークロックだけより熱くなります。"
+ "underclock.turboOnNote": "GPU Turbo がオンのため、GPU はゲームの負荷が軽いときも下げた上限クロックのままになります。Turbo だけより涼しく、アンダークロックだけより熱くなります。",
+ "tvmode.playHere": "この画面でプレイ"
 }

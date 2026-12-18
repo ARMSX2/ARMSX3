@@ -1738,5 +1738,6 @@
  "tvmode.heat": "Android mematikan TV karena perangkat terlalu panas. Permainan berlanjut di sini, dan ARMSX3 kembali ke TV setelah dingin.",
  "underclock.turboNote": "Underclock aktif, jadi Turbo menahan GPU terus di kecepatan puncak yang diturunkan alih-alih membiarkannya melambat saat game butuh lebih sedikit. Lebih dingin dari Turbo saja, lebih panas dari underclock saja.",
  "underclock.sustainedNote": "Underclock juga aktif: batas yang lebih rendah yang berlaku.",
- "underclock.turboOnNote": "GPU Turbo aktif, jadi GPU terus di kecepatan puncak yang diturunkan alih-alih melambat saat game butuh lebih sedikit. Lebih dingin dari Turbo saja, lebih panas dari underclock saja."
+ "underclock.turboOnNote": "GPU Turbo aktif, jadi GPU terus di kecepatan puncak yang diturunkan alih-alih melambat saat game butuh lebih sedikit. Lebih dingin dari Turbo saja, lebih panas dari underclock saja.",
+ "tvmode.playHere": "Main di layar ini"
 }

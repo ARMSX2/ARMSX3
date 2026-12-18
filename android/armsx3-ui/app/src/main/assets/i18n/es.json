@@ -1738,5 +1738,6 @@
  "tvmode.heat": "Android apagó la TV porque el dispositivo está demasiado caliente. Se sigue jugando aquí y ARMSX3 vuelve a la TV cuando se enfríe.",
  "underclock.turboNote": "La bajada de frecuencias está activa, así que Turbo mantiene la GPU siempre en su máximo reducido en lugar de dejarla bajar cuando el juego necesita menos. Más fresco que solo Turbo, más caliente que solo bajar frecuencias.",
  "underclock.sustainedNote": "La bajada de frecuencias también está activa: se aplica el límite más bajo.",
- "underclock.turboOnNote": "GPU Turbo está activo, así que la GPU se queda siempre en su máximo reducido en lugar de bajar cuando el juego necesita menos. Más fresco que solo Turbo, más caliente que solo bajar frecuencias."
+ "underclock.turboOnNote": "GPU Turbo está activo, así que la GPU se queda siempre en su máximo reducido en lugar de bajar cuando el juego necesita menos. Más fresco que solo Turbo, más caliente que solo bajar frecuencias.",
+ "tvmode.playHere": "Jugar en esta pantalla"
 }

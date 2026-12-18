@@ -203,9 +203,45 @@ object TvMode {
 
     private fun tvDisplay(context: Context): Display? {
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager ?: return null
-        return runCatching { dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION) }
-            .getOrNull()
-            ?.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY && it.state != Display.STATE_OFF }
+        val all = runCatching { dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION) }.getOrNull() ?: return null
+        val tv = all.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY && it.state != Display.STATE_OFF && isRealScreen(it) }
+        val seen = all.joinToString { "${it.displayId} ${it.name} type ${typeOf(it)} flags ${it.flags}" }
+        if (seen != lastSeen) {
+            lastSeen = seen
+            android.util.Log.i("ARMSX3", "TV mode: presentation displays [$seen], TV ${tv?.displayId ?: "none"}")
+        }
+        return tv
+    }
+
+    private var lastSeen = ""
+
+    // Display.getType(), hidden: 2 = a TV or monitor on a cable, 3 = a Wi-Fi display.
+    private fun typeOf(d: Display): Int =
+        runCatching { Display::class.java.getMethod("getType").invoke(d) as Int }.getOrDefault(-1)
+
+    /**
+     * A TV or monitor someone can see: one on a cable, or a Wi-Fi display. A virtual display
+     * (screen recording, an app's floating window, the developer option that simulates a second
+     * display) is a presentation display too, and moving ARMSX3 there hid it (GitHub #409).
+     */
+    private fun isRealScreen(d: Display): Boolean {
+        if (d.flags and Display.FLAG_PRIVATE != 0) return false
+        return when (typeOf(d)) {
+            2, 3 -> true
+            -1 -> android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && d.deviceProductInfo != null
+            else -> false
+        }
+    }
+
+    /** "Play on this screen" on the handheld: TV mode off, and the app comes back now, mid-game too. */
+    fun playOnHandheld() {
+        enabled.value = false
+        runCatching { MainActivityRuntime.prefs.edit().putBoolean(PREF_ENABLED, false).apply() }
+        val activity = MainActivityRuntime.instance ?: return
+        handler.post {
+            if (activityDisplayId(activity) != Display.DEFAULT_DISPLAY) moveAppTo(activity, Display.DEFAULT_DISPLAY)
+            else apply(activity)
+        }
     }
 
     private fun start(activity: Activity, display: Display) {

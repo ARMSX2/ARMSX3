@@ -1738,5 +1738,6 @@
  "tvmode.heat": "Cihaz çok ısındığı için Android TV'yi kapattı. Oyun burada sürüyor; ARMSX3 cihaz soğuyunca TV'ye döner.",
  "underclock.turboNote": "Hız düşürme açık, bu yüzden Turbo GPU'yu oyun daha azına ihtiyaç duyduğunda yavaşlatmak yerine sürekli düşürülmüş en yüksek hızında tutar. Yalnız Turbo'dan serin, yalnız hız düşürmeden sıcak.",
  "underclock.sustainedNote": "Hız düşürme de açık: hangi sınır daha düşükse o geçerli.",
- "underclock.turboOnNote": "GPU Turbo açık, bu yüzden GPU oyun daha azına ihtiyaç duyduğunda yavaşlamak yerine sürekli düşürülmüş en yüksek hızında kalır. Yalnız Turbo'dan serin, yalnız hız düşürmeden sıcak."
+ "underclock.turboOnNote": "GPU Turbo açık, bu yüzden GPU oyun daha azına ihtiyaç duyduğunda yavaşlamak yerine sürekli düşürülmüş en yüksek hızında kalır. Yalnız Turbo'dan serin, yalnız hız düşürmeden sıcak.",
+ "tvmode.playHere": "Bu ekranda oyna"
 }

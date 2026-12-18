@@ -1895,6 +1895,7 @@ val EN: Map<String, String> = mapOf(
     "underclock.strong" to "Strong",
     "underclock.auto" to "Auto",
     "tvmode.label" to "TV mode",
+    "tvmode.playHere" to "Play on this screen",
     "tvmode.desc" to "When a TV or monitor is connected, ARMSX3 moves to it and your controllers play there. When off, the TV shows the handheld screen as usual.",
     "tvmode.on" to "On",
     "tvmode.off" to "Off",
