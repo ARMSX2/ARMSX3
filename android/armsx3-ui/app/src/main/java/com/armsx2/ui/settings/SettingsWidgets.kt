@@ -436,6 +436,24 @@ internal object SettingsControllerNav {
         return true
     }
 
+    // A setting's full description, per row, for Square: the "i" beside it is touch only.
+    private val infos = HashMap<String, Pair<String, String>>()
+
+    fun setInfo(id: String, info: Pair<String, String>?) {
+        if (info == null) infos.remove(id) else infos[id] = info
+    }
+
+    /** Set by Square; the highlighted row's [InfoHint] opens its panel and clears it. */
+    val infoRequest = mutableStateOf<Pair<String, String>?>(null)
+
+    /** Square on a highlighted setting with a description: open that description. */
+    fun openInfo(): Boolean {
+        val item = selectedItem() ?: return false
+        val info = infos[item.id] ?: return false
+        infoRequest.value = info
+        return true
+    }
+
     fun confirm(): Boolean {
         val item = selectedItem() ?: return false
         val before = com.armsx2.MenuSfx.lastPlayedAt()
@@ -514,6 +532,8 @@ internal fun Modifier.controllerFocusable(
     // False inside a list that scrolls itself to the selection: this request scrolls as little as
     // shows the control, and a second scroll at once cancels the list's (the avatar grid's Down)
     scrollIntoView: Boolean = true,
+    // The row's title and full description, opened by Square on a controller.
+    info: Pair<String, String>? = null,
 ): Modifier = composed {
     // In the XMB (a settings tab composed for its lists, see XmbCollector), a button is an item
     // that does what the button does, named as the button is: by its id, which for most buttons
@@ -544,9 +564,13 @@ internal fun Modifier.controllerFocusable(
                 layer = navLayer,
                 onSecondary = onSecondary,
             )
+            SettingsControllerNav.setInfo(controllerId, info)
         }
         DisposableEffect(controllerId) {
-            onDispose { SettingsControllerNav.unregister(controllerId) }
+            onDispose {
+                SettingsControllerNav.unregister(controllerId)
+                SettingsControllerNav.setInfo(controllerId, null)
+            }
         }
     }
     val selected = controllerId != null && SettingsControllerNav.isSelected(controllerId)
@@ -746,6 +770,7 @@ fun ToggleRow(
             .padding(vertical = 5.dp)
             .controllerFocusable(
                 controllerId = controllerId ?: "toggle:$label",
+                info = description?.let { label to it },
                 onConfirm = { emit(!value) },
                 onLeft = { if (value) emit(false) },
                 onRight = { if (!value) emit(true) },
@@ -851,6 +876,7 @@ fun IntSliderRow(
             .padding(vertical = 5.dp)
             .controllerFocusable(
                 controllerId = sliderId,
+                info = description?.let { label to it },
                 onConfirm = onResetSfx,
                 onLeft = { onChangeSfx((value - 1).coerceAtLeast(min)) },
                 onRight = { onChangeSfx((value + 1).coerceAtMost(max)) },
@@ -1314,6 +1340,7 @@ fun SegmentedRow(
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f), RoundedCornerShape(22.dp))
             .controllerFocusable(
                 controllerId = "segmented:$controllerKey",
+                info = description?.let { label to it },
                 onConfirm = {
                     if (options.isNotEmpty())
                         emit((selectedIndex + 1).floorMod(options.size))
@@ -1411,6 +1438,7 @@ fun SegmentedGridRow(
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f), RoundedCornerShape(22.dp))
             .controllerFocusable(
                 controllerId = controllerId ?: "segmented-grid:$label",
+                info = description?.let { label to it },
                 onConfirm = {
                     if (options.isNotEmpty())
                         onChange((selectedIndex + 1).floorMod(options.size))
@@ -1518,6 +1546,14 @@ private fun Int.floorMod(modulus: Int): Int =
 @Composable
 private fun InfoHint(title: String, message: String) {
     var open by remember { mutableStateOf(false) }
+    // Square on this row (SettingsControllerNav.openInfo).
+    val request = SettingsControllerNav.infoRequest.value
+    LaunchedEffect(request) {
+        if (request != null && request.first == title && request.second == message) {
+            SettingsControllerNav.infoRequest.value = null
+            open = true
+        }
+    }
     Box(
         modifier = Modifier
             .padding(start = 8.dp)

@@ -224,7 +224,7 @@ fun UpdaterEntry() {
             text = {
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                     Text(
-                        avail.notes.ifBlank { str("update.notesUnavailable") },
+                        readableNotes(avail.notes).ifBlank { str("update.notesUnavailable") },
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -306,7 +306,7 @@ fun AutoUpdateGate() {
             text = {
                 when (val cur = state) {
                     is UpdateState.Available -> Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                        Text(cur.notes.ifBlank { str("update.notesUnavailable") }, style = MaterialTheme.typography.bodySmall)
+                        Text(readableNotes(cur.notes).ifBlank { str("update.notesUnavailable") }, style = MaterialTheme.typography.bodySmall)
                     }
                     is UpdateState.Downloading -> Column {
                         Text("${cur.pct}%", style = MaterialTheme.typography.bodySmall)
@@ -580,3 +580,20 @@ private suspend fun downloadAndInstall(
         context.startActivity(intent)
     }
 }
+
+/**
+ * Release notes as text to read: the GitHub release body is Markdown with HTML in it (screenshots
+ * as <img> tags), which the dialogs showed as it was, link addresses and all. Ported from ARMSX2.
+ */
+internal fun readableNotes(raw: String): String = raw
+    .replace(Regex("(?s)<!--.*?-->"), "")
+    .replace(Regex("(?s)<[^>]*>"), "")
+    .replace(Regex("!\\[[^\\]]*]\\([^)]*\\)"), "")
+    .replace(Regex("\\[([^\\]]*)]\\([^)]*\\)"), "$1")
+    .replace(Regex("(?m)^\\s*https?://\\S+\\s*$"), "")
+    .replace(Regex("(?m)^#{1,6}\\s*"), "")
+    .replace("**", "").replace("__", "")
+    .replace(Regex("(?m)^\\s*[-*]\\s+"), "• ")
+    .replace(Regex("[ \\t]+\\n"), "\n")
+    .replace(Regex("\\n{3,}"), "\n\n")
+    .trim()

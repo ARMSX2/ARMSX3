@@ -51,6 +51,7 @@ fun SettingSwitchRow(
         modifier = modifier.fillMaxWidth()
             .controllerFocusable(
                 controllerId = "toggle:$title",
+                info = title to description,
                 shape = RoundedCornerShape(22.dp),
                 onConfirm = { emit(!checked) },
                 onLeft = { if (checked) emit(false) },

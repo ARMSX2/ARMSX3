@@ -2132,6 +2132,8 @@ open class MainActivityRuntime : ComponentActivity() {
      *  asset copy, EmuFolders setup, JIT test prelude — must run once
      *  per process. */
     private var emucoreInitDone = false
+    // Square's press opened a setting's description, so its release is swallowed too.
+    private var squareOpenedInfo = false
 
     /** Latch for the debug-build auto-boot-to-BIOS path. Fires once per
      *  process from kickoffEmucoreInit's tail so JIT tests finish first,
@@ -3435,6 +3437,20 @@ open class MainActivityRuntime : ComponentActivity() {
             // The event is already scanCode-rewritten at the top (Joy-Con code=0 → synthetic),
             // so Compose's binder and the in-game lookup both see the same real key.
             return super.dispatchKeyEvent(event)
+        }
+        // Square on a highlighted setting opens its full description: the "i" beside a setting is
+        // touch only, and the row itself shows three lines at most. Only when a setting row is
+        // highlighted and has one, so Square keeps every other job (the library's game settings,
+        // the pad in a game). Ported from ARMSX2.
+        if (kc == KeyEvent.KEYCODE_BUTTON_X && !com.armsx2.ui.settingshub.SettingsSearch.visible.value) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (event.repeatCount > 0 && squareOpenedInfo) return true
+                squareOpenedInfo = event.repeatCount == 0 && com.armsx2.ui.settings.SettingsControllerNav.openInfo()
+                if (squareOpenedInfo) return true
+            } else if (event.action == KeyEvent.ACTION_UP && squareOpenedInfo) {
+                squareOpenedInfo = false
+                return true
+            }
         }
         // L1/R1 flick between settings tabs (as the old Refresh UI did). Handled here, not in
         // Compose, because a shoulder button never reaches a Composable — the overlay nav
