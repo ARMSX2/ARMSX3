@@ -35,7 +35,7 @@ class LsfgShaders;
 class Lsfg4Chain {
 public:
     Lsfg4Chain(const Device& device, MemoryAllocator& memory_allocator, const LsfgShaders& shaders,
-               VkExtent2D extent, VkFormat format, f32 flow_scale);
+               VkExtent2D extent, VkFormat format, f32 flow_scale, bool light = false);
     Lsfg4Chain(const Lsfg4Chain&) = delete;
     Lsfg4Chain& operator=(const Lsfg4Chain&) = delete;
 

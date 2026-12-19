@@ -38,6 +38,7 @@ namespace {
 
 constexpr u64 LSFG_REQUIRED_FRAMES = 2;
 constexpr u32 LSFG_RECURRENCE_FRAMES = 2;
+constexpr f32 LSFG4_LIGHT_FLOW_SCALE = 0.30f;
 
 [[nodiscard]] f32 ManualFlowScale() {
     // The clamp is not Eden's: their setting type enforces 25..100 on the way in, ours is a plain
@@ -203,7 +204,7 @@ void FrameGen::Process(const Device& device, vk::CommandBuffer cmdbuf, VkImage i
     peak_guest_extent.width = std::max(peak_guest_extent.width, guest_extent.width);
     peak_guest_extent.height = std::max(peak_guest_extent.height, guest_extent.height);
 
-    const f32 flow_scale = ConfiguredFlowScale(peak_guest_extent, extent);
+    f32 flow_scale = ConfiguredFlowScale(peak_guest_extent, extent);
 
     // LSFG 4 when it is asked for and the imported DLL has it; LSFG 3.1 otherwise, so a setting
     // carried to a device with an older import still generates frames.
@@ -213,10 +214,19 @@ void FrameGen::Process(const Device& device, vk::CommandBuffer cmdbuf, VkImage i
         framegen_log.warning("LSFG 4 needs Lossless Scaling 3.3 or later; running LSFG 3.1");
     }
 
+    // LSFG 4 has no lighter shader set, so its Performance mode is cheaper settings for the same
+    // shaders: motion at 30% at most, and one motion level fewer. Measured at 1080p, the finest
+    // motion level is the biggest share of the work and the coarsest ones cost per pass rather
+    // than per pixel, so these are the two that buy the most for the least picture.
+    const bool lsfg4_light = want_lsfg4 && ::vk::lsfg::performance_mode();
+    if (lsfg4_light) {
+        flow_scale = std::min(flow_scale, LSFG4_LIGHT_FLOW_SCALE);
+    }
+
     if (!Built() || built_lsfg4 != want_lsfg4 || built_extent.width != extent.width ||
         built_extent.height != extent.height || built_format != format ||
-        built_flow_scale != flow_scale) {
-        Rebuild(device, extent, format, flow_scale, want_lsfg4);
+        built_flow_scale != flow_scale || built_lsfg4_light != lsfg4_light) {
+        Rebuild(device, extent, format, flow_scale, want_lsfg4, lsfg4_light);
     }
 
     const u64 count = frame_count++;
@@ -282,7 +292,7 @@ void FrameGen::Release() {
 }
 
 void FrameGen::Rebuild(const Device& device, VkExtent2D extent, VkFormat format, f32 flow_scale,
-                       bool lsfg4) {
+                       bool lsfg4, bool lsfg4_light) {
     // ★ Device idle before teardown — see WaitForIdle. This is Eden's scheduler.Finish().
     WaitForIdle();
     Release();
@@ -296,8 +306,10 @@ void FrameGen::Rebuild(const Device& device, VkExtent2D extent, VkFormat format,
     built_flow_scale = flow_scale;
 
     built_lsfg4 = lsfg4;
+    built_lsfg4_light = lsfg4_light;
     if (lsfg4) {
-        chain4.emplace(device, memory_allocator, *shaders, extent, format, built_flow_scale);
+        chain4.emplace(device, memory_allocator, *shaders, extent, format, built_flow_scale,
+                       lsfg4_light);
     } else {
         chain.emplace(device, memory_allocator, *shaders, extent, format, built_flow_scale);
     }

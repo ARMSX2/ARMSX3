@@ -105,7 +105,7 @@ vk::Buffer MakeConstants(MemoryAllocator& allocator, f32 flow_scale, bool hdr, f
 
 Lsfg4Chain::Lsfg4Chain(const Device& device_, MemoryAllocator& memory_allocator_,
                        const LsfgShaders& shaders_, VkExtent2D extent_, VkFormat format,
-                       f32 flow_scale_)
+                       f32 flow_scale_, bool light)
     : device{&device_}, memory_allocator{&memory_allocator_}, shaders{&shaders_},
       extent{extent_}, flow_scale{flow_scale_} {
     using L = PassLayout;
@@ -141,6 +141,11 @@ Lsfg4Chain::Lsfg4Chain(const Device& device_, MemoryAllocator& memory_allocator_
     const u32 smaller = std::min(flow.width, flow.height);
     levels = MAX_LEVELS;
     while (levels > 1 && ShiftCeil(smaller, levels + 1) < 2) {
+        --levels;
+    }
+    // Performance: drop the coarsest level. It is a few pixels across, so it costs its ~37
+    // passes' fixed overhead and adds little.
+    if (light && levels > 2) {
         --levels;
     }
 

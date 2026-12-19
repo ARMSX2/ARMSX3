@@ -74,7 +74,7 @@ public:
 
 private:
     void Rebuild(const Device& device, VkExtent2D extent, VkFormat format, f32 flow_scale,
-                 bool lsfg4);
+                 bool lsfg4, bool lsfg4_light);
     [[nodiscard]] bool Built() const {
         return chain.has_value() || chain4.has_value();
     }
@@ -90,6 +90,7 @@ private:
     /// LSFG 4, when the setting asks for it and the shaders are there. Only one chain exists.
     std::optional<Lsfg4Chain> chain4;
     bool built_lsfg4{};
+    bool built_lsfg4_light{};
     bool warned_no_lsfg4{};
     FrameGenPacer pacer;
     FrameGenPlan plan{};
