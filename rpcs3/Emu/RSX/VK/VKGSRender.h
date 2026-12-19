@@ -318,6 +318,11 @@ private:
 	// picture out of the fitted rect the overlays keep.
 	areai m_framegen_overlay_area {};
 	VkFilter m_framegen_filter = VK_FILTER_LINEAR;
+	// The real frame went through an output pass (RetroArch shaders, FSR, SGSR) rather than a
+	// plain blit: generated frames go through the same pass, from a copy of the generated image
+	// (the passes take an image object, and the generated ones belong to the frame generator).
+	bool m_framegen_upscaled = false;
+	std::unique_ptr<vk::viewable_image> m_framegen_upscale_src;
 
 	// Whether frame generation was on when the swapchain was built. The present mode depends on it
 	// (swapchain.cpp forces FIFO while it is on), so a change has to rebuild the swapchain, the same

@@ -318,6 +318,7 @@ bool VKGSRender::reinitialize_swapchain()
 
 	// Discard the current upscaling pipeline if any
 	m_upscaler.reset();
+	m_framegen_upscale_src.reset();
 
 	// Drain all the queues
 	vkDeviceWaitIdle(*m_device);
@@ -610,15 +611,67 @@ vk::command_buffer_chunk* VKGSRender::present_generated_frame(VkImage src, bool 
 				VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, range);
 		}
 
+		const u32 gen_w = vk::frame_gen::generated_width();
+		const u32 gen_h = vk::frame_gen::generated_height();
+
 		VkImageBlit region = {};
 		region.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
 		region.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-		region.srcOffsets[1] = { s32(vk::frame_gen::generated_width()), s32(vk::frame_gen::generated_height()), 1 };
+		region.srcOffsets[1] = { s32(gen_w), s32(gen_h), 1 };
 		region.dstOffsets[0] = { area.x1, area.y1, 0 };
 		region.dstOffsets[1] = { area.x2, area.y2, 1 };
 
-		vkCmdBlitImage(*cmd, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-			target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, m_framegen_filter);
+		// The output pass the real frame went through, run on the generated frame the same way,
+		// so a shader's scanlines and mask sit still on the screen instead of being interpolated.
+		vk::viewable_image* upscale_src = nullptr;
+		if (m_framegen_upscaled && m_upscaler)
+		{
+			if (!m_framegen_upscale_src || m_framegen_upscale_src->width() != gen_w ||
+				m_framegen_upscale_src->height() != gen_h)
+			{
+				if (m_framegen_upscale_src)
+				{
+					vk::get_resource_manager()->dispose(m_framegen_upscale_src);
+				}
+
+				auto image = std::make_unique<vk::viewable_image>(*m_device,
+					m_device->get_memory_mapping().device_local, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+					VK_IMAGE_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, gen_w, gen_h, 1, 1, 1, VK_SAMPLE_COUNT_1_BIT,
+					VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_TILING_OPTIMAL,
+					VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+					vk::VK_IMAGE_CREATE_ALLOW_NULL_RPCS3, VMM_ALLOCATION_POOL_SWAPCHAIN, RSX_FORMAT_CLASS_COLOR);
+
+				if (image->value != VK_NULL_HANDLE)
+				{
+					m_framegen_upscale_src = std::move(image);
+				}
+			}
+
+			if (m_framegen_upscale_src)
+			{
+				upscale_src = m_framegen_upscale_src.get();
+				upscale_src->change_layout(*cmd, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+				VkImageCopy copy = {};
+				copy.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+				copy.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+				copy.extent = { gen_w, gen_h, 1 };
+				vkCmdCopyImage(*cmd, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+					upscale_src->value, upscale_src->current_layout, 1, &copy);
+			}
+		}
+
+		if (upscale_src)
+		{
+			m_upscaler->set_present_format(m_swapchain->get_surface_format());
+			m_upscaler->scale_output(*cmd, upscale_src, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, region,
+				UPSCALE_AND_COMMIT | UPSCALE_DEFAULT_VIEW);
+		}
+		else
+		{
+			vkCmdBlitImage(*cmd, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+				target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, m_framegen_filter);
+		}
 
 		const auto overlay_manager = RSX(m_ctx)->overlay_manager();
 		if (overlay_manager && overlay_manager->has_visible())
@@ -3149,9 +3202,14 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 		}
 	}
 
+	// Generation runs on the game's picture whenever the real frame reaches the screen through
+	// m_upscaler alone: then a generated frame can take the same road. That includes the output
+	// passes (RetroArch shaders, FSR, SGSR), which run on every frame, real and generated, AFTER
+	// generation. Capturing the finished screen instead generated from the shaded picture: a CRT
+	// preset's scanlines and mask moved with the motion and tore on fast camera turns, and every
+	// pass ran at the screen's size rather than the game's.
 	const bool framegen_plain_output = image_to_flip && !pre_rotation && !avconfig.stereo_enabled && !cardboard_on &&
-		g_cfg.video.full_rgb_range_output.get() && rsx::fcmp(avconfig.gamma, 1.f) &&
-		(m_output_scaling == output_scaling_mode::bilinear || m_output_scaling == output_scaling_mode::nearest);
+		g_cfg.video.full_rgb_range_output.get() && rsx::fcmp(avconfig.gamma, 1.f) && m_upscaler;
 
 	if (framegen_plain_output)
 	{
@@ -3161,6 +3219,8 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 			m_framegen_present_area = aspect_ratio;
 			m_framegen_overlay_area = overlay_area;
 			m_framegen_filter = (m_output_scaling == output_scaling_mode::nearest) ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
+			m_framegen_upscaled = m_output_scaling != output_scaling_mode::bilinear &&
+				m_output_scaling != output_scaling_mode::nearest;
 		}
 	}
 	else if (image_to_flip && !pre_rotation)

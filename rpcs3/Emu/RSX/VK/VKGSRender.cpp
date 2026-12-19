@@ -1148,6 +1148,7 @@ VKGSRender::~VKGSRender()
 
 	// Upscaler (references some global resources)
 	m_upscaler.reset();
+	m_framegen_upscale_src.reset();
 
 	// Heaps
 	vk::data_heap_manager::reset();

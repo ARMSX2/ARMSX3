@@ -38,7 +38,10 @@ namespace {
 
 constexpr u64 LSFG_REQUIRED_FRAMES = 2;
 constexpr u32 LSFG_RECURRENCE_FRAMES = 2;
-constexpr f32 LSFG4_LIGHT_FLOW_SCALE = 0.30f;
+// Performance mode's motion height for LSFG 4, in lines of the picture frame generation runs on:
+// 30% of a 1080p screen, the size it was tuned at. A line count rather than a share, so a game
+// generated at its own 720p keeps the same motion detail instead of dropping to 30% of 720.
+constexpr f32 LSFG4_LIGHT_MOTION_LINES = 324.0f;
 
 [[nodiscard]] f32 ManualFlowScale() {
     // The clamp is not Eden's: their setting type enforces 25..100 on the way in, ours is a plain
@@ -215,12 +218,14 @@ void FrameGen::Process(const Device& device, vk::CommandBuffer cmdbuf, VkImage i
     }
 
     // LSFG 4 has no lighter shader set, so its Performance mode is cheaper settings for the same
-    // shaders: motion at 30% at most, and one motion level fewer. Measured at 1080p, the finest
+    // shaders: motion at 324 lines at most, and one motion level fewer. Measured at 1080p, the finest
     // motion level is the biggest share of the work and the coarsest ones cost per pass rather
     // than per pixel, so these are the two that buy the most for the least picture.
     const bool lsfg4_light = want_lsfg4 && ::vk::lsfg::performance_mode();
     if (lsfg4_light) {
-        flow_scale = std::min(flow_scale, LSFG4_LIGHT_FLOW_SCALE);
+        if (extent.height) {
+            flow_scale = std::min(flow_scale, LSFG4_LIGHT_MOTION_LINES / static_cast<f32>(extent.height));
+        }
     }
 
     if (!Built() || built_lsfg4 != want_lsfg4 || built_extent.width != extent.width ||
