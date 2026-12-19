@@ -1,6 +1,6 @@
 package com.armsx2.i18n
 
-/** Frame generation's strings, English only. Both builds carry them since 12-19. */
+/** Frame generation's English strings; the translations are in assets/i18n like every other key. */
 internal val FRAME_GEN_STRINGS: Map<String, String> = mapOf(
     "perf.framegen.title" to "Frame Generation (Experimental)",
     "perf.framegen.import" to "Import from Lossless Scaling\u2026",
