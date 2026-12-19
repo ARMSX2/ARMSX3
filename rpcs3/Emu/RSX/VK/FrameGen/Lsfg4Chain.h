@@ -40,8 +40,9 @@ public:
     Lsfg4Chain& operator=(const Lsfg4Chain&) = delete;
 
     /// Where FrameGen copies the presented frame. Read by the first pass of the same frame.
-    [[nodiscard]] LsfgImage& Input(u64) {
-        return *input;
+    /// When the presented format is the history's own, that is this frame's history slot itself.
+    [[nodiscard]] LsfgImage& Input(u64 frame_count) {
+        return direct_capture ? *frames[frame_count & 1] : *input;
     }
 
     void DispatchShared(vk::CommandBuffer cmdbuf, u64 frame_count);
@@ -93,7 +94,7 @@ private:
     std::array<VkDescriptorSet, 2> AllocateSets(const LsfgPass& pass);
     void WriteSet(VkDescriptorSet set, const PassLayout& layout, VkBuffer buffer,
                   const StepImages& images, u32 id);
-    void Initialize(vk::CommandBuffer cmdbuf);
+    void Initialize(vk::CommandBuffer cmdbuf, u64 frame_count);
 
     [[nodiscard]] VkExtent2D FlowSize(u32 shift) const;
     [[nodiscard]] VkExtent2D FlowScaled(f32 factor) const;
@@ -122,6 +123,10 @@ private:
 
     std::deque<LsfgImage> images;
     LsfgImage* input{};
+    /// The presented frame is copied straight into frames[] (see Input), so the first pass only
+    /// builds the motion pyramid. Its copy stores go to `sink` and are dropped.
+    bool direct_capture{};
+    LsfgImage* sink{};
     std::array<LsfgImage*, 2> frames{};
     LsfgImage* zero_sampled{};
     LsfgImage* zero_storage{};

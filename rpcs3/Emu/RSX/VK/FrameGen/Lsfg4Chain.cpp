@@ -168,7 +168,19 @@ Lsfg4Chain::Lsfg4Chain(const Device& device_, MemoryAllocator& memory_allocator_
     }
 
     // ── images ───────────────────────────────────────────────────────────────────────────────
-    input = NewImage(extent, format);
+    // The presented frame normally arrives in the history's own format. Then it is copied
+    // straight into this frame's history slot, and the first pass, which copies the frame into
+    // history AND builds the motion pyramid, only has to do the pyramid: it runs over the tiles
+    // the (much smaller) motion image covers instead of the whole screen, and its copy stores go
+    // to a 1x1 sink. The pyramid comes out the same, since every tile computes its part from its
+    // own pixels alone and no motion-image pixel comes from a tile past the motion image's edge.
+    // At 1080p with motion at 40% that is about a sixth of the tiles, and no second full-screen copy.
+    direct_capture = format == frame_format;
+    if (direct_capture) {
+        sink = NewImage(VkExtent2D{1, 1}, frame_format);
+    } else {
+        input = NewImage(extent, format);
+    }
     for (auto& frame : frames) {
         frame = NewImage(extent, frame_format);
     }
@@ -264,9 +276,15 @@ Lsfg4Chain::Lsfg4Chain(const Device& device_, MemoryAllocator& memory_allocator_
     const auto u2 = [&](u32 parity) { return Images{uip[parity][0], uip[parity][1]}; };
 
     // ── prep: frame copy and pyramid ─────────────────────────────────────────────────────────
-    AddStep(401, DivCeil(extent.width, 64), DivCeil(extent.height, 64), [&](u32 cur) {
-        return StepImages{{input}, {frames[cur], mip[0], mip[1], mip[2], mip[3], mip[4], mip[5], mip[6]}};
-    });
+    if (direct_capture) {
+        AddStep(401, DivCeil(flow.width, 64), DivCeil(flow.height, 64), [&](u32 cur) {
+            return StepImages{{frames[cur]}, {sink, mip[0], mip[1], mip[2], mip[3], mip[4], mip[5], mip[6]}};
+        });
+    } else {
+        AddStep(401, DivCeil(extent.width, 64), DivCeil(extent.height, 64), [&](u32 cur) {
+            return StepImages{{input}, {frames[cur], mip[0], mip[1], mip[2], mip[3], mip[4], mip[5], mip[6]}};
+        });
+    }
     if (levels > 7) {
         AddStep(402, DivCeil(flow.width, 512), DivCeil(flow.height, 512), [&](u32) {
             return StepImages{{mip[6]}, {mip[7], mip[8], mip[9]}};
@@ -392,8 +410,9 @@ Lsfg4Chain::Lsfg4Chain(const Device& device_, MemoryAllocator& memory_allocator_
 
     generate_inputs = {af[0], ab[0], bf[0], bb[0], c1f[0], c1b[0], c2f[0], c2b[0], d1, d2, ui_mask};
 
-    lsfg4_log.notice("LSFG 4 built: %u levels, %u passes per frame, motion at %ux%u", levels,
-                     static_cast<u32>(steps.size()), flow.width, flow.height);
+    lsfg4_log.notice("LSFG 4 built: %u levels, %u passes per frame, motion at %ux%u, frame copied %s",
+                     levels, static_cast<u32>(steps.size()), flow.width, flow.height,
+                     direct_capture ? "straight into history" : "through the first pass");
 }
 
 VkExtent2D Lsfg4Chain::FlowSize(u32 shift) const {
@@ -482,13 +501,15 @@ void Lsfg4Chain::AddStep(u32 id, u32 groups_x, u32 groups_y, Bind&& bind) {
     steps.push_back(step);
 }
 
-void Lsfg4Chain::Initialize(vk::CommandBuffer cmdbuf) {
+void Lsfg4Chain::Initialize(vk::CommandBuffer cmdbuf, u64 frame_count) {
+    // Already holds this frame, copied in before the passes run.
+    const LsfgImage* const captured = &Input(frame_count);
     // Every image starts as zeros: the first frames read history that was never written, and the
     // zero images stand in for slots D3D11 would leave unbound.
     std::vector<VkImageMemoryBarrier> to_general;
     to_general.reserve(images.size());
     for (LsfgImage& image : images) {
-        if (&image == input) {
+        if (&image == input || &image == captured) {
             continue;
         }
         to_general.push_back(TargetBarrier(image.Handle(), 0, VK_ACCESS_TRANSFER_WRITE_BIT,
@@ -507,7 +528,7 @@ void Lsfg4Chain::Initialize(vk::CommandBuffer cmdbuf) {
         .layerCount = 1,
     }};
     for (LsfgImage& image : images) {
-        if (&image != input) {
+        if (&image != input && &image != captured) {
             cmdbuf.ClearColorImage(image.Handle(), VK_IMAGE_LAYOUT_GENERAL, zero, ranges);
         }
     }
@@ -525,7 +546,7 @@ void Lsfg4Chain::Initialize(vk::CommandBuffer cmdbuf) {
 
 void Lsfg4Chain::DispatchShared(vk::CommandBuffer cmdbuf, u64 frame_count) {
     if (!initialized) {
-        Initialize(cmdbuf);
+        Initialize(cmdbuf, frame_count);
     }
     const u32 parity = static_cast<u32>(frame_count & 1);
     const LsfgPass* bound = nullptr;
