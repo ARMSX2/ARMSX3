@@ -1,12 +1,6 @@
 package com.armsx2.i18n
 
-/**
- * Frame generation's strings, which only the github build carries.
- *
- * They name the product the shaders come from, so the play build must not contain them at all:
- * a string in a shared map is compiled in whatever flag hides the screen that shows it. The play
- * source set has an empty map in its place.
- */
+/** Frame generation's strings, English only. Both builds carry them since 12-19. */
 internal val FRAME_GEN_STRINGS: Map<String, String> = mapOf(
     "perf.framegen.title" to "Frame Generation (Experimental)",
     "perf.framegen.import" to "Import from Lossless Scaling\u2026",

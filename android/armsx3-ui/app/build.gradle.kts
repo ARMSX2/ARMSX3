@@ -48,7 +48,6 @@ android {
         // declare them at all.
         buildConfigField("boolean", "STORAGE_ALL_FILES", "true")
         buildConfigField("boolean", "IN_APP_UPDATER", "true")
-        buildConfigField("boolean", "FRAME_GENERATION", "true")
 
         // Whether this APK's core was compiled -march=armv8.2-a+dotprod+fp16 (the a11/a13/a15
         // builds). build-variants.sh passes it; anything built without it (a plain gradle build, the
@@ -104,7 +103,6 @@ android {
 
             buildConfigField("boolean", "STORAGE_ALL_FILES", "false")
             buildConfigField("boolean", "IN_APP_UPDATER", "false")
-            buildConfigField("boolean", "FRAME_GENERATION", "false")
 
             // Its own Discord sign-in scheme. With both builds installed, the Discord app handed
             // the sign-in result to the github copy, which claims the same default scheme and had
@@ -117,14 +115,8 @@ android {
             manifestPlaceholders["discordAuthScheme"] = "discord-1534624714989764829-play"
             buildConfigField("String", "DISCORD_AUTH_SCHEME", "\"discord-1534624714989764829-play\"")
 
-            // Frame generation is excluded by SOURCE SET, not by a packaging filter: a
-            // packaging block inside a flavor is not honoured and silently applied to both,
-            // which dropped the library from the github build too. libarmsx3_lsfg.so lives in
-            // src/github/jniLibs, so only that flavor bundles it.
-            //
-            // Excluding the file is the whole exclusion. The shim is dlopen'd by name, and the
-            // core already reports frame generation unavailable when the library is absent,
-            // which is the same path a device that cannot run it takes.
+            // Frame generation ships in both flavors: libarmsx3_lsfg.so and its screens live in
+            // src/main. The shaders come from the player's own Lossless.dll, imported in the app.
         }
     }
 

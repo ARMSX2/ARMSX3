@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.armsx2.config.Settings
 import com.armsx2.i18n.str
 
-/** Frame generation in the pause menu. The play build has an empty stand-in (see FrameGenSection). */
+/** Frame generation in the pause menu. */
 @Composable
 internal fun FrameGenCard(settings: Settings, viewModel: EmulationMenuViewModel) {
     SectionCard(str("perf.framegen.title")) {

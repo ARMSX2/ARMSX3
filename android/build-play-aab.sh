@@ -18,10 +18,9 @@
 #                             FOREGROUND_SERVICE_SPECIAL_USE (online keep-alive), is declared there.
 #                             RECORD_AUDIO is the app's own now (microphone for singing games), so
 #                             it is expected, and the data safety form covers it.
-#   libarmsx3_lsfg.so         frame generation is not distributed through Play
-#   "Lossless" in the dex     nor are its screens and strings, which name the product its shaders
-#                             come from; they live in src/github, since a runtime flag would still
-#                             compile them in
+#   libarmsx3_lsfg.so         frame generation ships on Play too (since 12-19), so the library
+#                             MUST be in the bundle; without it the feature silently reads as
+#                             unavailable on every device
 #   updateprovider            the FileProvider that hands the downloaded APK to the installer
 #
 # Fails closed: if a check cannot run, that is a failure too.
@@ -85,6 +84,7 @@ fi
 # nothing to explain why. Play serves one bundle to every device, so the ISA floor has to be the
 # lowest one ARMSX3 supports.
 CORE_SRC="$(cd "$HERE/.." && pwd)/build-legacy/android/libarmsx3-core.so"
+LSFG_SRC="$(cd "$HERE/.." && pwd)/build-legacy/3rdparty/lsfg/libarmsx3_lsfg.so"
 JNI="$UI/app/src/main/jniLibs/arm64-v8a"
 
 if [ ! -f "$CORE_SRC" ]; then
@@ -110,6 +110,14 @@ if [[ "$CORE_SECTIONS" == *__llvm_prf_cnts* ]]; then
 fi
 
 "$STRIP" --strip-unneeded -o "$JNI/libarmsx3-core.so" "$CORE_SRC"
+
+# Frame generation's library, from the same legacy build (build-variants.sh builds both).
+if [ ! -f "$LSFG_SRC" ]; then
+	echo "FAIL: libarmsx3_lsfg.so not built. Run build-variants.sh for legacy first." >&2
+	exit 1
+fi
+rm -f "$UI/app/src/github/jniLibs/arm64-v8a/libarmsx3_lsfg.so"
+"$STRIP" --strip-unneeded -o "$JNI/libarmsx3_lsfg.so" "$LSFG_SRC"
 
 echo "==> Building Play bundle (minSdk $MIN_SDK, minify off)"
 ( cd "$UI" && ./gradlew --quiet :app:bundlePlayRelease "-Parmsx3.minSdk=$MIN_SDK" -Parmsx3.noMinify -Parmsx3.uploadSigning )
@@ -194,28 +202,13 @@ LISTING="$(unzip -l "$AAB")"
 # because grep read to the end and found nothing. Piping printf instead of unzip moved the
 # broken pipe rather than removing it; case has no subprocess to signal.
 if [[ "$LISTING" == *libarmsx3_lsfg.so* ]]; then
-	echo "FAIL: libarmsx3_lsfg.so is in the bundle -- frame generation is not shipped through Play" >&2
-	fail=1
+	echo "  ok: libarmsx3_lsfg.so present"
 else
-	echo "  ok: libarmsx3_lsfg.so absent"
+	echo "FAIL: libarmsx3_lsfg.so is missing from the bundle -- frame generation would read as unavailable" >&2
+	fail=1
 fi
 
 # And the things that MUST be there.
-DEXES=("$WORK"/base/dex/*.dex)
-if [ ! -f "${DEXES[0]}" ]; then
-	echo "FAIL: no dex in the bundle to check" >&2
-	fail=1
-else
-	set +e
-	LC_ALL=C grep -aqF "Lossless" "${DEXES[@]}"
-	status=$?
-	set -e
-	case $status in
-		0) echo "FAIL: the bundle's code names Lossless Scaling -- frame generation's screens and strings are github-only" >&2; fail=1 ;;
-		1) echo "  ok: no Lossless Scaling text in the bundle's code" ;;
-		*) echo "FAIL: could not scan the bundle's dex (grep status $status)" >&2; fail=1 ;;
-	esac
-fi
 
 if LC_ALL=C grep -aqF "com.armsx3.play" "$MANIFEST"; then
 	echo "  ok: applicationId is com.armsx3.play"

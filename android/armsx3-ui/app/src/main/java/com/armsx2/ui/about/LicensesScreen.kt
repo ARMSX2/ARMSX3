@@ -154,8 +154,6 @@ private class License(
 
 private val LICENSE_FILES = listOf(
     "licenses/open_source_licenses.json",
-    // Only the GitHub flavor has this one; the Play build does not bundle what it lists.
-    "licenses/open_source_licenses_github.json",
 )
 
 private fun loadLicenses(context: Context): List<License> =

@@ -25,8 +25,6 @@ import com.armsx3.core.ARMSX3
  * rendering option -- it inserts frames that the game never drew, and the choice to do that is a
  * different kind of decision from how the real ones are drawn.
  *
- * Github build only, like its strings and the library it drives: none of it ships through the
- * store. The play build has a note in its place (src/play).
  */
 /** Shader count once an LSFG 4 DLL is imported: LSFG 3.1's 25 and LSFG 4's 32. Matches the core. */
 internal const val FRAME_GEN_SHADERS_WITH_LSFG4 = 57

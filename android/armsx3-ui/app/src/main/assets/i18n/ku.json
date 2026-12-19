@@ -835,8 +835,6 @@
  "perf.preferredSpuThreads.description": "Çend mijarên CPU ji bo xebata giran a SPU ya hevdem têne veqetandin. Oto dihêle RPCS3 ji hejmartina weya bingehîn, ku bi gelemperî li ser destan rast e, biryar bide. Sazkirina wê pir bilind PPU birçî dihêle.",
  "perf.preferredSpuThreads.label": "Mijarên SPU yên bijartî",
  "perf.ps3cpu.title": "PS3 CPU",
- "perf.framegenPlay.title": "Çêkirina Frameyan",
- "perf.framegenPlay.note": "Çêkirina frameyan di guhertoya GitHub a ARMSX3 de heye.",
  "perf.savestateCompatible.description": "Ji bo ku rewşên tomarkirinê bi tevahî bixebitin, pêdivî ye: tomarkirin pêdivî ye ku her SPU li cîhek ku dikare were nivîsandin rawestîne, û bêyî vê yekê ku li ser her lîstikek ku xebata SPU-yê dimeşîne têk diçe. Performansa SPU-yê dema ku pêve ye lêçûn dike, û her rewşeke tomarkirinê bi qasî 500 MB heya 3 GB ye, ji ber vê yekê çend ji wan dê hilanîna we tije bikin.",
  "perf.savestateCompatible.label": "Destûrê bide rewşên tomarkirinê (Moda Savestate Lihevhatî)",
  "perf.scheduler.description": "Thread-ên PPU û SPU çawa li ser core-ên CPU-yê têne danîn. \"Pergala Xebatê\" dihêle Android biryarê bide û xwerûya ewle ye. Du plansazkerên RPCS3 kar bi core-ên taybet ve girê didin û dikarin li ser cîhazên destan ên big.LITTLE alîkar bin, ku OS li wir thread-an ji cluster-a bilez dûr dixe. Heke performans ne domdar be, ne tenê kêm be, wan biceribînin. Di boota din de derbas dibe.",
