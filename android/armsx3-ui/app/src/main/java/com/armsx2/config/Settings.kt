@@ -1994,7 +1994,11 @@ data class Settings(
         put("EmuCore/GS", "CASMode", "int", casMode.coerceIn(0, 4).toString())
         put("EmuCore/GS", "SGSRSharpness", "int", sgsrSharpness.coerceIn(0, 200).toString())
         put("EmuCore/GS", "CASSharpness", "int", casSharpness.coerceIn(0, 100).toString())
-        put("EmuCore/GS", "ShaderChainEnabled", "bool", shaderChainEnabled.toString())
+        // On only with a preset to run. The switch left on with no preset picked put the renderer
+        // in its shader-chain mode with nothing to draw: it fell back to a plain blit, so nothing
+        // looked different, while Scaling Mode still read Bilinear and frame generation had to
+        // capture the finished screen instead of the game's picture.
+        put("EmuCore/GS", "ShaderChainEnabled", "bool", (shaderChainEnabled && shaderChainPreset.isNotBlank()).toString())
         put("EmuCore/GS", "ShaderChainPreset", "string", shaderChainPreset)
         put("EmuCore/GS", "ShaderChainScale", "int", shaderChainScale.coerceIn(25, 100).toString())
         // Parameter overrides, as one opaque JSON blob. Nothing in emucore reads this key —
