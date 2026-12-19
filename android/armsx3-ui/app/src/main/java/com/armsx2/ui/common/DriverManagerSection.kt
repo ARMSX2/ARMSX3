@@ -144,6 +144,36 @@ fun DriverManagerSection() {
             }
         }
 
+        // Games that pin a driver of their own win over this one, silently. Global settings only:
+        // say how many, and offer to put them all back on the global driver.
+        if (InGameOverlay.settingsScope.value == com.armsx2.config.SettingsScope.Global) {
+            val globalDriver = InGameOverlay.settingsState.value.customDriverId
+            var ownDriverGames by remember(globalDriver) {
+                mutableStateOf(runCatching { com.armsx2.config.ConfigStore.gamesWithOwnDriver() }.getOrDefault(0))
+            }
+            if (ownDriverGames > 0) {
+                val resetDone = str("backend.driver.perGameResetDone")
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            str("backend.driver.perGameCount").format(ownDriverGames),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.material3.TextButton(onClick = {
+                            com.armsx2.config.ConfigStore.forgetPerGameDrivers()
+                            ownDriverGames = 0
+                            message = resetDone
+                        }) { Text(str("backend.driver.perGameReset")) }
+                    }
+                }
+            }
+        }
+
         // Adreno (Turnip on kgsl) or Mali (community PanVK builds on Arm's kbase). Elsewhere no
         // driver pack has a kernel interface to drive, and the list would be a trap. Say so
         // rather than let an install look like it took effect.
@@ -468,6 +498,25 @@ private fun XmbDriverNodes(
             "$recommended   $desc",
         ),
     )
+    if (InGameOverlay.settingsScope.value == com.armsx2.config.SettingsScope.Global) {
+        val ownDriverGames = remember(InGameOverlay.settingsState.value.customDriverId) {
+            runCatching { com.armsx2.config.ConfigStore.gamesWithOwnDriver() }.getOrDefault(0)
+        }
+        if (ownDriverGames > 0) {
+            val resetTitle = str("backend.driver.perGameReset")
+            val countText = str("backend.driver.perGameCount").format(ownDriverGames)
+            com.armsx2.ui.xmb.XmbCollected(
+                c,
+                com.armsx2.ui.xmb.XmbNode.Action("xmb.driver.perGameReset", resetTitle, c.icon, countText) {
+                    com.armsx2.ui.xmb.XmbDialogs.target()?.let { x ->
+                        com.armsx2.ui.xmb.XmbDialogs.ask(x, resetTitle, countText, resetTitle, str0("action.cancel"), {
+                            com.armsx2.config.ConfigStore.forgetPerGameDrivers()
+                        }, {})
+                    }
+                },
+            )
+        }
+    }
     if (installed.isNotEmpty()) {
         com.armsx2.ui.xmb.XmbCollected(
             c,

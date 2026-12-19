@@ -123,6 +123,58 @@ object CustomDriver {
             .firstOrNull()
     }
 
+    // ---- Built-in ARMSX2 Turnip ------------------------------------------------------------
+    // bmd's Turnip ships inside the APK (assets/drivers) and is the default on every Adreno it is
+    // built for. It used to arrive only through the offer after an update, so a fresh install ran
+    // Qualcomm's system driver until the player took the offer, and anyone who declined stayed
+    // there. Installed under the id a download of the same release gets, so the offer sees it as
+    // the driver already in use and the driver list shows it once.
+
+    private const val BUNDLED_TAG = "axfl3-011"
+    private const val BUNDLED_ASSET_NAME = "turnip-axfl3-011-android.zip"
+    private const val BUNDLED_ASSET = "drivers/$BUNDLED_ASSET_NAME"
+    private const val KEY_BUNDLED_ADOPTED = "driver.bundled.adopted"
+    private const val KEY_BUNDLED_LAST = "driver.bundled.lastId"
+
+    /** Id of the built-in pack. */
+    val bundledId: String = makeId("$ARMSX2_TURNIP_PREFIX-$BUNDLED_TAG", BUNDLED_ASSET_NAME)
+
+    /** Whether this GPU should run the built-in Turnip: an Adreno part bmd's build lists. */
+    fun bundledApplies(renderer: String? = GpuInfo.rendererName()): Boolean =
+        isArmsx2TurnipPart(renderer) && runCatching { NativeApp.supportsCustomVulkanDriver() }.getOrDefault(true)
+
+    /**
+     * At startup: unpack the built-in Turnip if it is not installed, and make it the global driver
+     *  - once, for everyone on the system driver or an older ARMSX2 Turnip (nothing on record can
+     *    tell "never changed it" from "chose the system driver", and Turnip is the driver ARMSX3 is
+     *    built and tested against on Adreno; anyone who wants the system driver back can pick it);
+     *  - and whenever a new app version brings a newer one, for anyone still on an older ARMSX2
+     *    Turnip.
+     * Another pack the player picked, and every game's own pick, are left alone. Adreno only.
+     */
+    fun adoptBundled(context: Context) {
+        if (!bundledApplies()) return
+        val ready = listInstalled(context).any { it.id == bundledId } ||
+            runCatching {
+                context.assets.open(BUNDLED_ASSET).use { installFromStream(context, bundledId, it) }
+            }.getOrNull() != null
+        if (!ready) {
+            Log.w(TAG, "built-in Turnip could not be unpacked")
+            return
+        }
+        val prefs = MainActivityRuntime.prefs
+        val global = com.armsx2.config.ConfigStore.loadGlobal()
+        val current = global.customDriverId
+        val olderTurnip = current != bundledId && current.startsWith("$ARMSX2_TURNIP_PREFIX-")
+        val adopt = if (!prefs.getBoolean(KEY_BUNDLED_ADOPTED, false)) current.isBlank() || olderTurnip
+        else prefs.getString(KEY_BUNDLED_LAST, null) != bundledId && olderTurnip
+        if (adopt) {
+            com.armsx2.config.ConfigStore.saveGlobal(global.copy(customDriverId = bundledId))
+            Log.i(TAG, "global driver: '${current.ifBlank { "system" }}' -> built-in $bundledId")
+        }
+        prefs.edit().putBoolean(KEY_BUNDLED_ADOPTED, true).putString(KEY_BUNDLED_LAST, bundledId).apply()
+    }
+
     /** Whether the installed pack [id] came from the source labelled [sourceLabel]. False for
      *  K11MCH1, whose ids carry no prefix, and for local imports. */
     internal fun isFromSource(id: String, sourceLabel: String): Boolean {

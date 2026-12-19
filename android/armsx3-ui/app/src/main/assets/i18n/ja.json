@@ -1739,5 +1739,11 @@
  "underclock.turboNote": "アンダークロックがオンのため、Turbo はゲームの負荷が軽いときも GPU を下げた上限クロックに常に固定します。Turbo だけより涼しく、アンダークロックだけより熱くなります。",
  "underclock.sustainedNote": "アンダークロックもオンです。低いほうの制限が適用されます。",
  "underclock.turboOnNote": "GPU Turbo がオンのため、GPU はゲームの負荷が軽いときも下げた上限クロックのままになります。Turbo だけより涼しく、アンダークロックだけより熱くなります。",
- "tvmode.playHere": "この画面でプレイ"
+ "tvmode.playHere": "この画面でプレイ",
+ "backend.driver.perGameNotice": "このゲームはこのゲーム専用に設定された %1$s を使用しています。全体のドライバーは %2$s です。",
+ "backend.driver.turnipRecommended": "このGPUには ARMSX2 Turnip がおすすめです。",
+ "backend.driver.systemWarning": "このゲームはシステムドライバーで動作しています。このGPUには ARMSX2 Turnip がおすすめです。レンダラーの GPUドライバーで選択してください。",
+ "backend.driver.perGameCount": "このドライバーの代わりに独自のGPUドライバーを使うゲーム: %d",
+ "backend.driver.perGameReset": "すべてのゲームで全体のドライバーを使う",
+ "backend.driver.perGameResetDone": "すべてのゲームが全体のドライバーを使うようになりました。"
 }

@@ -1739,5 +1739,11 @@
  "underclock.turboNote": "Untertakten ist an, daher hält Turbo die GPU ständig auf ihrem gesenkten Höchsttakt, statt sie herunterzutakten, wenn das Spiel weniger braucht. Kühler als nur Turbo, wärmer als nur Untertakten.",
  "underclock.sustainedNote": "Untertakten ist ebenfalls an: Es gilt die niedrigere Grenze.",
  "underclock.turboOnNote": "GPU Turbo ist an, daher bleibt die GPU ständig auf ihrem gesenkten Höchsttakt, statt herunterzutakten, wenn das Spiel weniger braucht. Kühler als nur Turbo, wärmer als nur Untertakten.",
- "tvmode.playHere": "Auf diesem Bildschirm spielen"
+ "tvmode.playHere": "Auf diesem Bildschirm spielen",
+ "backend.driver.perGameNotice": "Dieses Spiel nutzt %1$s, nur für dieses Spiel eingestellt. Dein globaler Treiber ist %2$s.",
+ "backend.driver.turnipRecommended": "ARMSX2 Turnip ist der empfohlene Treiber für diese GPU.",
+ "backend.driver.systemWarning": "Dieses Spiel läuft mit dem Systemtreiber. ARMSX2 Turnip ist der empfohlene Treiber für diese GPU: wähle ihn unter Renderer, GPU-Treiber.",
+ "backend.driver.perGameCount": "Spiele mit eigenem GPU-Treiber, der statt diesem genutzt wird: %d",
+ "backend.driver.perGameReset": "Globalen Treiber für alle Spiele verwenden",
+ "backend.driver.perGameResetDone": "Alle Spiele nutzen jetzt den globalen Treiber."
 }

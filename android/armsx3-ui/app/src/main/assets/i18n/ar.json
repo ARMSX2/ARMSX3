@@ -1739,5 +1739,11 @@
  "underclock.turboNote": "خفض التردد مفعّل، لذا يُبقي Turbo معالج الرسوميات دائمًا عند أقصى تردد مخفّض بدل أن يتركه يبطئ حين تحتاج اللعبة أقل. أبرد من Turbo وحده، وأسخن من خفض التردد وحده.",
  "underclock.sustainedNote": "خفض التردد مفعّل أيضًا: يُطبَّق الحد الأدنى من الاثنين.",
  "underclock.turboOnNote": "GPU Turbo مفعّل، لذا يبقى معالج الرسوميات دائمًا عند أقصى تردد مخفّض بدل أن يبطئ حين تحتاج اللعبة أقل. أبرد من Turbo وحده، وأسخن من خفض التردد وحده.",
- "tvmode.playHere": "العب على هذه الشاشة"
+ "tvmode.playHere": "العب على هذه الشاشة",
+ "backend.driver.perGameNotice": "تستخدم هذه اللعبة %1$s، وهو مضبوط لهذه اللعبة فقط. برنامج التشغيل العام لديك هو %2$s.",
+ "backend.driver.turnipRecommended": "ARMSX2 Turnip هو برنامج التشغيل الموصى به لهذه الـ GPU.",
+ "backend.driver.systemWarning": "تعمل هذه اللعبة ببرنامج تشغيل النظام. ARMSX2 Turnip هو برنامج التشغيل الموصى به لهذه الـ GPU: اختره من العارض، برنامج تشغيل GPU.",
+ "backend.driver.perGameCount": "ألعاب لها برنامج تشغيل GPU خاص بها يُستخدم بدلًا من هذا: %d",
+ "backend.driver.perGameReset": "استخدم برنامج التشغيل العام لكل الألعاب",
+ "backend.driver.perGameResetDone": "كل الألعاب تستخدم الآن برنامج التشغيل العام."
 }

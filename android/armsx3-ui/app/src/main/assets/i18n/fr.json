@@ -1739,5 +1739,11 @@
  "underclock.turboNote": "Le sous-cadencement est actif, donc Turbo garde le GPU en permanence à sa fréquence maximale abaissée au lieu de le laisser ralentir quand le jeu demande moins. Plus frais que Turbo seul, plus chaud que le sous-cadencement seul.",
  "underclock.sustainedNote": "Le sous-cadencement est aussi actif : la limite la plus basse s'applique.",
  "underclock.turboOnNote": "GPU Turbo est actif, donc le GPU reste en permanence à sa fréquence maximale abaissée au lieu de ralentir quand le jeu demande moins. Plus frais que Turbo seul, plus chaud que le sous-cadencement seul.",
- "tvmode.playHere": "Jouer sur cet écran"
+ "tvmode.playHere": "Jouer sur cet écran",
+ "backend.driver.perGameNotice": "Ce jeu utilise %1$s, défini pour ce jeu uniquement. Ton pilote global est %2$s.",
+ "backend.driver.turnipRecommended": "ARMSX2 Turnip est le pilote recommandé pour ce GPU.",
+ "backend.driver.systemWarning": "Ce jeu tourne avec le pilote système. ARMSX2 Turnip est le pilote recommandé pour ce GPU : choisis-le dans Rendu, Pilote GPU.",
+ "backend.driver.perGameCount": "Jeux avec leur propre pilote GPU, utilisé à la place de celui-ci : %d",
+ "backend.driver.perGameReset": "Utiliser le pilote global pour tous les jeux",
+ "backend.driver.perGameResetDone": "Tous les jeux utilisent maintenant le pilote global."
 }

@@ -25,6 +25,12 @@
    "textId": "llvm"
   },
   {
+   "name": "ARMSX2 Turnip (Mesa)",
+   "license": "MIT",
+   "notice": "The Vulkan driver ARMSX3 uses on Adreno GPUs, built into the app. Mesa's Turnip driver with the ARMSX2 changes, by bmdhacks: https://github.com/bmdhacks/armsx2-turnip",
+   "textId": "mit"
+  },
+  {
    "name": "FFmpeg",
    "license": "LGPL-2.1-or-later",
    "notice": "Copyright (c) the FFmpeg developers. Source code: https://ffmpeg.org",

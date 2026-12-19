@@ -1740,5 +1740,11 @@
  "underclock.turboNote": "A redução de clock está ligada, então o Turbo mantém a GPU o tempo todo no máximo reduzido em vez de deixá-la desacelerar quando o jogo precisa de menos. Mais frio que só o Turbo, mais quente que só a redução de clock.",
  "underclock.sustainedNote": "A redução de clock também está ligada: vale o limite mais baixo.",
  "underclock.turboOnNote": "O GPU Turbo está ligado, então a GPU fica o tempo todo no máximo reduzido em vez de desacelerar quando o jogo precisa de menos. Mais frio que só o Turbo, mais quente que só a redução de clock.",
- "tvmode.playHere": "Jogar nesta tela"
+ "tvmode.playHere": "Jogar nesta tela",
+ "backend.driver.perGameNotice": "Este jogo usa %1$s, definido só para este jogo. Seu driver global é %2$s.",
+ "backend.driver.turnipRecommended": "ARMSX2 Turnip é o driver recomendado para esta GPU.",
+ "backend.driver.systemWarning": "Este jogo está rodando com o driver do sistema. ARMSX2 Turnip é o driver recomendado para esta GPU: escolha-o em Renderizador, Driver da GPU.",
+ "backend.driver.perGameCount": "Jogos com driver de GPU próprio, usado no lugar deste: %d",
+ "backend.driver.perGameReset": "Usar o driver global em todos os jogos",
+ "backend.driver.perGameResetDone": "Todos os jogos agora usam o driver global."
 }

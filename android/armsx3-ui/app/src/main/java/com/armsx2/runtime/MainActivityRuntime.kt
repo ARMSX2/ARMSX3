@@ -995,6 +995,12 @@ open class MainActivityRuntime : ComponentActivity() {
                 instance?.runOnUiThread {
                     android.widget.Toast.makeText(ctx, notice, android.widget.Toast.LENGTH_LONG).show()
                 }
+            } else if (ctx != null && renderer.value != "opengl" && renderer.value != "software") {
+                driverNotice(ctx, resolved.customDriverId, picked)?.let { notice ->
+                    instance?.runOnUiThread {
+                        android.widget.Toast.makeText(ctx, notice, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
             }
             // ANGLE or the system GLES driver, from this title's own settings. The launch path set it
             // from the global ones, and a per-game OpenGL + ANGLE pick has to win before the boot.
@@ -2179,6 +2185,8 @@ open class MainActivityRuntime : ComponentActivity() {
         // One-time: existing capable devices also get the Low Latency default (matches fresh installs).
         runCatching { com.armsx2.config.ConfigStore.migrateLowLatencyOff(applicationContext) }
         runCatching { com.armsx2.config.ConfigStore.moveCoreFieldsToAllCore() }
+        // Built-in ARMSX2 Turnip: unpacked and made the global driver on Adreno (see adoptBundled).
+        runCatching { com.armsx2.CustomDriver.adoptBundled(applicationContext) }
         // Steer the renderer's Auto resolution to Vulkan HW on Adreno (tile-memory framebuffer-fetch
         // fast path); Mali/others stay on OpenGL. Sets a native flag GSUtil::GetPreferredRenderer reads
         // before the GS starts, so an explicit GL/SW pick still wins. Re-asserted each launch.
@@ -6409,4 +6417,31 @@ open class MainActivityRuntime : ComponentActivity() {
             )
         }
     }
+}
+
+/**
+ * What to tell the player about the driver a game is starting on, or null for nothing.
+ *
+ * A game's own driver pick wins over the global one and nothing on screen said so: a tester
+ * had the system driver set for one game, picked Turnip globally, and that game kept running
+ * (and crashing) on the system driver. And on an Adreno the built-in ARMSX2 Turnip drives, the
+ * system driver is never the recommendation, so starting a game on it gets a reminder.
+ */
+private fun driverNotice(
+    context: android.content.Context,
+    gameDriverId: String,
+    picked: com.armsx2.CustomDriver.InstalledDriver?,
+): String? {
+    val i18n = com.armsx2.i18n.I18n
+    val systemName = i18n.get("backend.driver.systemVulkan")
+    val adreno = com.armsx2.CustomDriver.bundledApplies()
+    val onSystem = gameDriverId.isBlank() || picked == null
+    val globalId = runCatching { com.armsx2.config.ConfigStore.loadGlobal().customDriverId }.getOrNull() ?: return null
+    if (globalId != gameDriverId) {
+        val globalName = if (globalId.isBlank()) systemName
+        else com.armsx2.CustomDriver.listInstalled(context).firstOrNull { it.id == globalId }?.name ?: globalId
+        val own = i18n.get("backend.driver.perGameNotice").format(picked?.name ?: systemName, globalName)
+        return if (onSystem && adreno) own + " " + i18n.get("backend.driver.turnipRecommended") else own
+    }
+    return if (onSystem && adreno) i18n.get("backend.driver.systemWarning") else null
 }

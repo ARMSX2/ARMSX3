@@ -1739,5 +1739,11 @@
  "underclock.turboNote": "Underclock aktif, jadi Turbo menahan GPU terus di kecepatan puncak yang diturunkan alih-alih membiarkannya melambat saat game butuh lebih sedikit. Lebih dingin dari Turbo saja, lebih panas dari underclock saja.",
  "underclock.sustainedNote": "Underclock juga aktif: batas yang lebih rendah yang berlaku.",
  "underclock.turboOnNote": "GPU Turbo aktif, jadi GPU terus di kecepatan puncak yang diturunkan alih-alih melambat saat game butuh lebih sedikit. Lebih dingin dari Turbo saja, lebih panas dari underclock saja.",
- "tvmode.playHere": "Main di layar ini"
+ "tvmode.playHere": "Main di layar ini",
+ "backend.driver.perGameNotice": "Game ini memakai %1$s, diatur khusus untuk game ini. Driver globalmu adalah %2$s.",
+ "backend.driver.turnipRecommended": "ARMSX2 Turnip adalah driver yang disarankan untuk GPU ini.",
+ "backend.driver.systemWarning": "Game ini berjalan dengan driver sistem. ARMSX2 Turnip adalah driver yang disarankan untuk GPU ini: pilih di Renderer, Driver GPU.",
+ "backend.driver.perGameCount": "Game dengan driver GPU sendiri, dipakai sebagai ganti driver ini: %d",
+ "backend.driver.perGameReset": "Pakai driver global untuk semua game",
+ "backend.driver.perGameResetDone": "Semua game kini memakai driver global."
 }

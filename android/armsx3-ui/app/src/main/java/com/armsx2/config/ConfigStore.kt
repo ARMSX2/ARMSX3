@@ -1125,6 +1125,35 @@ object ConfigStore {
         if (changed) writeBackupMirror()
     }
 
+    /** How many titles pin a GPU driver of their own that is not the global one. */
+    fun gamesWithOwnDriver(): Int {
+        val globalId = loadGlobal().customDriverId
+        return MainActivityRuntime.prefs.all.count { (key, raw) ->
+            if (!key.startsWith("config.game.") || raw !is String) return@count false
+            val stored = runCatching { JSONObject(raw) }.getOrNull() ?: return@count false
+            stored.has("customDriverId") && stored.optString("customDriverId") != globalId
+        }
+    }
+
+    /**
+     * Take the GPU driver out of every title's own settings, so they all follow the global one.
+     * A per-game driver wins silently: a tester on the system driver for one game picked Turnip
+     * globally and that game kept crashing on the system driver, with nothing to say why.
+     */
+    fun forgetPerGameDrivers() {
+        val prefs = MainActivityRuntime.prefs
+        var changed = false
+        for ((key, raw) in prefs.all) {
+            if (!key.startsWith("config.game.") || raw !is String) continue
+            val stored = runCatching { JSONObject(raw) }.getOrNull() ?: continue
+            if (!stored.has("customDriverId")) continue
+            stored.remove("customDriverId")
+            prefs.edit { if (stored.length() == 0) remove(key) else putString(key, stored.toString()) }
+            changed = true
+        }
+        if (changed) writeBackupMirror()
+    }
+
     fun clearOverrides(serial: String) {
         MainActivityRuntime.prefs.edit { remove(keyForGame(serial)) }
         writeBackupMirror()

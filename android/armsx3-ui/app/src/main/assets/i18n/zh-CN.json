@@ -1739,5 +1739,11 @@
  "underclock.turboNote": "降频已开启，因此 Turbo 会让 GPU 始终保持在降低后的最高频率，即使游戏需求较低也不降下来。比只开 Turbo 凉快，比只开降频热。",
  "underclock.sustainedNote": "降频也已开启：以较低的上限为准。",
  "underclock.turboOnNote": "GPU Turbo 已开启，因此 GPU 会始终保持在降低后的最高频率，即使游戏需求较低也不降下来。比只开 Turbo 凉快，比只开降频热。",
- "tvmode.playHere": "在此屏幕上游玩"
+ "tvmode.playHere": "在此屏幕上游玩",
+ "backend.driver.perGameNotice": "此游戏使用仅为它设置的 %1$s。你的全局驱动是 %2$s。",
+ "backend.driver.turnipRecommended": "此 GPU 推荐使用 ARMSX2 Turnip 驱动。",
+ "backend.driver.systemWarning": "此游戏正在使用系统驱动。此 GPU 推荐使用 ARMSX2 Turnip 驱动：可在“渲染器 > GPU 驱动”中选择。",
+ "backend.driver.perGameCount": "使用自有 GPU 驱动（而非此驱动）的游戏：%d",
+ "backend.driver.perGameReset": "所有游戏都使用全局驱动",
+ "backend.driver.perGameResetDone": "所有游戏现在都使用全局驱动。"
 }

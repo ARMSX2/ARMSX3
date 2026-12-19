@@ -1739,5 +1739,11 @@
  "underclock.turboNote": "Il downclock è attivo, quindi Turbo tiene sempre la GPU alla sua frequenza massima ridotta invece di lasciarla rallentare quando il gioco chiede meno. Più fresco del solo Turbo, più caldo del solo downclock.",
  "underclock.sustainedNote": "Anche il downclock è attivo: vale il limite più basso.",
  "underclock.turboOnNote": "GPU Turbo è attivo, quindi la GPU resta sempre alla sua frequenza massima ridotta invece di rallentare quando il gioco chiede meno. Più fresco del solo Turbo, più caldo del solo downclock.",
- "tvmode.playHere": "Gioca su questo schermo"
+ "tvmode.playHere": "Gioca su questo schermo",
+ "backend.driver.perGameNotice": "Questo gioco usa %1$s, impostato solo per questo gioco. Il tuo driver globale è %2$s.",
+ "backend.driver.turnipRecommended": "ARMSX2 Turnip è il driver consigliato per questa GPU.",
+ "backend.driver.systemWarning": "Questo gioco usa il driver di sistema. ARMSX2 Turnip è il driver consigliato per questa GPU: sceglilo in Renderer, Driver GPU.",
+ "backend.driver.perGameCount": "Giochi con un proprio driver GPU, usato al posto di questo: %d",
+ "backend.driver.perGameReset": "Usa il driver globale per tutti i giochi",
+ "backend.driver.perGameResetDone": "Ora tutti i giochi usano il driver globale."
 }

@@ -1739,5 +1739,11 @@
  "underclock.turboNote": "Kêmkirina frekansê vekirî ye, ji ber vê Turbo GPU her dem li ser leza herî bilind a kêmkirî digire, li şûna ku bihêle hêdî bibe dema lîstik kêmtir dixwaze. Ji tenê Turbo sartir, ji tenê kêmkirina frekansê germtir.",
  "underclock.sustainedNote": "Kêmkirina frekansê jî vekirî ye: sînorê nizmtir derbas dibe.",
  "underclock.turboOnNote": "GPU Turbo vekirî ye, ji ber vê GPU her dem li ser leza herî bilind a kêmkirî dimîne, li şûna ku hêdî bibe dema lîstik kêmtir dixwaze. Ji tenê Turbo sartir, ji tenê kêmkirina frekansê germtir.",
- "tvmode.playHere": "Li ser vê ekranê bilîze"
+ "tvmode.playHere": "Li ser vê ekranê bilîze",
+ "backend.driver.perGameNotice": "Ev lîstik %1$s bikar tîne, tenê ji bo vê lîstikê hatiye danîn. Ajokarê te yê giştî %2$s e.",
+ "backend.driver.turnipRecommended": "ARMSX2 Turnip ajokarê pêşniyarkirî ye ji bo vê GPU.",
+ "backend.driver.systemWarning": "Ev lîstik bi ajokarê pergalê dixebite. ARMSX2 Turnip ajokarê pêşniyarkirî ye ji bo vê GPU: wê ji Renderer, Ajokarê GPU hilbijêre.",
+ "backend.driver.perGameCount": "Lîstikên bi ajokarê GPU yê xwe, li şûna vê: %d",
+ "backend.driver.perGameReset": "Ji bo hemû lîstikan ajokarê giştî bikar bîne",
+ "backend.driver.perGameResetDone": "Niha hemû lîstik ajokarê giştî bikar tînin."
 }

@@ -1739,5 +1739,11 @@
  "underclock.turboNote": "Hız düşürme açık, bu yüzden Turbo GPU'yu oyun daha azına ihtiyaç duyduğunda yavaşlatmak yerine sürekli düşürülmüş en yüksek hızında tutar. Yalnız Turbo'dan serin, yalnız hız düşürmeden sıcak.",
  "underclock.sustainedNote": "Hız düşürme de açık: hangi sınır daha düşükse o geçerli.",
  "underclock.turboOnNote": "GPU Turbo açık, bu yüzden GPU oyun daha azına ihtiyaç duyduğunda yavaşlamak yerine sürekli düşürülmüş en yüksek hızında kalır. Yalnız Turbo'dan serin, yalnız hız düşürmeden sıcak.",
- "tvmode.playHere": "Bu ekranda oyna"
+ "tvmode.playHere": "Bu ekranda oyna",
+ "backend.driver.perGameNotice": "Bu oyun yalnızca bu oyun için ayarlanan %1$s sürücüsünü kullanıyor. Genel sürücün %2$s.",
+ "backend.driver.turnipRecommended": "Bu GPU için önerilen sürücü ARMSX2 Turnip.",
+ "backend.driver.systemWarning": "Bu oyun sistem sürücüsüyle çalışıyor. Bu GPU için önerilen sürücü ARMSX2 Turnip: Oluşturucu, GPU Sürücüsü bölümünden seç.",
+ "backend.driver.perGameCount": "Bunun yerine kendi GPU sürücüsünü kullanan oyunlar: %d",
+ "backend.driver.perGameReset": "Tüm oyunlarda genel sürücüyü kullan",
+ "backend.driver.perGameResetDone": "Artık tüm oyunlar genel sürücüyü kullanıyor."
 }

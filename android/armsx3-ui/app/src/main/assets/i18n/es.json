@@ -1739,5 +1739,11 @@
  "underclock.turboNote": "La bajada de frecuencias está activa, así que Turbo mantiene la GPU siempre en su máximo reducido en lugar de dejarla bajar cuando el juego necesita menos. Más fresco que solo Turbo, más caliente que solo bajar frecuencias.",
  "underclock.sustainedNote": "La bajada de frecuencias también está activa: se aplica el límite más bajo.",
  "underclock.turboOnNote": "GPU Turbo está activo, así que la GPU se queda siempre en su máximo reducido en lugar de bajar cuando el juego necesita menos. Más fresco que solo Turbo, más caliente que solo bajar frecuencias.",
- "tvmode.playHere": "Jugar en esta pantalla"
+ "tvmode.playHere": "Jugar en esta pantalla",
+ "backend.driver.perGameNotice": "Este juego usa %1$s, configurado solo para este juego. Tu controlador global es %2$s.",
+ "backend.driver.turnipRecommended": "ARMSX2 Turnip es el controlador recomendado para esta GPU.",
+ "backend.driver.systemWarning": "Este juego se ejecuta con el controlador del sistema. ARMSX2 Turnip es el controlador recomendado para esta GPU: elígelo en Renderizador, Controlador de GPU.",
+ "backend.driver.perGameCount": "Juegos con su propio controlador de GPU, usado en lugar de este: %d",
+ "backend.driver.perGameReset": "Usar el controlador global en todos los juegos",
+ "backend.driver.perGameResetDone": "Todos los juegos usan ahora el controlador global."
 }
