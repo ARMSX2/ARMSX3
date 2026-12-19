@@ -56,6 +56,7 @@ set(ARMSX3_IOS_FRAMEGEN_EXCLUDED_SOURCES
     RSX/VK/FrameGen/FrameGen.cpp
     RSX/VK/FrameGen/FrameGenPacer.cpp
     RSX/VK/FrameGen/LosslessDll.cpp
+    RSX/VK/FrameGen/Lsfg4Chain.cpp
     RSX/VK/FrameGen/LsfgAlpha.cpp
     RSX/VK/FrameGen/LsfgBeta.cpp
     RSX/VK/FrameGen/LsfgChain.cpp

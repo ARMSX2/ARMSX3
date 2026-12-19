@@ -43,6 +43,8 @@ using ShaderModules = std::map<u32, std::vector<u32>>;
 enum class ShaderVariant : u32 {
     NativeFp32 = 1,
     NativeFp16 = 2,
+    // ARMSX3: the D3D11 shaders translated on the device. Lossless Scaling 3.3 ships no SPIR-V.
+    TranslatedDxbc = 3,
 };
 
 namespace PerformanceShader {
@@ -56,6 +58,16 @@ constexpr std::array<u32, 10> DELTA{280, 286, 287, 288, 289, 281, 294, 295, 296,
 constexpr u32 NATIVE_FP16_OFFSET = 49;
 constexpr u32 NATIVE_FP32_OFFSET = 98;
 } // namespace PerformanceShader
+
+// ARMSX3: LSFG 4, Lossless Scaling 3.3 and later. D3D11 only, translated on import.
+namespace Lsfg4Shader {
+constexpr u32 FIRST = 401;
+constexpr u32 LAST = 432;
+constexpr u32 COUNT = LAST - FIRST + 1;
+} // namespace Lsfg4Shader
+
+/// True when the modules include every LSFG 4 shader.
+[[nodiscard]] bool HasLsfg4(const ShaderModules& modules);
 
 [[nodiscard]] std::string GetLosslessDllPath();
 

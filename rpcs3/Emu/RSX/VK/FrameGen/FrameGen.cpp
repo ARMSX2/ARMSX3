@@ -164,7 +164,7 @@ FrameGen::FrameGen(MemoryAllocator& memory_allocator_, const ::vk::render_device
     : memory_allocator{memory_allocator_}, gs_device{device_} {}
 
 FrameGen::~FrameGen() {
-    if (chain) {
+    if (Built()) {
         // ★ Device idle before teardown — see WaitForIdle. The chain is about to be destroyed by
         // the member destructor, and its images and pipelines go with it immediately.
         WaitForIdle();
@@ -177,11 +177,11 @@ void FrameGen::Process(const Device& device, vk::CommandBuffer cmdbuf, VkImage i
     generated = false;
 
     if (unavailable || !::vk::lsfg::enabled()) {
-        if (chain) {
+        if (Built()) {
             // ★ Device idle before teardown — see WaitForIdle. Stands in for Eden's
             // scheduler.Finish() ahead of the same chain.reset().
             WaitForIdle();
-            chain.reset();
+            Release();
         }
         warm_streak = 0;
         return;
@@ -204,9 +204,19 @@ void FrameGen::Process(const Device& device, vk::CommandBuffer cmdbuf, VkImage i
     peak_guest_extent.height = std::max(peak_guest_extent.height, guest_extent.height);
 
     const f32 flow_scale = ConfiguredFlowScale(peak_guest_extent, extent);
-    if (!chain || built_extent.width != extent.width || built_extent.height != extent.height ||
-        built_format != format || built_flow_scale != flow_scale) {
-        Rebuild(device, extent, format, flow_scale);
+
+    // LSFG 4 when it is asked for and the imported DLL has it; LSFG 3.1 otherwise, so a setting
+    // carried to a device with an older import still generates frames.
+    const bool want_lsfg4 = ::vk::lsfg::lsfg4() && shaders->HasLsfg4();
+    if (::vk::lsfg::lsfg4() && !want_lsfg4 && !warned_no_lsfg4) {
+        warned_no_lsfg4 = true;
+        framegen_log.warning("LSFG 4 needs Lossless Scaling 3.3 or later; running LSFG 3.1");
+    }
+
+    if (!Built() || built_lsfg4 != want_lsfg4 || built_extent.width != extent.width ||
+        built_extent.height != extent.height || built_format != format ||
+        built_flow_scale != flow_scale) {
+        Rebuild(device, extent, format, flow_scale, want_lsfg4);
     }
 
     const u64 count = frame_count++;
@@ -220,6 +230,13 @@ void FrameGen::Process(const Device& device, vk::CommandBuffer cmdbuf, VkImage i
     // PORT: Eden asks the scheduler for an outside-render-pass context and defers the recording
     // into a callback. Here the caller is already outside any render pass and hands us the buffer
     // to record into — see the note on Process() in the header for why it must not be the frame's.
+    if (chain4) {
+        CopyPresentedFrame(cmdbuf, image, chain4->Input(count), extent);
+        // LSFG 4 has nothing to warm up: its history is zeroed at build and the first frame's
+        // analysis is what the second frame compares against.
+        chain4->DispatchShared(cmdbuf, count);
+        return;
+    }
     CopyPresentedFrame(cmdbuf, image, chain->Input(count), extent);
     if (warm) {
         chain->DispatchShared(cmdbuf, count);
@@ -242,6 +259,12 @@ size_t FrameGen::GeneratedFrameCount() const {
 void FrameGen::GenerateInto(const Device& device, vk::CommandBuffer cmdbuf, VkImage image,
                             VkImageView storage_view, size_t generation) {
     const u32 target = TargetIndex(storage_view);
+    if (chain4) {
+        chain4->SetTarget(device, last_generations, generation, target, storage_view);
+        chain4->DispatchGeneration(cmdbuf, last_count, last_generations, generation, target, image,
+                                   built_extent);
+        return;
+    }
     chain->SetTarget(device, last_generations, generation, target, storage_view);
 
     // PORT: Eden reads the destination Frame's own size. Everything we generate into is a
@@ -253,10 +276,16 @@ void FrameGen::GenerateInto(const Device& device, vk::CommandBuffer cmdbuf, VkIm
                               extent);
 }
 
-void FrameGen::Rebuild(const Device& device, VkExtent2D extent, VkFormat format, f32 flow_scale) {
+void FrameGen::Release() {
+    chain.reset();
+    chain4.reset();
+}
+
+void FrameGen::Rebuild(const Device& device, VkExtent2D extent, VkFormat format, f32 flow_scale,
+                       bool lsfg4) {
     // ★ Device idle before teardown — see WaitForIdle. This is Eden's scheduler.Finish().
     WaitForIdle();
-    chain.reset();
+    Release();
 
     // PORT: the slot table keys on VkImageView handles, and a rebuild is exactly when the
     // presented images are recreated. Dropping the stale handles keeps a recycled one from
@@ -266,8 +295,14 @@ void FrameGen::Rebuild(const Device& device, VkExtent2D extent, VkFormat format,
 
     built_flow_scale = flow_scale;
 
-    chain.emplace(device, memory_allocator, *shaders, extent, format, built_flow_scale);
-    framegen_log.notice("LSFG passes built at %ux%u, motion at %.0f%% (%ux%u)", extent.width,
+    built_lsfg4 = lsfg4;
+    if (lsfg4) {
+        chain4.emplace(device, memory_allocator, *shaders, extent, format, built_flow_scale);
+    } else {
+        chain.emplace(device, memory_allocator, *shaders, extent, format, built_flow_scale);
+    }
+    framegen_log.notice("%s passes built at %ux%u, motion at %.0f%% (%ux%u)",
+                        lsfg4 ? "LSFG 4" : "LSFG 3.1", extent.width,
                         extent.height, built_flow_scale * 100.0f,
                         static_cast<u32>(static_cast<f32>(extent.width) * built_flow_scale),
                         static_cast<u32>(static_cast<f32>(extent.height) * built_flow_scale));

@@ -147,6 +147,8 @@ data class Ps3Settings(
     val frameGenPerformance: Boolean = true,
     // Optical-flow resolution as a percentage of full; lower is cheaper and blurrier in motion.
     val frameGenFlowScale: Int = 100,
+    /** 0 = LSFG 3.1, 1 = LSFG 4 (needs Lossless Scaling 3.3 or later). */
+    val frameGenModel: Int = 0,
     /** Hz to hold, or 0 for the fixed multiplier. Non-zero selects adaptive pacing. */
     val frameGenTargetRate: Int = 0,
     val writeColorBuffers: Boolean = false,
@@ -1214,6 +1216,7 @@ data class Settings(
         put("PS3/Video", "ZeroFG Frame Generation", "enum", ps3.zeroFg.coerceIn(0, 3).toString())
         put("PS3/Video", "Frame Generation Performance Mode", "bool", ps3.frameGenPerformance.toString())
         put("PS3/Video", "Frame Generation Flow Scale", "int", ps3.frameGenFlowScale.toString())
+        put("PS3/Video", "Frame Generation Model", "int", ps3.frameGenModel.coerceIn(0, 1).toString())
         put("PS3/Video", "Frame Generation Target Rate", "int", ps3.frameGenTargetRate.toString())
         // Temporary: the value reaches the core as 0 whatever the UI is set to, and all six
         // plumbing sites read correctly. This says what the object being applied actually holds.
@@ -2245,6 +2248,7 @@ data class Settings(
         put("ps3ZeroFg", ps3.zeroFg)
         put("ps3FrameGenPerformance", ps3.frameGenPerformance)
         put("ps3FrameGenFlowScale", ps3.frameGenFlowScale)
+        put("ps3FrameGenModel", ps3.frameGenModel)
         put("ps3FrameGenTargetRate", ps3.frameGenTargetRate)
         put("ps3WriteColorBuffers", ps3.writeColorBuffers)
         put("ps3GpuTurbo", ps3.gpuTurbo)
@@ -2630,6 +2634,7 @@ data class Settings(
                     zeroFg = json.optInt("ps3ZeroFg", def.ps3.zeroFg),
                     frameGenPerformance = json.optBoolean("ps3FrameGenPerformance", def.ps3.frameGenPerformance),
                     frameGenFlowScale = json.optInt("ps3FrameGenFlowScale", def.ps3.frameGenFlowScale),
+                    frameGenModel = json.optInt("ps3FrameGenModel", def.ps3.frameGenModel),
                     frameGenTargetRate = json.optInt("ps3FrameGenTargetRate", def.ps3.frameGenTargetRate),
                     writeColorBuffers = json.optBoolean("ps3WriteColorBuffers", def.ps3.writeColorBuffers),
                     gpuTurbo = json.optBoolean("ps3GpuTurbo", def.ps3.gpuTurbo),
@@ -2989,6 +2994,7 @@ data class Settings(
             if (current.ps3.zeroFg != base.ps3.zeroFg) j.put("ps3ZeroFg", current.ps3.zeroFg)
             if (current.ps3.frameGenPerformance != base.ps3.frameGenPerformance) j.put("ps3FrameGenPerformance", current.ps3.frameGenPerformance)
             if (current.ps3.frameGenFlowScale != base.ps3.frameGenFlowScale) j.put("ps3FrameGenFlowScale", current.ps3.frameGenFlowScale)
+            if (current.ps3.frameGenModel != base.ps3.frameGenModel) j.put("ps3FrameGenModel", current.ps3.frameGenModel)
             if (current.ps3.frameGenTargetRate != base.ps3.frameGenTargetRate) j.put("ps3FrameGenTargetRate", current.ps3.frameGenTargetRate)
             if (current.ps3.writeColorBuffers != base.ps3.writeColorBuffers) j.put("ps3WriteColorBuffers", current.ps3.writeColorBuffers)
             if (current.ps3.gpuTurbo != base.ps3.gpuTurbo) j.put("ps3GpuTurbo", current.ps3.gpuTurbo)
@@ -3324,6 +3330,7 @@ data class Settings(
                     zeroFg = if (overrides.has("ps3ZeroFg")) overrides.getInt("ps3ZeroFg") else base.ps3.zeroFg,
                     frameGenPerformance = if (overrides.has("ps3FrameGenPerformance")) overrides.getBoolean("ps3FrameGenPerformance") else base.ps3.frameGenPerformance,
                     frameGenFlowScale = if (overrides.has("ps3FrameGenFlowScale")) overrides.getInt("ps3FrameGenFlowScale") else base.ps3.frameGenFlowScale,
+                    frameGenModel = if (overrides.has("ps3FrameGenModel")) overrides.getInt("ps3FrameGenModel") else base.ps3.frameGenModel,
                     frameGenTargetRate = if (overrides.has("ps3FrameGenTargetRate")) overrides.getInt("ps3FrameGenTargetRate") else base.ps3.frameGenTargetRate,
                     writeColorBuffers = if (overrides.has("ps3WriteColorBuffers")) overrides.getBoolean("ps3WriteColorBuffers") else base.ps3.writeColorBuffers,
                     gpuTurbo = if (overrides.has("ps3GpuTurbo")) overrides.getBoolean("ps3GpuTurbo") else base.ps3.gpuTurbo,

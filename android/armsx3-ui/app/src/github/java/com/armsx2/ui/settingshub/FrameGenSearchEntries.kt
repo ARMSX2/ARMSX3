@@ -6,6 +6,7 @@ import com.armsx2.navigation.SettingsCategory
 internal val FRAME_GEN_SEARCH_ENTRIES: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("perf.framegen.title", true, SettingsCategory.Performance),
     SettingsSearchEntry("perf.framegen.label", true, SettingsCategory.Performance),
+    SettingsSearchEntry("perf.framegen.model.label", true, SettingsCategory.Performance),
     SettingsSearchEntry("perf.framegen.performance.label", true, SettingsCategory.Performance),
     SettingsSearchEntry("perf.framegen.flowScale.label", true, SettingsCategory.Performance),
     SettingsSearchEntry("perf.framegen.targetRate.label", true, SettingsCategory.Performance),

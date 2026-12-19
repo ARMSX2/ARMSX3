@@ -31,6 +31,27 @@ internal fun FrameGenCard(settings: Settings, viewModel: EmulationMenuViewModel)
             onSelect = { v -> viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(frameGeneration = v)) } },
         )
 
+        val hasLsfg4 = androidx.compose.runtime.remember {
+            runCatching { com.armsx3.core.ARMSX3.instance.frameGenShaderCount() }.getOrDefault(0)
+        } >= com.armsx2.ui.settings.FRAME_GEN_SHADERS_WITH_LSFG4
+        HorizontalOptions(
+            title = str("perf.framegen.model.label"),
+            options = listOf(
+                0 to str("perf.framegen.model.lsfg31"),
+                1 to str("perf.framegen.model.lsfg4"),
+            ),
+            selected = settings.ps3.frameGenModel.coerceIn(0, 1),
+            onSelect = { v -> viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(frameGenModel = v)) } },
+        )
+        if (!hasLsfg4 && settings.ps3.frameGenModel == 1) {
+            Text(
+                str("perf.framegen.model.unavailable"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+
         // The rest of frame generation, which until now only existed in the main settings
         // screen. Someone who opens this menu mid-game is here to change exactly these:
         // the multiplier alone cannot answer "it is generating, but the picture is unsteady"

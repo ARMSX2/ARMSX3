@@ -75,6 +75,13 @@ namespace vk::frame_gen
 	// How many shaders are held. Zero means frame generation will not start.
 	int shader_count();
 
+	// Frame generation model: 0 = LSFG 3.1, 1 = LSFG 4. Set by the app ("Video@@Frame Generation
+	// Model", per game like its other settings) rather than kept in g_cfg: system_config.h is part
+	// of the SPU cache key, and a new entry there would make every player recompile every game's
+	// SPU code for a setting SPU code never reads.
+	void set_model(u32 model);
+	u32 model();
+
 	// An image both devices can see.
 	//
 	// A plain device-local image. The passes run on our own device now, so there is no second

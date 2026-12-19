@@ -733,6 +733,7 @@ if(TARGET 3rdparty_vulkan)
         RSX/VK/FrameGen/FrameGen.cpp
         RSX/VK/FrameGen/FrameGenPacer.cpp
         RSX/VK/FrameGen/LosslessDll.cpp
+        RSX/VK/FrameGen/Lsfg4Chain.cpp
         RSX/VK/FrameGen/LsfgAlpha.cpp
         RSX/VK/FrameGen/LsfgBeta.cpp
         RSX/VK/FrameGen/LsfgChain.cpp
@@ -817,6 +818,7 @@ target_link_libraries(rpcs3_emu
     PRIVATE
         3rdparty::glslang
         3rdparty::spirv-cross
+        3rdparty::dxbc
         3rdparty::libpng
         3rdparty::rtmidi
         3rdparty::yaml-cpp
@@ -825,6 +827,11 @@ target_link_libraries(rpcs3_emu
         3rdparty::chdr
         3rdparty::libcurl
 )
+# Frame generation translates the user's Lossless.dll shaders with it (LsfgTranslate.cpp). Set on
+# that one file, not the target: a target-wide definition changes every unit's compile command,
+# the SPU compiler's included, and those are part of the SPU cache key. The iOS build compiles the
+# frame generation sources on its own and does not link the translator.
+set_property(SOURCE RSX/VK/FrameGen/LsfgTranslate.cpp APPEND PROPERTY COMPILE_DEFINITIONS ARMSX3_HAS_DXBC)
 
 if(APPLE)
     check_function_exists(clock_gettime HAVE_CLOCK_GETTIME)

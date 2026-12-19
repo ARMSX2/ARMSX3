@@ -435,6 +435,7 @@ namespace vk::frame_gen
 		//
 		// The path is stored first: BuildShaderCache reads it back through GetLosslessDllPath,
 		// and keeping it means the cache can be rebuilt later without asking the user again.
+		const std::string previous_dll_path = g_cfg.video.frame_generation_dll_path.to_string();
 		g_cfg.video.frame_generation_dll_path.from_string(dll_path);
 
 		// Built with the flags the passes will read with, taken from the device that will run
@@ -470,6 +471,12 @@ namespace vk::frame_gen
 
 			g_import_error = fmt::format("Lossless Scaling %s", why);
 			framegen_log.error("Shader import failed: %s", g_import_error);
+
+			// A file that did not work must not cost the user the import that did. The cache is
+			// only ever written on success, so pointing back at the previous DLL is enough for it
+			// to keep loading.
+			g_cfg.video.frame_generation_dll_path.from_string(previous_dll_path);
+			g_shader_probe_done.store(false, std::memory_order_release);
 			return -1;
 		}
 
@@ -1854,4 +1861,22 @@ namespace vk::frame_gen
 	std::string status_text() { return {}; }
 #endif
 
+}
+
+namespace vk::frame_gen
+{
+	namespace
+	{
+		atomic_t<u32> g_model{0};
+	}
+
+	void set_model(u32 model)
+	{
+		g_model.store(model > 1 ? 0 : model);
+	}
+
+	u32 model()
+	{
+		return g_model.load();
+	}
 }

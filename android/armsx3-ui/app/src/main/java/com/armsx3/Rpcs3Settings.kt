@@ -587,6 +587,10 @@ object Rpcs3Settings {
     fun setFrameGenFlowScale(percent: Int) =
         setInt("$VIDEO@@Frame Generation Flow Scale", percent.coerceIn(25, 100))
 
+    /** 0 = LSFG 3.1, 1 = LSFG 4. */
+    fun setFrameGenModel(model: Int) =
+        setInt("$VIDEO@@Frame Generation Model", model.coerceIn(0, 1))
+
     /** Hz to hold, or 0 for the fixed multiplier. Bounds match what the core accepts. */
     fun setFrameGenTargetRate(hz: Int) =
         setInt("$VIDEO@@Frame Generation Target Rate", hz.coerceIn(0, 480))

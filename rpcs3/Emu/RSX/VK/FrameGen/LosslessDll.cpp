@@ -323,8 +323,30 @@ template <typename Map>
 }
 
 [[nodiscard]] u32 VariantOffset(ShaderVariant variant) {
-    return variant == ShaderVariant::NativeFp16 ? PerformanceShader::NATIVE_FP16_OFFSET
-                                                : PerformanceShader::NATIVE_FP32_OFFSET;
+    switch (variant) {
+    case ShaderVariant::NativeFp16:
+        return PerformanceShader::NATIVE_FP16_OFFSET;
+    case ShaderVariant::NativeFp32:
+        return PerformanceShader::NATIVE_FP32_OFFSET;
+    default:
+        return 0;
+    }
+}
+
+template <typename Map>
+[[nodiscard]] bool HasDxbcShaders(const Map& resources, const std::vector<u32>& ids) {
+    return std::ranges::all_of(ids, [&](u32 id) {
+        const auto hit = resources.find(id);
+        return hit != resources.end() && IsDxbcModule(hit->second);
+    });
+}
+
+[[nodiscard]] std::vector<u32> Lsfg4ShaderIds() {
+    std::vector<u32> ids;
+    for (u32 id = Lsfg4Shader::FIRST; id <= Lsfg4Shader::LAST; ++id) {
+        ids.push_back(id);
+    }
+    return ids;
 }
 
 template <typename Map>
@@ -347,6 +369,10 @@ template <typename Map>
     if (allow_fp16 && HasNativeVariant(resources, ShaderVariant::NativeFp16)) {
         return ShaderVariant::NativeFp16;
     }
+    // ARMSX3: no SPIR-V in the DLL (Lossless Scaling 3.3 and later) -- translate its D3D11 set.
+    if (HasDxbcShaders(resources, PerformanceShaderIds())) {
+        return ShaderVariant::TranslatedDxbc;
+    }
     return std::nullopt;
 }
 
@@ -360,11 +386,29 @@ template <typename Map>
         if (hit == resources.end()) {
             return LosslessStatus::MissingShaders;
         }
-        std::vector<u32> adopted = AdoptSpirvModule(hit->second);
+        std::vector<u32> adopted = variant == ShaderVariant::TranslatedDxbc
+                                       ? TranslateDxbcModule(hit->second)
+                                       : AdoptSpirvModule(hit->second);
         if (adopted.empty()) {
             return LosslessStatus::TranslationFailed;
         }
         out_modules.emplace(id, std::move(adopted));
+    }
+
+    // ARMSX3: LSFG 4 rides along when the DLL has it. All or nothing, and never fatal: a DLL from
+    // before Lossless Scaling 3.3 simply has no LSFG 4, and LSFG 3.1 above still works.
+    if (HasDxbcShaders(resources, Lsfg4ShaderIds())) {
+        ShaderModules lsfg4;
+        for (const u32 id : Lsfg4ShaderIds()) {
+            std::vector<u32> words = TranslateDxbcModule(resources.find(id)->second);
+            if (words.empty()) {
+                framegen_log.warning("LSFG 4 shader %u did not translate; LSFG 4 unavailable", id);
+                lsfg4.clear();
+                break;
+            }
+            lsfg4.emplace(id, std::move(words));
+        }
+        out_modules.merge(lsfg4);
     }
     return LosslessStatus::Ok;
 }
@@ -706,6 +750,10 @@ LosslessStatus LoadShaderModules(ShaderModules& out_modules, bool allow_fp16, bo
     }
 
     return LosslessStatus::Ok;
+}
+
+bool HasLsfg4(const ShaderModules& modules) {
+    return std::ranges::all_of(Lsfg4ShaderIds(), [&](u32 id) { return modules.contains(id); });
 }
 
 bool Float16Allowed() {

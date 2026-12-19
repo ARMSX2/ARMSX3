@@ -11,6 +11,7 @@
 #pragma once
 
 #include "Emu/system_config.h"
+#include "Emu/RSX/VK/VKFrameGen.h"
 
 namespace vk::lsfg
 {
@@ -48,6 +49,13 @@ namespace vk::lsfg
 		// target only helps when it is reachable in whole frames from the rate the game is
 		// actually managing -- 120 against 36 wants two, 60 against 36 wants two thirds of one.
 		return g_cfg.video.frame_generation_target_rate.get();
+	}
+
+	/// LSFG 4 instead of 3.1. Needs a Lossless.dll from Lossless Scaling 3.3 or later; without one
+	/// LSFG 3.1 runs.
+	inline bool lsfg4()
+	{
+		return ::vk::frame_gen::model() == 1;
 	}
 
 	/// The cheaper 3.1p shader family.

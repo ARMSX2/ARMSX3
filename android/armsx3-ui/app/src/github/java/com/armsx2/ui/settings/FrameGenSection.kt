@@ -28,8 +28,13 @@ import com.armsx3.core.ARMSX3
  * Github build only, like its strings and the library it drives: none of it ships through the
  * store. The play build has a note in its place (src/play).
  */
+/** Shader count once an LSFG 4 DLL is imported: LSFG 3.1's 25 and LSFG 4's 32. Matches the core. */
+internal const val FRAME_GEN_SHADERS_WITH_LSFG4 = 57
+
 @Composable
 internal fun FrameGenSection(s: Settings, apply: (Settings) -> Unit) {
+    var shaderCount by remember { mutableStateOf(runCatching { ARMSX3.instance.frameGenShaderCount() }.getOrDefault(0)) }
+    val hasLsfg4 = shaderCount >= FRAME_GEN_SHADERS_WITH_LSFG4
     CollapsibleSection(str("perf.framegen.title")) {
         SegmentedGridRow(
             label = str("perf.framegen.label"),
@@ -44,6 +49,17 @@ internal fun FrameGenSection(s: Settings, apply: (Settings) -> Unit) {
             description = str("perf.framegen.description"),
             onChange = { apply(s.copy(ps3 = s.ps3.copy(frameGeneration = it))) },
             notDefault = s.notDefault { it.ps3.frameGeneration },
+        )
+        SettingsDivider()
+        SegmentedGridRow(
+            label = str("perf.framegen.model.label"),
+            options = listOf(str("perf.framegen.model.lsfg31"), str("perf.framegen.model.lsfg4")),
+            selectedIndex = s.ps3.frameGenModel.coerceIn(0, 1),
+            columns = 2,
+            description = if (hasLsfg4) str("perf.framegen.model.description")
+                          else str("perf.framegen.model.description") + "\n\n" + str("perf.framegen.model.unavailable"),
+            onChange = { apply(s.copy(ps3 = s.ps3.copy(frameGenModel = it))) },
+            notDefault = s.notDefault { it.ps3.frameGenModel },
         )
         SettingsDivider()
         ToggleRow(
@@ -78,7 +94,7 @@ internal fun FrameGenSection(s: Settings, apply: (Settings) -> Unit) {
             notDefault = s.notDefault { it.ps3.frameGenTargetRate },
         )
         SettingsDivider()
-        FrameGenShaderRow()
+        FrameGenShaderRow(shaderCount) { shaderCount = it }
     }
 }
 
@@ -95,9 +111,8 @@ internal fun FrameGenSection(s: Settings, apply: (Settings) -> Unit) {
  * is deleted afterwards -- only the translated SPIR-V is kept.
  */
 @Composable
-private fun FrameGenShaderRow() {
+private fun FrameGenShaderRow(count: Int, onCount: (Int) -> Unit) {
     val ctx = LocalContext.current
-    var count by remember { mutableStateOf(runCatching { ARMSX3.instance.frameGenShaderCount() }.getOrDefault(0)) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
@@ -123,7 +138,7 @@ private fun FrameGenShaderRow() {
                 tmp.delete()
 
                 if (n > 0) {
-                    count = n
+                    onCount(n)
                 } else {
                     error = ARMSX3.instance.frameGenShaderError().ifEmpty { failedMsg }
                 }

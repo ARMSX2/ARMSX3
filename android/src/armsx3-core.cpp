@@ -8935,6 +8935,13 @@ extern "C" const char *_armsx3_frameGenShaderError() {
 
 extern "C" bool _armsx3_settingsSet(std::string_view path,
                                    std::string_view valueString) {
+  // Frame generation model lives outside g_cfg (see vk::frame_gen::set_model): the app owns it
+  // and sends it here at boot and on every change, like the rest of its settings.
+  if (path == "Video@@Frame Generation Model") {
+    vk::frame_gen::set_model(valueString == "1" ? 1u : 0u);
+    return true;
+  }
+
   auto root = find_cfg_node(&g_cfg, path);
 
   if (root == nullptr) {
