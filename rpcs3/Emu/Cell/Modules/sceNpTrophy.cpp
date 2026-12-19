@@ -830,6 +830,20 @@ error_code sceNpTrophyRegisterContext(ppu_thread& ppu, u32 context, u32 handle, 
 					}
 				}
 			}
+
+			// A game can store the status in its callback and act on it in its main loop, a frame later.
+			// Returning before that can leave it waiting for SCE_NP_TROPHY_STATUS_PROCESSING_COMPLETE (seen in Star Ocean: The Last Hope International).
+			u64 current = get_system_time();
+
+			for (const u64 until = current + 200'000; current < until; current = get_system_time())
+			{
+				thread_ctrl::wait_for(until - current);
+
+				if (thread_ctrl::state() == thread_state::aborting)
+				{
+					return {};
+				}
+			}
 		}
 	}
 
