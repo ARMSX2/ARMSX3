@@ -53,7 +53,7 @@ class DriverUpdateOfferTest {
     @Test
     fun offeredOnAdreno6xx7xxAndTheListed8xxParts() {
         for (r in listOf("Adreno (TM) 630", "Adreno (TM) 640", "Adreno (TM) 650", "Adreno (TM) 740",
-            "Adreno (TM) 750", "Adreno (TM) 810", "Adreno (TM) 825", "Adreno (TM) 830", "Adreno (TM) 845",
+            "Adreno (TM) 750", "Adreno (TM) 810", "Adreno (TM) 812", "Adreno (TM) 825", "Adreno (TM) 830", "Adreno (TM) 831", "Adreno (TM) 845",
             "Adreno (TM) A12")) {
             assertEquals(r, turnipLabel, CustomDriver.offerLabel(r))
         }
@@ -61,7 +61,7 @@ class DriverUpdateOfferTest {
 
     @Test
     fun notOfferedElsewhere() {
-        for (r in listOf("Adreno (TM) 540", "Adreno (TM) 812", "Adreno (TM) 6100", "Mali-G715-Immortalis MC11",
+        for (r in listOf("Adreno (TM) 540", "Adreno (TM) 815", "Adreno (TM) 6100", "Mali-G715-Immortalis MC11",
             "Mali-G57 MC2", "Samsung Xclipse 940", "PowerVR B-Series BXM-8-256", null)) {
             assertNull(r.toString(), CustomDriver.offerLabel(r))
         }
