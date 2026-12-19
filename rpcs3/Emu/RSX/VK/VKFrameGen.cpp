@@ -10,10 +10,6 @@
 #include "Emu/Cell/timers.hpp"
 
 #ifdef __ANDROID__
-#include "3rdparty/lsfg/armsx3_lsfg_shim.h"
-#include <dlfcn.h>
-#include <map>
-#include <mutex>
 #include "FrameGen/FrameGen.h"
 #include "FrameGen/LsfgVkCompat.h"
 #include "FrameGen/LosslessDll.h"
@@ -40,46 +36,7 @@ namespace vk::frame_gen
 #ifdef __ANDROID__
 	namespace
 	{
-		struct lsfg_api
-		{
-			void* handle = nullptr;
-
-			uint32_t (*abi_version)() = nullptr;
-			int (*initialize)(uint64_t, int, float, uint64_t, int, armsx3_lsfg_shader_loader, void*) = nullptr;
-			int32_t (*create_context_ahb)(void*, void*, void* const*, uint32_t, uint32_t, uint32_t, int32_t) = nullptr;
-			int (*present)(int32_t, int, const int*, uint32_t) = nullptr;
-			int (*destroy_context)(int32_t) = nullptr;
-			void (*wait_idle)() = nullptr;
-			void (*finalize)() = nullptr;
-			const char* (*last_error)() = nullptr;
-			int (*import_shaders)(const char*) = nullptr;
-			int (*shader_count)() = nullptr;
-			int (*get_shader)(const char*, const uint8_t**, uint32_t*) = nullptr;
-
-			bool ok = false;
-			std::string failure;
-		};
-
-		lsfg_api g_api;
-		std::once_flag g_load_once;
-		bool g_initialized = false;
-
-		// The imported shaders, kept on THIS side of the dlopen boundary.
-		//
-		// They used to live only in the library's own map, which meant they lasted exactly as long
-		// as the process: the user picked Lossless.dll, the shim extracted 52 shaders, the copied
-		// DLL was deleted, and the next launch had nothing. generate() then returned 0 before doing
-		// any work, silently, so frame generation simply never ran again and there was nothing in
-		// the log to say why. Re-importing on every boot is not a reasonable thing to ask.
-		//
-		// Holding them here rather than adding a "put this shader back" entry point to the shim
-		// keeps the C ABI as it is, and this is where they have to be serialised from anyway.
-		std::map<std::string, std::vector<u8>> g_shaders;
-		bool g_shaders_loaded = false;
-
-		// The reason the last import failed, phrased for the user rather than the log. This used
-		// to come from the dlopen'd library's last_error(); the ported extractor has no such
-		// channel, so it is kept here.
+		// The reason the last import failed, phrased for the user rather than the log.
 		std::string g_import_error;
 
 		// Memoised answer for shader_count().
@@ -96,343 +53,28 @@ namespace vk::frame_gen
 		std::atomic<int> g_shader_probe_result{0};   // the cache file has been looked for (found or not)
 		// Why the probe found no shaders: a LosslessStatus, or -1 for a load that succeeded empty.
 		std::atomic<int> g_shader_probe_status{0};
-
-		// Every shader name the shim extracts, in its order.
-		//
-		// Duplicated from armsx3_lsfg_shim.cpp deliberately: the shim's C ABI can look a shader up
-		// by name but cannot enumerate, and adding an enumeration entry point to serialise a map we
-		// already have to copy across the boundary would be the longer way round. Both families are
-		// listed because a given Lossless Scaling version ships only one, and which one is present
-		// is not knowable ahead of time.
-		constexpr const char* k_shader_names[] = {
-			"mipmaps", "alpha[0]", "alpha[1]", "alpha[2]", "alpha[3]",
-			"beta[0]", "beta[1]", "beta[2]", "beta[3]", "beta[4]",
-			"gamma[0]", "gamma[1]", "gamma[2]", "gamma[3]", "gamma[4]",
-			"delta[0]", "delta[1]", "delta[2]", "delta[3]", "delta[4]",
-			"delta[5]", "delta[6]", "delta[7]", "delta[8]", "delta[9]",
-			"generate",
-			"p_mipmaps", "p_alpha[0]", "p_alpha[1]", "p_alpha[2]", "p_alpha[3]",
-			"p_beta[0]", "p_beta[1]", "p_beta[2]", "p_beta[3]", "p_beta[4]",
-			"p_gamma[0]", "p_gamma[1]", "p_gamma[2]", "p_gamma[3]", "p_gamma[4]",
-			"p_delta[0]", "p_delta[1]", "p_delta[2]", "p_delta[3]", "p_delta[4]",
-			"p_delta[5]", "p_delta[6]", "p_delta[7]", "p_delta[8]", "p_delta[9]",
-			"p_generate",
-		};
-
-		// Translated SPIR-V only -- never the DLL, which is the user's own property and is deleted
-		// straight after extraction.
-		std::string shader_cache_path()
-		{
-			return fs::get_cache_dir() + "framegen_shaders.bin";
-		}
-
-		constexpr u32 k_cache_magic = 0x33474641; // "AFG3"
-		constexpr u32 k_cache_version = 1;
-
-		void save_shader_cache()
-		{
-			fs::file out(shader_cache_path(), fs::rewrite);
-
-			if (!out)
-			{
-				framegen_log.warning("Could not write the shader cache; shaders will need importing again next launch");
-				return;
-			}
-
-			const u32 count = ::size32(g_shaders);
-
-			out.write(k_cache_magic);
-			out.write(k_cache_version);
-			out.write(count);
-
-			for (const auto& [name, spirv] : g_shaders)
-			{
-				const u32 name_len = ::size32(name);
-				const u32 size = ::size32(spirv);
-
-				out.write(name_len);
-				out.write(name.data(), name.size());
-				out.write(size);
-				out.write(spirv.data(), spirv.size());
-			}
-
-			framegen_log.notice("Cached %u shaders to %s", g_shaders.size(), shader_cache_path());
-		}
-
-		// Returns how many were restored. Zero is the ordinary "user has not imported anything yet"
-		// case and is not an error.
-		u32 load_shader_cache()
-		{
-			if (g_shaders_loaded)
-			{
-				return ::size32(g_shaders);
-			}
-
-			g_shaders_loaded = true;
-
-			fs::file in(shader_cache_path());
-
-			if (!in)
-			{
-				return 0;
-			}
-
-			u32 magic = 0, version = 0, count = 0;
-
-			if (!in.read(magic) || !in.read(version) || !in.read(count) ||
-				magic != k_cache_magic || version != k_cache_version)
-			{
-				framegen_log.warning("Shader cache is not one this build understands; ignoring it");
-				return 0;
-			}
-
-			for (u32 i = 0; i < count; ++i)
-			{
-				u32 name_len = 0, size = 0;
-
-				if (!in.read(name_len) || name_len == 0 || name_len > 64)
-				{
-					break;
-				}
-
-				std::string name(name_len, '\0');
-
-				if (in.read(name.data(), name_len) != name_len || !in.read(size) || size == 0 || size > 4u * 1024 * 1024)
-				{
-					break;
-				}
-
-				std::vector<u8> spirv(size);
-
-				if (in.read(spirv.data(), size) != size)
-				{
-					break;
-				}
-
-				g_shaders[std::move(name)] = std::move(spirv);
-			}
-
-			if (g_shaders.empty())
-			{
-				framegen_log.warning("Shader cache was unreadable; import Lossless.dll again");
-			}
-			else
-			{
-				framegen_log.notice("Restored %u shaders from the cache", g_shaders.size());
-			}
-
-			return ::size32(g_shaders);
-		}
-
-		template <typename T>
-		bool resolve(void* handle, const char* name, T& out)
-		{
-			out = reinterpret_cast<T>(dlsym(handle, name));
-
-			if (!out)
-			{
-				framegen_log.error("libarmsx3_lsfg.so is missing '%s' (%s)", name, dlerror());
-				return false;
-			}
-
-			return true;
-		}
-
-		void load_library()
-		{
-			// No path: the linker searches the APK's nativeLibraryDir, which is where the build
-			// packages it. Naming an absolute path would break as soon as the app is installed
-			// somewhere unexpected (split APKs, app cloning, some OEM launchers).
-			g_api.handle = dlopen("libarmsx3_lsfg.so", RTLD_NOW | RTLD_LOCAL);
-
-			if (!g_api.handle)
-			{
-				// Absent library is the normal case for a build that did not package it, so this
-				// is not an error -- frame generation is simply not on offer.
-				g_api.failure = "frame generation library not present in this build";
-				framegen_log.notice("libarmsx3_lsfg.so not loaded: %s", dlerror());
-				return;
-			}
-
-			// RTLD_LOCAL above matters as much as the separate .so does: RTLD_GLOBAL would put
-			// framegen's volk symbols into the global lookup scope, where they could satisfy our
-			// renderer's vk* references. The isolation is only complete with both.
-			if (!resolve(g_api.handle, "armsx3_lsfg_abi_version", g_api.abi_version))
-			{
-				g_api.failure = "frame generation library is malformed";
-				return;
-			}
-
-			if (const uint32_t v = g_api.abi_version(); v != ARMSX3_LSFG_ABI_VERSION)
-			{
-				// Refuse rather than adapt. A mismatched library means structs of different
-				// shapes on either side of a dlopen boundary, which fails in ways that look like
-				// driver bugs.
-				g_api.failure = fmt::format("frame generation library is version %u, this build expects %u",
-					v, ARMSX3_LSFG_ABI_VERSION);
-				framegen_log.error("%s", g_api.failure);
-				return;
-			}
-
-			const bool all =
-				resolve(g_api.handle, "armsx3_lsfg_initialize", g_api.initialize) &&
-				resolve(g_api.handle, "armsx3_lsfg_create_context_ahb", g_api.create_context_ahb) &&
-				resolve(g_api.handle, "armsx3_lsfg_present", g_api.present) &&
-				resolve(g_api.handle, "armsx3_lsfg_destroy_context", g_api.destroy_context) &&
-				resolve(g_api.handle, "armsx3_lsfg_wait_idle", g_api.wait_idle) &&
-				resolve(g_api.handle, "armsx3_lsfg_finalize", g_api.finalize) &&
-				resolve(g_api.handle, "armsx3_lsfg_last_error", g_api.last_error) &&
-				resolve(g_api.handle, "armsx3_lsfg_import_shaders", g_api.import_shaders) &&
-				resolve(g_api.handle, "armsx3_lsfg_shader_count", g_api.shader_count) &&
-				resolve(g_api.handle, "armsx3_lsfg_get_shader", g_api.get_shader);
-
-			if (!all)
-			{
-				g_api.failure = "frame generation library is missing entry points";
-				return;
-			}
-
-			g_api.ok = true;
-			framegen_log.success("Frame generation library loaded (ABI %u)", ARMSX3_LSFG_ABI_VERSION);
-		}
-
-		// Trampoline from the C ABI back to the caller's shader provider.
-		//
-		// The buffer handed to framegen has to outlive the call, so it is parked in a thread_local
-		// that the next request overwrites. framegen copies what it is given before asking for the
-		// next shader, so one slot is enough -- and it avoids handing out a pointer into a
-		// temporary, which is the obvious way to get this wrong.
-		struct shader_bridge
-		{
-			std::vector<u8> (*fn)(const std::string&, void*) = nullptr;
-			void* user = nullptr;
-		};
-
-		thread_local std::vector<u8> t_shader_scratch;
-
-		// Static, NOT a local in initialize().
-		//
-		// framegen copies the std::function it is handed into ShaderPool::source and keeps it for
-		// the lifetime of its VkDevice -- it does not resolve the shaders during initialize(), it
-		// resolves them lazily while BUILDING THE CONTEXT. So the `user` pointer travelling with
-		// that callback has to outlive initialize() too.
-		//
-		// It used to be a stack local. initialize() returned, the frame died, and the first shader
-		// request during createContextFromAHB read fn out of dead stack and called it: "Segfault
-		// executing location 000000725200d590" on the RSX thread, ~750us after the successful
-		// "Frame generation initialized" line. A mapped, non-executable address is what a stale
-		// stack pointer looks like when you call through it.
-		shader_bridge g_shader_bridge;
-
-		int shader_trampoline(const char* name, const uint8_t** out_data, uint32_t* out_size, void* user)
-		{
-			auto* bridge = static_cast<shader_bridge*>(user);
-
-			if (!bridge || !bridge->fn || !name || !out_data || !out_size)
-			{
-				return ARMSX3_LSFG_ERR_BAD_ARGUMENT;
-			}
-
-			t_shader_scratch = bridge->fn(name, bridge->user);
-
-			if (t_shader_scratch.empty())
-			{
-				framegen_log.error("No shader available for '%s'", name);
-				return ARMSX3_LSFG_ERR_SHADERS;
-			}
-
-			*out_data = t_shader_scratch.data();
-			*out_size = static_cast<uint32_t>(t_shader_scratch.size());
-			return ARMSX3_LSFG_OK;
-		}
 	}
 
+	// Frame generation is part of the core: Camille's implementation, ported from Eden (see
+	// FrameGen/), runs on the renderer's own device. It needs the shaders from the player's
+	// Lossless.dll, which shader_count() reports on, and nothing else.
 	bool available()
 	{
-		std::call_once(g_load_once, load_library);
-		return g_api.ok;
+		return true;
 	}
 
 	std::string unavailable_reason()
 	{
-		std::call_once(g_load_once, load_library);
-		return g_api.ok ? std::string{} : g_api.failure;
-	}
-
-	bool initialize(u64 device_uuid, bool is_hdr, f32 flow_scale, u32 generated_frames,
-		bool performance, std::vector<u8> (*shader_for)(const std::string&, void*), void* user)
-	{
-		if (!available() || !shader_for)
-		{
-			return false;
-		}
-
-		if (g_initialized)
-		{
-			return true;
-		}
-
-		g_shader_bridge = shader_bridge{shader_for, user};
-
-		const int rc = g_api.initialize(device_uuid, is_hdr ? 1 : 0, flow_scale, generated_frames,
-			performance ? 1 : 0, &shader_trampoline, &g_shader_bridge);
-
-		if (rc != ARMSX3_LSFG_OK)
-		{
-			framegen_log.error("Frame generation failed to initialize (%d): %s", rc, g_api.last_error());
-			return false;
-		}
-
-		g_initialized = true;
-		framegen_log.success("Frame generation initialized (%u generated frame(s), %s shaders, flow scale %.2f)",
-			generated_frames, performance ? "3.1p performance" : "3.1 quality", flow_scale);
-		return true;
-	}
-
-	bool initialized()
-	{
-		return g_initialized;
-	}
-
-	void shutdown()
-	{
-		if (!g_initialized)
-		{
-			return;
-		}
-
-		g_api.finalize();
-		g_initialized = false;
-		framegen_log.notice("Frame generation shut down");
+		return {};
 	}
 
 	const char* last_error()
 	{
-		// The import error first: it is the one a user can act on, and the library's own channel
-		// only ever described failures inside the path that no longer runs.
-		if (!g_import_error.empty())
-		{
-			return g_import_error.c_str();
-		}
-
-		return g_api.ok && g_api.last_error ? g_api.last_error() : "";
+		return g_import_error.c_str();
 	}
 
 	int import_shaders(const std::string& dll_path)
 	{
-		if (!available())
-		{
-			return -1;
-		}
-
-		// Drives the ported extractor, not the old library.
-		//
-		// This used to call into libarmsx3_lsfg.so, which kept its own copy of the shaders. The
-		// passes read LosslessDll's cache instead, so importing through the library would have
-		// looked like it worked -- a count comes back, the settings screen says so -- and then
-		// frame generation would have refused to start because the cache the passes actually
-		// read was still empty.
-		//
 		// The path is stored first: BuildShaderCache reads it back through GetLosslessDllPath,
 		// and keeping it means the cache can be rebuilt later without asking the user again.
 		const std::string previous_dll_path = g_cfg.video.frame_generation_dll_path.to_string();
@@ -480,7 +122,6 @@ namespace vk::frame_gen
 			return -1;
 		}
 
-		g_shaders_loaded = true;
 		g_import_error.clear();
 		g_shader_probe_done.store(false, std::memory_order_release);
 		framegen_log.success("Interpolation shaders imported from %s", dll_path);
@@ -489,11 +130,6 @@ namespace vk::frame_gen
 
 	int shader_count()
 	{
-		if (!available())
-		{
-			return 0;
-		}
-
 		if (g_shader_probe_done.load(std::memory_order_acquire))
 		{
 			return g_shader_probe_result.load(std::memory_order_relaxed);
@@ -538,13 +174,6 @@ namespace vk::frame_gen
 	bool available() { return false; }
 	std::string unavailable_reason() { return "frame generation is only available on Android"; }
 
-	bool initialize(u64, bool, f32, u32, bool, std::vector<u8> (*)(const std::string&, void*), void*)
-	{
-		return false;
-	}
-
-	bool initialized() { return false; }
-	void shutdown() {}
 	const char* last_error() { return ""; }
 	int import_shaders(const std::string&) { return -1; }
 	int shader_count() { return 0; }
@@ -953,7 +582,6 @@ namespace vk::frame_gen
 			}
 		}
 
-		int32_t g_context = -1;
 		u32 g_context_outputs = 0;
 		bool g_disabled = false;        // a failure is permanent for the session
 
@@ -968,32 +596,6 @@ namespace vk::frame_gen
 			}
 		}
 
-		// Serve a shader framegen asks for by name.
-		//
-		// Our own copy first: after a restart it is the only copy there is, because the library's
-		// map is populated by an import that happened in a previous process. The library is still
-		// asked as a fallback for the case where an import just succeeded but the cache write did
-		// not.
-		std::vector<u8> shader_from_library(const std::string& name, void*)
-		{
-			load_shader_cache();
-
-			if (const auto it = g_shaders.find(name); it != g_shaders.end() && !it->second.empty())
-			{
-				return it->second;
-			}
-
-			const uint8_t* data = nullptr;
-			uint32_t size = 0;
-
-			if (!g_api.get_shader || g_api.get_shader(name.c_str(), &data, &size) != ARMSX3_LSFG_OK)
-			{
-				return {};
-			}
-
-			return std::vector<u8>(data, data + size);
-		}
-
 		void disable(const char* why)
 		{
 			g_disabled = true;
@@ -1002,14 +604,6 @@ namespace vk::frame_gen
 
 		void release_generation_context()
 		{
-			if (g_context >= 0)
-			{
-				// destroy_context waits for framegen's device to go idle before it drops anything,
-				// so the output images below are not still being written when they are freed.
-				g_api.destroy_context(g_context);
-				g_context = -1;
-			}
-
 			// Retired, not destroyed: see g_retired.
 			for (auto& out : g_shared_out)
 			{
@@ -1048,7 +642,6 @@ namespace vk::frame_gen
 		g_game_res = false;
 
 
-		g_context = -1;
 		g_context_outputs = 0;
 		g_shared_w = 0;
 		g_shared_h = 0;

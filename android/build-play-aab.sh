@@ -18,9 +18,6 @@
 #                             FOREGROUND_SERVICE_SPECIAL_USE (online keep-alive), is declared there.
 #                             RECORD_AUDIO is the app's own now (microphone for singing games), so
 #                             it is expected, and the data safety form covers it.
-#   libarmsx3_lsfg.so         frame generation ships on Play too (since 12-19), so the library
-#                             MUST be in the bundle; without it the feature silently reads as
-#                             unavailable on every device
 #   updateprovider            the FileProvider that hands the downloaded APK to the installer
 #
 # Fails closed: if a check cannot run, that is a failure too.
@@ -84,7 +81,6 @@ fi
 # nothing to explain why. Play serves one bundle to every device, so the ISA floor has to be the
 # lowest one ARMSX3 supports.
 CORE_SRC="$(cd "$HERE/.." && pwd)/build-legacy/android/libarmsx3-core.so"
-LSFG_SRC="$(cd "$HERE/.." && pwd)/build-legacy/3rdparty/lsfg/libarmsx3_lsfg.so"
 JNI="$UI/app/src/main/jniLibs/arm64-v8a"
 
 if [ ! -f "$CORE_SRC" ]; then
@@ -111,13 +107,8 @@ fi
 
 "$STRIP" --strip-unneeded -o "$JNI/libarmsx3-core.so" "$CORE_SRC"
 
-# Frame generation's library, from the same legacy build (build-variants.sh builds both).
-if [ ! -f "$LSFG_SRC" ]; then
-	echo "FAIL: libarmsx3_lsfg.so not built. Run build-variants.sh for legacy first." >&2
-	exit 1
-fi
-rm -f "$UI/app/src/github/jniLibs/arm64-v8a/libarmsx3_lsfg.so"
-"$STRIP" --strip-unneeded -o "$JNI/libarmsx3_lsfg.so" "$LSFG_SRC"
+# Frame generation is in the core; a library left over from an older build must not ship.
+rm -f "$JNI/libarmsx3_lsfg.so" "$UI/app/src/github/jniLibs/arm64-v8a/libarmsx3_lsfg.so"
 
 echo "==> Building Play bundle (minSdk $MIN_SDK, minify off)"
 ( cd "$UI" && ./gradlew --quiet :app:bundlePlayRelease "-Parmsx3.minSdk=$MIN_SDK" -Parmsx3.noMinify -Parmsx3.uploadSigning )
@@ -201,12 +192,6 @@ LISTING="$(unzip -l "$AAB")"
 # from a bundle that plainly contained it, while the absence checks passed for the wrong reason,
 # because grep read to the end and found nothing. Piping printf instead of unzip moved the
 # broken pipe rather than removing it; case has no subprocess to signal.
-if [[ "$LISTING" == *libarmsx3_lsfg.so* ]]; then
-	echo "  ok: libarmsx3_lsfg.so present"
-else
-	echo "FAIL: libarmsx3_lsfg.so is missing from the bundle -- frame generation would read as unavailable" >&2
-	fail=1
-fi
 
 # And the things that MUST be there.
 

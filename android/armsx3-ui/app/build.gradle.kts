@@ -115,7 +115,7 @@ android {
             manifestPlaceholders["discordAuthScheme"] = "discord-1534624714989764829-play"
             buildConfigField("String", "DISCORD_AUTH_SCHEME", "\"discord-1534624714989764829-play\"")
 
-            // Frame generation ships in both flavors: libarmsx3_lsfg.so and its screens live in
+            // Frame generation ships in both flavors: it is in the core, and its screens live in
             // src/main. The shaders come from the player's own Lossless.dll, imported in the app.
         }
     }

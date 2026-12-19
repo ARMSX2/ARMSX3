@@ -112,10 +112,7 @@ jobs:
       - name: Build the core
         run: |
           export PATH="$ANDROID_HOME/cmake/$CMAKE_VERSION/bin:$PATH"
-          targets=android/libarmsx3-core.so
-          # Frame generation needs 3rdparty/lsfg/lsfg-vk-android, which is not in the repository.
-          if ninja -C build-android -t targets all | grep -q '^armsx3_lsfg:'; then targets="$targets armsx3_lsfg"; fi
-          timeout 19000 ninja -C build-android $targets
+          timeout 19000 ninja -C build-android android/libarmsx3-core.so
 
       - name: Save ccache
         if: always()
@@ -128,10 +125,8 @@ jobs:
         run: |
           strip="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
           ui=android/armsx3-ui/app/src
-          mkdir -p $ui/main/jniLibs/arm64-v8a $ui/github/jniLibs/arm64-v8a
+          mkdir -p $ui/main/jniLibs/arm64-v8a
           "$strip" --strip-unneeded -o $ui/main/jniLibs/arm64-v8a/libarmsx3-core.so build-android/android/libarmsx3-core.so
-          lsfg=build-android/3rdparty/lsfg/libarmsx3_lsfg.so
-          if [ -f "$lsfg" ]; then "$strip" --strip-unneeded -o $ui/github/jniLibs/arm64-v8a/libarmsx3_lsfg.so "$lsfg"; fi
 
       # The JNI glue prints hundreds of thousands of warnings. Left on, Gradle holds them all and runs
       # out of heap.

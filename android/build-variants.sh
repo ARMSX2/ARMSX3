@@ -82,10 +82,9 @@ export ANDROID_HOME JAVA_HOME
 CMAKE_BIN="$ANDROID_HOME/cmake/$CMAKE_VERSION/bin"
 UI="$ROOT/android/armsx3-ui"
 JNI_LIBS="$UI/app/src/main/jniLibs/arm64-v8a"
-# Frame generation ships in both flavors, so its library sits beside the core in src/main. The
-# github source set held it until 12-19; a copy left there would be packaged twice, so it goes.
-JNI_LIBS_GITHUB="$UI/app/src/github/jniLibs/arm64-v8a"
-rm -f "$JNI_LIBS_GITHUB/libarmsx3_lsfg.so"
+# libarmsx3_lsfg.so is gone (12-19): frame generation is part of the core. A copy left over from an
+# older build would still be packaged, so it is removed from both places it used to be staged.
+rm -f "$UI/app/src/github/jniLibs/arm64-v8a/libarmsx3_lsfg.so"
 
 # variant : ndk : api : march : apk name suffix
 #
@@ -196,16 +195,9 @@ build_variant() {
 		fi
 	fi
 
-	# Frame generation is a separate target on purpose.
-	#
-	# Nothing links libarmsx3_lsfg.so -- the core reaches it with dlopen, because framegen's volk
-	# defines the same 655 vk* globals our renderer uses and linking them together would let
-	# volkLoadDevice() repoint the whole renderer at framegen's device. The consequence for the
-	# build is that it is NOT a dependency of libarmsx3-core.so and will not be built by asking
-	# for it: name it here or ship an APK with frame generation silently missing.
 	# NINJA_JOBS caps parallel compiles, for a machine short of memory (a header change rebuilds
 	# hundreds of files, and every compile that does not fit in RAM grows swap on the system disk).
-	PATH="$CMAKE_BIN:$PATH" ninja ${NINJA_JOBS:+-j "$NINJA_JOBS"} -C "$build_dir" android/libarmsx3-core.so armsx3_lsfg
+	PATH="$CMAKE_BIN:$PATH" ninja ${NINJA_JOBS:+-j "$NINJA_JOBS"} -C "$build_dir" android/libarmsx3-core.so
 
 	local strip="$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-strip"
 
@@ -225,27 +217,7 @@ build_variant() {
 	"$strip" --strip-unneeded -o "$JNI_LIBS/libarmsx3-core.so" \
 		"$build_dir/android/libarmsx3-core.so"
 
-	local lsfg_so="$build_dir/3rdparty/lsfg/libarmsx3_lsfg.so"
-
-	if [[ -f "$lsfg_so" ]]; then
-		"$strip" --strip-unneeded -o "$JNI_LIBS/libarmsx3_lsfg.so" "$lsfg_so"
-
-		# The isolation is the whole design, so verify it every build rather than trusting it.
-		# Only the shim's own entry points may be dynamic: a single leaked vk* symbol means the
-		# dynamic linker can bind the renderer's Vulkan calls to framegen's copies.
-		local leaked
-		leaked=$("$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-nm" \
-			-D --defined-only "$JNI_LIBS/libarmsx3_lsfg.so" 2>/dev/null | grep -cE "vk[A-Z]|LSFG" || true)
-
-		if [[ "$leaked" != "0" ]]; then
-			echo "$name: libarmsx3_lsfg.so exports $leaked Vulkan/LSFG symbols -- isolation broken," \
-				"refusing to package it" >&2
-			return 1
-		fi
-	else
-		echo "$name: libarmsx3_lsfg.so was not built, frame generation will be absent from this APK" >&2
-		rm -f "$JNI_LIBS/libarmsx3_lsfg.so"
-	fi
+	rm -f "$JNI_LIBS/libarmsx3_lsfg.so"
 
 	# assembleGithubRelease, not assembleRelease: the flavor split means there is no
 	# flavorless release variant any more. The play bundle is built by build-play-aab.sh.

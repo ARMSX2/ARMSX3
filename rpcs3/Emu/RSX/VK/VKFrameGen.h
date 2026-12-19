@@ -2,15 +2,9 @@
 
 // Frame generation (Lossless Scaling) as seen by the renderer.
 //
-// The implementation lives in libarmsx3_lsfg.so and is reached by dlopen, never by linking. That
-// is not a packaging preference: framegen statically links volk, which defines 655 globals named
-// vkCreateImage, vkQueueSubmit, ... including all 124 that rpcs3/Emu/RSX/VK/vk_android_loader.h
-// declares for our own renderer. Link them together and either the link fails, or the symbols
-// merge and framegen's volkLoadDevice() silently repoints our entire renderer at framegen's
-// VkDevice. See 3rdparty/lsfg/armsx3_lsfg_shim.h.
-//
-// Everything here is a no-op returning false off Android, or when the library is absent, or when
-// the user has not supplied the shaders. Callers do not need to check the platform.
+// The passes are in FrameGen/ (Camille's implementation, ported from Eden, plus LSFG 4) and run on
+// the renderer's own VkDevice. Everything here is a no-op returning false off Android, or when the
+// user has not supplied the shaders. Callers do not need to check the platform.
 
 #include "util/types.hpp"
 #include "VulkanAPI.h"
@@ -31,33 +25,11 @@ namespace vk
 
 namespace vk::frame_gen
 {
-	// Is the library present and its ABI one we understand?
-	//
-	// Cheap after the first call. A false here means frame generation is simply not on offer --
-	// no library in the APK, wrong ABI, or a load failure -- and the caller should carry on
-	// presenting normally.
+	// Whether this platform has frame generation: true on Android, false elsewhere.
 	bool available();
 
 	// Why available() said no, for the settings screen. Empty when it said yes.
 	std::string unavailable_reason();
-
-	// Bring framegen up on the adapter we are rendering with.
-	//
-	// device_uuid comes from VkPhysicalDeviceIDProperties and still selects the adapter for the
-	// dlopen'd library, which is now used only as a shader-blob container (initialize /
-	// import_shaders / get_shader). The interpolation passes themselves run on the renderer's own
-	// VkDevice and exchange plain VkImages -- there is no second device and no AHardwareBuffer.
-	//
-	// shader_for returns the SPIR-V for a named shader, or an empty vector if it has none.
-	// framegen does not read Lossless.dll -- extracting the shaders from the user's own copy is
-	// the caller's job, and without them this fails and frame generation stays off.
-	bool initialize(u64 device_uuid, bool is_hdr, f32 flow_scale, u32 generated_frames,
-		bool performance, std::vector<u8> (*shader_for)(const std::string& name, void* user), void* user);
-
-	// True once initialize() has succeeded and contexts can be created.
-	bool initialized();
-
-	void shutdown();
 
 	// Message from the last failed call, for logging. Never null.
 	const char* last_error();
