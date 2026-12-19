@@ -18,7 +18,7 @@ internal val FRAME_GEN_STRINGS: Map<String, String> = mapOf(
     "perf.framegen.model.label" to "Frame generation model",
     "perf.framegen.model.lsfg31" to "LSFG 3.1",
     "perf.framegen.model.lsfg4" to "LSFG 4",
-    "perf.framegen.model.description" to "LSFG 4 is Lossless Scaling's newer model. It needs the Lossless.dll from Lossless Scaling 3.3 or later; with an older import, LSFG 3.1 runs instead. Switching takes effect right away.",
+    "perf.framegen.model.description" to "LSFG 4 is Lossless Scaling's newer model. It follows large camera movements better and rebuilds what moving objects uncover more cleanly, with less ghosting and fewer halos. That takes more work for the first generated frame, so it is a little heavier than LSFG 3.1 at x2. Each further frame at x3 and x4 costs less, so the gap narrows as the multiplier goes up. It needs the Lossless.dll from Lossless Scaling 3.3 or later; with an older import, LSFG 3.1 runs instead. Switching takes effect right away.",
     "perf.framegen.model.unavailable" to "LSFG 4 is not in the imported file. Import Lossless.dll from Lossless Scaling 3.3 or later to use it.",
     "perf.framegen.performance.label" to "Performance shaders",
     "perf.framegen.performance.description" to "LSFG 3.1: use Lossless Scaling's lighter 3.1p shaders instead of the full-quality 3.1 set. LSFG 4: track motion at a smaller size (324 lines at most), with one motion level fewer. Cheaper to run and slightly softer in motion either way. On by default, because full quality usually costs more than the frames it buys on a phone. Switching does not need another import.\n\nTakes effect when frame generation next starts: turn it off and on again, or restart the game.",
