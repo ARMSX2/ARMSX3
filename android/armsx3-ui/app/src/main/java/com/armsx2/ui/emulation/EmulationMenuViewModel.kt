@@ -161,8 +161,7 @@ class EmulationMenuViewModel(application: Application) : AndroidViewModel(applic
             EmulationMenuTab.Fixes -> Unit
             EmulationMenuTab.Performance -> when (state.value.selectedAction) {
                 0 -> updateSettings { it.copy(frameLimitEnable = !it.frameLimitEnable) }
-                1 -> setSpeed(it = state.value.settings.ps3.clocksScale + 5)
-                2 -> setFrameSkip((state.value.settings.frameSkip + 1) % 6)
+                1 -> setFrameSkip((state.value.settings.frameSkip + 1) % 6)
             }
             EmulationMenuTab.Controls -> when (state.value.selectedAction) {
                 0 -> editTouchControls()
@@ -171,12 +170,8 @@ class EmulationMenuViewModel(application: Application) : AndroidViewModel(applic
             // The PNACH patch/cheat/widescreen/no-interlacing toggles that were
             // here are PCSX2 features. RPCS3's equivalents are core accuracy
             // switches, which are the ones actually worth flipping mid-session.
-            EmulationMenuTab.Options -> when (state.value.selectedAction) {
-                0 -> updateSettings { it.copy(ps3 = it.ps3.copy(spuLoopDetection = !it.ps3.spuLoopDetection)) }
-                1 -> updateSettings { it.copy(ps3 = it.ps3.copy(accurateSpuDma = !it.ps3.accurateSpuDma)) }
-                2 -> updateSettings { it.copy(ps3 = it.ps3.copy(strictRendering = !it.ps3.strictRendering)) }
-                3 -> updateSettings { it.copy(ps3 = it.ps3.copy(multithreadedRsx = !it.ps3.multithreadedRsx)) }
-            }
+            // Its core switches moved to All Core Settings.
+            EmulationMenuTab.Options -> Unit
             EmulationMenuTab.Achievements -> when (state.value.selectedAction) {
                 0 -> requestToggleHardcore()
                 1 -> openAchievements()
@@ -283,8 +278,6 @@ class EmulationMenuViewModel(application: Application) : AndroidViewModel(applic
     fun setEeCycleSkip(value: Int) = updateSettings { it.copy(eeCycleSkip = value.coerceIn(0, 3)) }
 
     /** The Speed Limit % row: Emulated Clock Speed (Core@@Clocks scale), on the next boot. */
-    fun setSpeed(it: Int) = updateSettings { settings -> settings.copy(ps3 = settings.ps3.copy(clocksScale = it.coerceIn(10, 300))) }
-
     fun setFpsLimit(value: Int) = updateSettings { it.copy(fpsLimit = value.coerceIn(-1, 240)) } // -1 = PS3 native pacing
 
     fun setFrameSkip(value: Int) = updateSettings { it.copy(frameSkip = value.coerceIn(0, 5)) }
@@ -400,9 +393,9 @@ class EmulationMenuViewModel(application: Application) : AndroidViewModel(applic
         EmulationMenuTab.Session -> sessionActions.size
         EmulationMenuTab.Graphics -> 2
         EmulationMenuTab.Fixes -> 0
-        EmulationMenuTab.Performance -> 3
+        EmulationMenuTab.Performance -> 2
         EmulationMenuTab.Controls -> 2
-        EmulationMenuTab.Options -> 5
+        EmulationMenuTab.Options -> 0
         EmulationMenuTab.Achievements -> 2
         // Just the "view trophies" gateway. The rows below it are read-only, and the
         // show-hidden toggle lives on the full screen the gateway opens.

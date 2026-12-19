@@ -627,12 +627,12 @@ private fun MenuPage(
                     // controls are SettingsControllerNav items, so the pause menu's
                     // content-pane nav drives them for free.
                     //
-                    // The RPCS3 database card goes first, above CPU Accuracy: it is the
+                    // The RPCS3 database card goes first, above the fixes: it is the
                     // reason a fix set on this tab may not be the one the game runs with,
                     // since the database's value for this title is applied over your
                     // settings until you switch its entry off (a value you set for this
                     // game yourself still wins). It renders nothing for a title without an
-                    // entry, so most games open straight onto CPU Accuracy. In-game only:
+                    // entry, so most games open straight onto the fixes. In-game only:
                     // the settings hub's Fixes tab has no running title to read.
                     EmulationMenuTab.Fixes -> {
                         DatabaseSection()
@@ -1363,31 +1363,6 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
             )
         }
         Spacer(Modifier.height(6.dp))
-        // RSX accuracy -- the levers that actually matter on this core, and the
-        // reason the PS2 GS rows above had to go rather than just be hidden.
-        HorizontalOptions(
-            title = str("renderer.shaderMode.label"),
-            options = listOf(
-                str("renderer.shaderMode.legacy"), str("renderer.shaderMode.async"),
-                str("renderer.shaderMode.asyncInterp"), str("renderer.shaderMode.interpOnly"),
-            ).mapIndexed { index, label -> index to label },
-            selected = settings.ps3.shaderMode,
-            onSelect = { v -> viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(shaderMode = v)) } },
-        )
-        Spacer(Modifier.height(6.dp))
-        // Mid-session because it is the one RSX lever whose cost is game-specific: the shader
-        // path only engages on blend states the fixed-function unit cannot express, so whether
-        // it costs anything at all depends on what is on screen right now.
-        HorizontalOptions(
-            title = str("renderer.blendingMode.label"),
-            options = listOf(
-                str("renderer.blendingMode.auto"), str("renderer.blendingMode.shader"),
-                str("renderer.blendingMode.hardware"),
-            ).mapIndexed { index, label -> index to label },
-            selected = settings.ps3.blendingMode,
-            onSelect = { v -> viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(blendingMode = v)) } },
-        )
-        Spacer(Modifier.height(6.dp))
         HorizontalOptions(
             title = str("renderer.outputScaling.label"),
             options = listOf(
@@ -1424,18 +1399,6 @@ private fun GraphicsPaneRest(settings: com.armsx2.config.Settings, viewModel: Em
                 },
             )
         }
-        Spacer(Modifier.height(6.dp))
-        MenuSwitchRow(str("renderer.relaxedZcull.label"), settings.ps3.relaxedZcull) { v ->
-            viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(relaxedZcull = v)) }
-        }
-        Spacer(Modifier.height(6.dp))
-        MenuSwitchRow(str("renderer.readColorBuffers.label"), settings.ps3.readColorBuffers) { v ->
-            viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(readColorBuffers = v)) }
-        }
-        // Shader Mode, Relaxed ZCULL Sync and Read Color Buffers are read when the game boots; the
-        // core keeps a change to them for the next boot (issue #228). This applies them now.
-        Spacer(Modifier.height(6.dp))
-        CompactAction(str("backend.applyRestart"), "↻", Modifier.fillMaxWidth(), MainActivityRuntime::restart)
         Spacer(Modifier.height(6.dp))
         // GPU Turbo in-game: the whole point is A/B-ing it against a scene that is actually
         // stuttering, which is impossible if you have to quit to Settings to flip it. Applied
@@ -1530,7 +1493,7 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
             }
         } else Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (settings.frameLimitEnable) "${settings.ps3.clocksScale}%" else str("setup.toggle.off"),
+                if (settings.frameLimitEnable) str("common.on") else str("setup.toggle.off"),
                 modifier = Modifier.weight(1f),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleMedium,
@@ -1543,17 +1506,6 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
                 },
             )
         }
-        Spacer(Modifier.height(8.dp))
-        // Emulated Clock Speed, the same setting as the row in PS3 CPU below. The core takes it
-        // at boot only (a running game's clock would jump), so it comes with Apply & Restart.
-        HorizontalOptionRow(
-            options = listOf(50, 75, 90, 100, 110, 125, 150, 200).map { it to "$it%" },
-            selected = settings.ps3.clocksScale,
-            keyPrefix = str("perf.speedLimit.label"),
-            onSelect = viewModel::setSpeed,
-        )
-        Spacer(Modifier.height(8.dp))
-        CompactAction(str("backend.applyRestart"), "↻", Modifier.fillMaxWidth(), MainActivityRuntime::restart)
     }
     HorizontalOptions(
         title = str("perf.displayFpsCap.label"),
@@ -1603,74 +1555,8 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
     // how fast the emulator runs. ZeroFG's card is in every build; the experimental one only in the github build.
     ZeroFgCard(settings, viewModel)
     FrameGenCard(settings, viewModel)
-    SectionCard(str("perf.ps3cpu.title")) {
-        HorizontalOptions(
-            title = str("perf.ppuDecoder.label"),
-            options = listOf(str("perf.decoder.interpreter"), str("perf.decoder.llvm"))
-                .mapIndexed { index, label -> index to label },
-            selected = settings.ps3.ppuDecoder,
-            onSelect = { v -> viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(ppuDecoder = v)) } },
-        )
-        Spacer(Modifier.height(6.dp))
-        HorizontalOptions(
-            title = str("perf.spuDecoder.label"),
-            options = listOf(
-                str("perf.decoder.interpreter"), str("perf.decoder.interpreterDyn"),
-                str("perf.decoder.asmjit"), str("perf.decoder.llvm"),
-            ).mapIndexed { index, label -> index to label },
-            selected = settings.ps3.spuDecoder,
-            onSelect = { v -> viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(spuDecoder = v)) } },
-        )
-        Spacer(Modifier.height(6.dp))
-        MenuSwitchRow(str("perf.spuCache.label"), settings.ps3.spuCache) { v ->
-            viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(spuCache = v)) }
-        }
-        Spacer(Modifier.height(6.dp))
-        MenuSwitchRow(str("perf.accurateSpuDma.label"), settings.ps3.accurateSpuDma) { v ->
-            viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(accurateSpuDma = v)) }
-        }
-        Spacer(Modifier.height(6.dp))
-        HorizontalOptions(
-            title = str("perf.spuBlockSize.label"),
-            options = listOf("Safe", "Mega", "Giga").mapIndexed { i, l -> i to l },
-            selected = settings.ps3.spuBlockSize,
-            onSelect = { v -> viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(spuBlockSize = v)) } },
-        )
-        Spacer(Modifier.height(6.dp))
-        HorizontalOptions(
-            title = str("adv.xfloat.label"),
-            options = listOf(
-                str("adv.xfloat.accurate"), str("adv.xfloat.approximate"),
-                str("adv.xfloat.relaxed"), str("adv.xfloat.inaccurate"),
-            ).mapIndexed { i, l -> i to l },
-            selected = settings.ps3.spuXFloat,
-            onSelect = { v -> viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(spuXFloat = v)) } },
-        )
-        Spacer(Modifier.height(6.dp))
-        MenuSwitchRow(str("perf.spuLoopDetection.label"), settings.ps3.spuLoopDetection) { v ->
-            viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(spuLoopDetection = v)) }
-        }
-        Spacer(Modifier.height(6.dp))
-        // 0 = auto. Matches All Settings -> Performance.
-        HorizontalOptions(
-            title = str("perf.preferredSpuThreads.label"),
-            options = (0..6).map { it to if (it == 0) str("common.auto") else "$it" },
-            selected = settings.ps3.preferredSpuThreads,
-            onSelect = { v -> viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(preferredSpuThreads = v)) } },
-        )
-        Spacer(Modifier.height(6.dp))
-        HorizontalOptions(
-            title = str("perf.clocksScale.label"),
-            options = listOf(50, 75, 100, 125, 150, 200).map { it to "$it%" },
-            selected = settings.ps3.clocksScale,
-            onSelect = { v -> viewModel.updateSettings { it.copy(ps3 = it.ps3.copy(clocksScale = v)) } },
-        )
-        // Everything in this card but Preferred SPU Threads is read when the game boots, and the
-        // core keeps a change to it for the next boot rather than switching a running game half
-        // over (issue #228). This restarts the game to apply it.
-        Spacer(Modifier.height(8.dp))
-        CompactAction(str("backend.applyRestart"), "↻", Modifier.fillMaxWidth(), MainActivityRuntime::restart)
-    }
+    // The PS3 CPU card (decoders, SPU tuning, clock speed) is gone: those are in All Core
+    // Settings, one tap away on the Settings tab, with Forget to undo them.
     // The only way to produce an .rrc on Android. Every graphics bug reported from a phone
     // used to arrive without one, which is the file upstream asks for first and the only
     // thing that shows which surface actually went wrong.
@@ -1893,47 +1779,9 @@ private fun OptionsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
     )
     Spacer(Modifier.height(6.dp))
 
-    // PNACH patches/cheats/widescreen/no-interlacing and "Skip BIOS" are all
-    // PCSX2 concepts. These are RPCS3 switches worth reaching mid-session.
-    MenuSwitchRow(str("renderer.strictRendering.label"), settings.ps3.strictRendering) {
-        viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(strictRendering = it)) }
-    }
-    MenuSwitchRow(str("renderer.multithreadedRsx.label"), settings.ps3.multithreadedRsx) {
-        viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(multithreadedRsx = it)) }
-    }
-    MenuSwitchRow(str("renderer.writeColorBuffers.label"), settings.ps3.writeColorBuffers) {
-        viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(writeColorBuffers = it)) }
-    }
-    MenuSwitchRow(str("renderer.disableZcull.label"), settings.ps3.disableZcull) {
-        viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(disableZcull = it)) }
-    }
-    MenuSwitchRow(str("renderer.writeDepthBuffer.label"), settings.ps3.writeDepthBuffer) {
-        viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(writeDepthBuffer = it)) }
-    }
-    MenuSwitchRow(str("renderer.readDepthBuffer.label"), settings.ps3.readDepthBuffer) {
-        viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(readDepthBuffer = it)) }
-    }
-    MenuSwitchRow(str("renderer.forceCpuBlit.label"), settings.ps3.forceCpuBlit) {
-        viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(forceCpuBlit = it)) }
-    }
-    // The block that stood here was PCSX2's GameDB gamefix set -- Skip MPEG,
-    // Instant DMA, Blit Internal FPS, VU Add/Sub, VU Sync. Every one names PS2
-    // silicon (the VU units, the EE's DMA controller) and wrote to
-    // Settings.gamefix* fields with no RPCS3 node behind them, so toggling any
-    // of them did nothing at all.
-    //
-    // RPCS3 has no gamefix list to replace them with: per-title workarounds live
-    // in its patch database, which is the per-game patch list right above.
-    MenuSwitchRow(str("adv.accurateRsxRsv.label"), settings.ps3.accurateRsxRsv) {
-        viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(accurateRsxRsv = it)) }
-    }
-    MenuSwitchRow(str("adv.hleLwmutex.label"), settings.ps3.hleLwmutex) {
-        viewModel.updateSettings { current -> current.copy(ps3 = current.ps3.copy(hleLwmutex = it)) }
-    }
-    // Strict Rendering, Multithreaded RSX, the color and depth buffer switches and HLE lwmutex are
-    // read when the game boots; the core keeps a change to them for the next boot (issue #228).
-    Spacer(Modifier.height(6.dp))
-    CompactAction(str("backend.applyRestart"), "↻", Modifier.fillMaxWidth(), MainActivityRuntime::restart)
+    // The RPCS3 switches that were here (Strict Rendering, Multithreaded RSX, the buffer and
+    // ZCULL switches, Force CPU Blit, RSX reservations, HLE lwmutex) are in All Core Settings,
+    // the button above, where Forget undoes them.
 }
 
 /**

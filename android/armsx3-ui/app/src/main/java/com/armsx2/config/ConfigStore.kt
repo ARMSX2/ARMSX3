@@ -938,6 +938,154 @@ object ConfigStore {
         if (g.vsyncQueueSize == 0) saveGlobal(g.copy(vsyncQueueSize = 2))
     }
 
+    private const val KEY_CORE_FIELDS_TO_ALL_CORE = "config.migrated.coreFieldsToAllCore"
+
+    /**
+     * [s] with every core setting that left the normal settings screens and the in-game menu put
+     * back to stock. Those are All Core Settings' alone now: the PS3 CPU and SPU tuning rows,
+     * RSX accuracy, CPU accuracy, floating point, system, and the in-game menu's core switches.
+     */
+    private fun withCoreFieldsStock(s: Settings): Settings {
+        val stock = Ps3Settings()
+        return s.copy(ps3 = s.ps3.copy(
+            accurateSpuDma = stock.accurateSpuDma,
+            clocksScale = stock.clocksScale,
+            llvmPrecompile = stock.llvmPrecompile,
+            llvmThreads = stock.llvmThreads,
+            maxSpursThreads = stock.maxSpursThreads,
+            ppuDecoder = stock.ppuDecoder,
+            preferredSpuThreads = stock.preferredSpuThreads,
+            savestateCompatibleMode = stock.savestateCompatibleMode,
+            spuBlockSize = stock.spuBlockSize,
+            spuCache = stock.spuCache,
+            spuDecoder = stock.spuDecoder,
+            spuLoopDetection = stock.spuLoopDetection,
+            accurateCacheLine = stock.accurateCacheLine,
+            accurateDfma = stock.accurateDfma,
+            accurateRsxRsv = stock.accurateRsxRsv,
+            accurateSpuRsv = stock.accurateSpuRsv,
+            debugConsoleMode = stock.debugConsoleMode,
+            hleLwmutex = stock.hleLwmutex,
+            ppuNanHandling = stock.ppuNanHandling,
+            ppuRsvPriority = stock.ppuRsvPriority,
+            preciseSpuVerification = stock.preciseSpuVerification,
+            setDazFtz = stock.setDazFtz,
+            sleepTimers = stock.sleepTimers,
+            spuVerification = stock.spuVerification,
+            spuXFloat = stock.spuXFloat,
+            asyncTexStream = stock.asyncTexStream,
+            blendingMode = stock.blendingMode,
+            disableZcull = stock.disableZcull,
+            msaaMode = stock.msaaMode,
+            multithreadedRsx = stock.multithreadedRsx,
+            readColorBuffers = stock.readColorBuffers,
+            readDepthBuffer = stock.readDepthBuffer,
+            relaxedZcull = stock.relaxedZcull,
+            shaderMode = stock.shaderMode,
+            strictRendering = stock.strictRendering,
+            vramLimitMb = stock.vramLimitMb,
+            writeColorBuffers = stock.writeColorBuffers,
+            writeDepthBuffer = stock.writeDepthBuffer,
+            forceCpuBlit = stock.forceCpuBlit,
+        ))
+    }
+
+    /**
+     * The stored keys ([Settings.toJson]) of the fields [withCoreFieldsStock] resets: each stock
+     * key nudged off its value on its own, kept when the reset undoes the nudge. Read off the
+     * persistence format itself, so no list of key names can drift from the field list.
+     */
+    private fun movedJsonKeys(): Set<String> {
+        val stock = Settings()
+        val stockJson = stock.toJson()
+        val out = LinkedHashSet<String>()
+        for (key in stockJson.keys()) {
+            val nudges: List<Any> = when (val v = stockJson.get(key)) {
+                is Boolean -> listOf(!v)
+                is Int -> listOf(v + 1, v - 1)
+                is Long -> listOf(v + 1, v - 1)
+                is Double -> listOf(v + 0.5, v - 0.5)
+                is Float -> listOf(v + 0.5f, v - 0.5f)
+                else -> emptyList()
+            }
+            for (nudge in nudges) {
+                val moved = runCatching { Settings.merge(stock, JSONObject().put(key, nudge)) }.getOrNull() ?: continue
+                if (moved == stock) continue
+                if (withCoreFieldsStock(moved) == stock) out += key
+                break
+            }
+        }
+        return out
+    }
+
+    /**
+     * Once, when those settings left the normal screens: move every value set on them into All
+     * Core Settings' own store, as if it had been set there, so it keeps applying and shows up
+     * there marked as changed, with Forget to undo it. Then the hidden copy goes back to stock.
+     *
+     * Simply hiding them would have left each one still applied at every boot with no screen
+     * showing it, and Forget on All Core would have dropped only that screen's edit while the
+     * hidden value came straight back: the very "a dozen settings changed and no way to find
+     * them" this is meant to end.
+     *
+     * Which core nodes a field writes comes from the curated push run dry ([Settings.coreWrites]),
+     * never a table. Per title first, against the global settings as they were, then global.
+     * An edit already on record in All Core for a node wins, as it did at replay before.
+     */
+    fun moveCoreFieldsToAllCore() {
+        val prefs = MainActivityRuntime.prefs
+        if (prefs.getBoolean(KEY_CORE_FIELDS_TO_ALL_CORE, false)) return
+        if (prefs.getString(KEY_GLOBAL, null) == null) {
+            prefs.edit { putBoolean(KEY_CORE_FIELDS_TO_ALL_CORE, true) }
+            return
+        }
+        val global = loadGlobal()
+        val globalStock = withCoreFieldsStock(global)
+        val movedKeys = movedJsonKeys()
+        android.util.Log.i("ARMSX3-Config", "core settings leaving the normal screens: ${movedKeys.size} stored keys")
+        val aliasesTo = HashMap<String, MutableList<String>>()
+        for ((key, value) in prefs.all) {
+            if (!key.startsWith("config.serialalias.") || value !is String || value.isBlank()) continue
+            aliasesTo.getOrPut(value) { mutableListOf() } += key.removePrefix("config.serialalias.")
+        }
+
+        for ((key, raw) in prefs.all.toList()) {
+            if (!key.startsWith("config.game.") || raw !is String) continue
+            val title = key.removePrefix("config.game.")
+            runCatching {
+                val overrides = JSONObject(raw)
+                val before = Settings.merge(global, overrides)
+                val ownMoved = overrides.keys().asSequence().filter { it in movedKeys }.toList()
+                if (ownMoved.isEmpty()) return@runCatching
+                val kept = JSONObject(overrides.toString()).apply { ownMoved.forEach { remove(it) } }
+                val writes = before.coreWrites()
+                val inherited = Settings.merge(global, kept).coreWrites()
+                val changed = writes.filter { (path, value) -> inherited[path] != value }
+                for (serial in listOf(title) + aliasesTo[title].orEmpty()) {
+                    val recorded = CoreSettingOverrides.load(SettingsScope.Game, serial)
+                    changed.forEach { (path, value) ->
+                        if (path !in recorded) CoreSettingOverrides.record(SettingsScope.Game, serial, path, value)
+                    }
+                }
+                if (kept.length() == 0) clearOverrides(title) else saveOverrides(title, kept)
+                android.util.Log.i("ARMSX3-Config", "moved ${changed.size} core settings of '$title' to All Core")
+            }
+        }
+
+        if (globalStock != global) {
+            val writes = global.coreWrites()
+            val stockWrites = globalStock.coreWrites()
+            val recorded = CoreSettingOverrides.load(SettingsScope.Global, null)
+            val changed = writes.filter { (path, value) -> stockWrites[path] != value }
+            changed.forEach { (path, value) ->
+                if (path !in recorded) CoreSettingOverrides.record(SettingsScope.Global, null, path, value)
+            }
+            saveGlobal(globalStock)
+            android.util.Log.i("ARMSX3-Config", "moved ${changed.size} global core settings to All Core")
+        }
+        prefs.edit { putBoolean(KEY_CORE_FIELDS_TO_ALL_CORE, true) }
+    }
+
     /** Load the sparse per-game override blob, or null if there are none. */
     fun loadOverrides(serial: String): JSONObject? {
         val raw = MainActivityRuntime.prefs.getString(keyForGame(serial), null) ?: return null

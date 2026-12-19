@@ -2178,6 +2178,7 @@ open class MainActivityRuntime : ComponentActivity() {
         runCatching { com.armsx2.config.ConfigStore.seedFreshInstallDefaults(applicationContext) }
         // One-time: existing capable devices also get the Low Latency default (matches fresh installs).
         runCatching { com.armsx2.config.ConfigStore.migrateLowLatencyOff(applicationContext) }
+        runCatching { com.armsx2.config.ConfigStore.moveCoreFieldsToAllCore() }
         // Steer the renderer's Auto resolution to Vulkan HW on Adreno (tile-memory framebuffer-fetch
         // fast path); Mali/others stay on OpenGL. Sets a native flag GSUtil::GetPreferredRenderer reads
         // before the GS starts, so an explicit GL/SW pick still wins. Re-asserted each launch.
