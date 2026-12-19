@@ -14,6 +14,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -594,7 +595,7 @@ fun Armsx2Theme(content: @Composable () -> Unit) {
         ThemeMode.Custom -> customScheme(ThemePreferences.customColor.value)
         ThemeMode.Rgb -> {
             val cycle = rememberInfiniteTransition(label = "rgb")
-            val hue by cycle.animateFloat(
+            val hue = cycle.animateFloat(
                 initialValue = 0f,
                 targetValue = 360f,
                 animationSpec = infiniteRepeatable(
@@ -603,8 +604,10 @@ fun Armsx2Theme(content: @Composable () -> Unit) {
                 ),
                 label = "rgbHue",
             )
-            // Only rebuild when the STEPPED hue changes - see RgbHueStep.
-            val step = (hue / RgbHueStep).toInt()
+            // Only rebuild when the STEPPED hue changes - see RgbHueStep. Read through
+            // derivedStateOf: reading the hue itself here would invalidate the theme on every
+            // frame, and the whole app below it with it, even when the step had not moved.
+            val step by remember(hue) { derivedStateOf { (hue.value / RgbHueStep).toInt() } }
             remember(step) { hueScheme(step * RgbHueStep, 0.62f, 0.92f) }
         }
     }
@@ -612,10 +615,11 @@ fun Armsx2Theme(content: @Composable () -> Unit) {
         // OLED base is a modifier over the resolved scheme, so it applies to every mode above —
         // including MaterialYou, Custom and the animated Rgb one. Light themes are left alone;
         // forcing black surfaces under light-theme text would be unreadable.
-        colorScheme = if (ThemePreferences.oledBase.value && scheme.isDarkScheme())
-            scheme.withOledBase()
-        else
-            scheme,
+        // Remembered: a new ColorScheme on every theme rebuild tells every colour reader in the
+        // app to redraw, even when nothing changed.
+        colorScheme = ThemePreferences.oledBase.value.let { oled ->
+            remember(scheme, oled) { if (oled && scheme.isDarkScheme()) scheme.withOledBase() else scheme }
+        },
         typography = ArmsTypography,
     ) {
         Armsx2LayoutDirection(content)
