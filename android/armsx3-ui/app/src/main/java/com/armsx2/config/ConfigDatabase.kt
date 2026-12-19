@@ -133,9 +133,11 @@ object ConfigDatabase {
 
         // Daytona USA (GitHub #410): the road and cars flicker with the vertex cache on. RPCS3's
         // forum fix for the US and EU releases, at default resolution and any scale: Disable
-        // Vertex Cache, and Frame limit PS3 Native.
-        "NPUB30493" to "Video:\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n",
-        "NPEB00630" to "Video:\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n",
+        // Vertex Cache, and Frame limit PS3 Native. Resolution pinned to that default: a tester's
+        // 720x576 kept the flicker (and put the EU release in its 25 fps PAL mode in races), and
+        // 1280x720 fixed it.
+        "NPUB30493" to "Video:\n  Resolution: 1280x720\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n",
+        "NPEB00630" to "Video:\n  Resolution: 1280x720\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n",
 
         // Tales of Graces f (issue #210): the database's PS3 Native holds the field at 30 but lets battle
         // drop to 30 to 50 fps, where the PS3 holds 60, since a frame that misses its vblank by a little
