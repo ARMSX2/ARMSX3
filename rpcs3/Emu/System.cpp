@@ -1177,6 +1177,25 @@ bool Emulator::BootRsxCapture(const std::string& path)
 
 	load(*frame);
 
+	// ARMSX3: captures written from a session booted from a savestate carried the transform
+	// constants ahead of the registers until the writer was fixed, and read without them every
+	// register lands 2048 slots early: Wolfenstein: The New Order's replay started with a zero
+	// surface format and stopped on its first draw. Such a file has exactly the constants' size
+	// left once everything else is read; the registers are put back where they belong.
+	if (constexpr usz constants_size = sizeof(frame->reg_state.transform_constants);
+		load.get_size(load.pos + constants_size) == load.pos + constants_size)
+	{
+		auto& regs = frame->reg_state.registers;
+		constexpr usz shift = constants_size / sizeof(u32);
+
+		std::memcpy(frame->reg_state.transform_constants.data(), regs.data(), constants_size);
+		std::memmove(regs.data(), regs.data() + shift, (regs.size() - shift) * sizeof(u32));
+		std::array<u32, shift> tail{};
+		load(tail);
+		std::memcpy(regs.data() + regs.size() - shift, tail.data(), constants_size);
+		sys_log.warning("RSX capture: the file carries transform constants ahead of its registers; read them in place");
+	}
+
 	if (frame->magic != rsx::c_fc_magic)
 	{
 		m_state = system_state::stopped;
