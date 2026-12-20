@@ -690,6 +690,11 @@ namespace armsx3::bridge::title_config
 		{"BCES01594", "Core:\n  Stub PPU Traps: 1\n"},
 		{"NPUA80642", "Core:\n  Stub PPU Traps: 1\n"},
 		{"NPEA00378", "Core:\n  Stub PPU Traps: 1\n"},
+		{"BCES01626", "Core:\n  Stub PPU Traps: 1\n"},
+		{"BCAS01594", "Core:\n  Stub PPU Traps: 1\n"},
+		{"NPJA00089", "Core:\n  Stub PPU Traps: 1\n"},
+		{"XCUS00001", "Core:\n  Stub PPU Traps: 1\n"},
+		{"XCES00001", "Core:\n  Stub PPU Traps: 1\n"},
 
 		// Relaxed XFloat clears the graphical errors in its cutscenes.
 		{"BCUS98111", "Core:\n  SPU XFloat Accuracy: Relaxed\n"},
