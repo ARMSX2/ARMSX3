@@ -1107,6 +1107,65 @@ PPU-cacda0eb155baaa913e1ecccbd3f98beec03e0d2:
       - [ be32, 0x00be8968, 0x40800083 ] # il r3,1
       - [ be32, 0x00be896c, 0x40200000 ] # nop
 
+# DUNGEON SIEGE III, BLUS30510 v01.00 -- a guard. The picture stopped for good in the first area.
+#
+# The game puts a jump to itself in the RSX command buffer, which an SPU job replaces when its data
+# is ready. Each job's arguments, with the address of its jump at +0x80, sit in a ring of 200 blocks
+# at 0x3400900, and the game fills the next block without asking whether the job that had it last has
+# run. The first area submits about 209 of these jobs a frame. In a memory dump of the freeze the RSX
+# stood at such a jump, every job queue was empty, and the blocks of the three jumps left over had
+# been used again since. That fits jobs that started 200 or more submissions late and read the
+# arguments of a newer job.
+#
+# Why a job can be that late is not known, and this does not change it. Before a block is filled,
+# the render thread now waits while the jump named in it is still a jump to itself: 30 us at a time,
+# 8191 sleeps at most, then it goes on as before. The newest {offset, address} pair of the game's
+# own jump list (0x340d120) gives the offset, so the whole command word is compared.
+#
+# Keyed by PPU hash: BLES01161 is not covered, its executable has not been seen.
+# Ps3PatchRepo.BUNDLED must list this, or it is imported but never enabled.
+PPU-9a35612b11a83c8780d7250858e0e2869d416a1b:
+  "ARMSX3 first area freeze fix":
+    Games:
+      "Dungeon Siege III":
+        BLUS30510: [ All ]
+    Notes: "Works around a freeze in the first area."
+    Patch Version: 1.0
+    Patch:
+      - [ calloc, 0x003c551c, 0x20 ]
+      - [ be32, 0x00000000, 0x3d400341 ] # lis r10,0x341
+      - [ be32, 0x00000000, 0x80aad100 ] # lwz r5,-0x2f00(r10): index of the block about to be filled
+      - [ be32, 0x00000000, 0x54a5402e ] # slwi r5,r5,8
+      - [ be32, 0x00000000, 0x3cc00340 ] # lis r6,0x340
+      - [ be32, 0x00000000, 0x38c60900 ] # addi r6,r6,0x900
+      - [ be32, 0x00000000, 0x7cc62a14 ] # add r6,r6,r5: the block
+      - [ be32, 0x00000000, 0x80c60080 ] # lwz r6,0x80(r6): the jump of the job that had it last
+      - [ be32, 0x00000000, 0x2c060000 ] # cmpwi r6,0
+      - [ be32, 0x00000000, 0x4182005c ] # beq done: never used
+      - [ be32, 0x00000000, 0x80ea5120 ] # lwz r7,0x5120(r10): index of the newest jump
+      - [ be32, 0x00000000, 0x54e71838 ] # slwi r7,r7,3
+      - [ be32, 0x00000000, 0x7ce75214 ] # add r7,r7,r10
+      - [ be32, 0x00000000, 0x8107d120 ] # lwz r8,-0x2ee0(r7): its RSX offset
+      - [ be32, 0x00000000, 0x80e7d124 ] # lwz r7,-0x2edc(r7): its address
+      - [ be32, 0x00000000, 0x7c063840 ] # cmplw r6,r7
+      - [ be32, 0x00000000, 0x41820040 ] # beq done: the newest jump took its place
+      - [ be32, 0x00000000, 0x7d074050 ] # subf r8,r7,r8: offset minus address, the same for the whole command buffer
+      - [ be32, 0x00000000, 0x7d083214 ] # add r8,r8,r6: RSX offset of the old jump
+      - [ be32, 0x00000000, 0x65082000 ] # oris r8,r8,0x2000: the jump to itself, as the game writes it
+      - [ be32, 0x00000000, 0x38e02000 ] # li r7,8192
+      - [ be32, 0x00000000, 0x81860000 ] # loop: lwz r12,0(r6)
+      - [ be32, 0x00000000, 0x7c0c4040 ] # cmplw r12,r8
+      - [ be32, 0x00000000, 0x40820024 ] # bne done: replaced, so the job has run
+      - [ be32, 0x00000000, 0x34e7ffff ] # addic. r7,r7,-1
+      - [ be32, 0x00000000, 0x4182001c ] # beq done: give up after 8191 sleeps
+      - [ be32, 0x00000000, 0x7c691b78 ] # mr r9,r3
+      - [ be32, 0x00000000, 0x3860001e ] # li r3,30
+      - [ be32, 0x00000000, 0x3960008d ] # li r11,141
+      - [ be32, 0x00000000, 0x44000002 ] # sc: sys_timer_usleep(30)
+      - [ be32, 0x00000000, 0x7d234b78 ] # mr r3,r9
+      - [ be32, 0x00000000, 0x4bffffd8 ] # b loop
+      - [ be32, 0x00000000, 0x3ce0012c ] # done: lis r7,0x12c, the instruction this replaced; then back to 0x3c5520
+
 # LITTLEBIGPLANET 2 v01.33 (BCUS98245), the executable patched for online play with Refresher --
 # the database's own LBP2 01.33 patches, re-keyed. RPCS3's database keys them to the stock 01.33
 # executable (PPU-a74423ca913fc18e46cfe926db1d48e41f9858a9) only, and patching the EBOOT for a

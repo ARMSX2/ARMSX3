@@ -964,6 +964,15 @@ object Ps3PatchRepo {
             appVersion = "01.07",
             sinceRevision = 33,
         ),
+        // DUNGEON SIEGE III, BLUS30510 -- a guard. The game reuses the arguments of an SPU job without
+        // asking whether the job has run; it now waits for a late one. See canary_patches.yml.
+        Bundled(
+            hash = "PPU-9a35612b11a83c8780d7250858e0e2869d416a1b",
+            name = "ARMSX3 first area freeze fix",
+            serial = "BLUS30510",
+            appVersion = "All",
+            sinceRevision = 34,
+        ),
     ) + tlouBundled()
 
     /**
@@ -1012,7 +1021,7 @@ object Ps3PatchRepo {
      * install re-imports and enables the new ones. Not a timestamp: it has to be
      * something a diff of this file makes obvious.
      */
-    private const val BUNDLED_REVISION = 33
+    private const val BUNDLED_REVISION = 34
 
     private const val PREFS_NAME = "ARMSX2"
     private const val KEY_BUNDLED_REVISION = "ps3_bundled_patch_revision"
