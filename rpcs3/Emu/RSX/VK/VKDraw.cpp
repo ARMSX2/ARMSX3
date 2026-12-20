@@ -2051,6 +2051,14 @@ bool VKGSRender::end_draw()
 
 	if (m_frame_dump.active) [[unlikely]]
 	{
+		// ARMSX3_DUMP_DRAWS: the target as it stands before this draw
+		if (const u32 draw = m_frame_dump.frame_draws + m_frame_dump.draws;
+			m_frame_dump.mode == rsx::frame_dump::dump_mode::every_pass && m_draw_fbo && rsx::frame_dump::draw_wanted(draw))
+		{
+			const std::string why = fmt::format("before draw %u", draw);
+			frame_dump_capture(why.c_str());
+		}
+
 		m_frame_dump.draws++;
 	}
 

@@ -42,6 +42,26 @@ namespace rsx::frame_dump
 	{
 		return static_cast<dump_mode>(g_request.exchange(0));
 	}
+
+	bool draw_wanted(u32 draw)
+	{
+		static const std::pair<u32, u32> range = []
+		{
+			std::pair<u32, u32> r{1, 0};
+
+			if (const char* env = std::getenv("ARMSX3_DUMP_DRAWS"); env && *env)
+			{
+				char* end = nullptr;
+				r.first = static_cast<u32>(std::strtoul(env, &end, 10));
+				r.second = (end && *end == '-') ? static_cast<u32>(std::strtoul(end + 1, nullptr, 10)) : r.first;
+				rsx_log.warning("Frame dump: ARMSX3_DUMP_DRAWS saves the target before draws %u to %u", r.first, r.second);
+			}
+
+			return r;
+		}();
+
+		return draw >= range.first && draw <= range.second;
+	}
 }
 
 namespace

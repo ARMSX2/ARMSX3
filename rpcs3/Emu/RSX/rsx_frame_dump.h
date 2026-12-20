@@ -32,4 +32,9 @@ namespace rsx::frame_dump
 
 	// Renderer side: the pending request, cleared as it is taken.
 	dump_mode take_request();
+
+	// ARMSX3_DUMP_DRAWS=<first>-<last> in driver_env.txt: an every-pass dump also saves the bound
+	// colour target before each of those draws (counted from the frame's start), so image N and the
+	// next one show what draw N painted. One GPU wait per draw; keep the range short.
+	bool draw_wanted(u32 draw);
 }
