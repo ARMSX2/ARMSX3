@@ -350,6 +350,17 @@ namespace rsx
 			const auto current = REGS(ctx)->decode<NV4097_SET_SURFACE_FORMAT>(arg);
 			const auto previous = REGS(ctx)->decode<NV4097_SET_SURFACE_FORMAT>(REGS(ctx)->latch);
 
+			// ARMSX3: either value can hold a colour format the RSX has no meaning for, and reading one
+			// below would stop the RSX thread. The surface code that uses the new value decides what
+			// to do with it; here everything the format feeds is simply flagged as changed.
+			if (!current.color_fmt() || !previous.color_fmt() || !current.antialias() || !previous.antialias())
+			{
+				rsx_log.warning("Surface format 0x%x replaces 0x%x, and one of them is not a valid format", arg, REGS(ctx)->latch);
+				ctx->graphics_state |= rsx::pipeline_state::fragment_program_state_dirty | rsx::pipeline_state::fragment_state_dirty;
+				set_surface_dirty_bit(ctx, reg, arg);
+				return;
+			}
+
 			// Check for different ROP emulation
 			if (current.is_integer_color_format() != previous.is_integer_color_format())
 			{
