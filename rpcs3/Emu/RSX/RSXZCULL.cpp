@@ -500,6 +500,15 @@ namespace rsx
 				break;
 			}
 
+			// ARMSX3: ARMSX3_LOG_REPORTS=1 in driver_env.txt logs every report the RSX writes back, to
+			// check occlusion results against what each draw put on screen
+			static const bool s_log_reports = [] { const char* v = std::getenv("ARMSX3_LOG_REPORTS"); return v && *v == '1'; }();
+
+			if (s_log_reports) [[unlikely]]
+			{
+				rsx_log.warning("Report: 0x%x type %u value %u", sink.addr(), type, value);
+			}
+
 			rsx::reservation_lock<true> lock(sink, 16);
 			auto report = vm::get_super_ptr<atomic_t<CellGcmReportData>>(sink);
 			report->store({timestamp, value, 0});
