@@ -929,6 +929,7 @@ val EN: Map<String, String> = mapOf(
     "backend.driver.installed" to "Installed",
     "backend.driver.installing" to "Installing…",
     "backend.driver.systemVulkan" to "System Vulkan driver",
+    "backend.driver.systemNotRecommended" to "Not recommended on this GPU",
     "backend.driver.systemGl" to "System OpenGL driver",
     "backend.driver.angleSubtitle" to "GLES-on-Vulkan · non-Adreno GPUs",
     "backend.turnip.label" to "Turnip options",

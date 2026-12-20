@@ -193,10 +193,10 @@ fun DriverManagerSection() {
             }
         }
 
-        if (showSystemDriver(installed)) DriverRow(
+        DriverRow(
             controllerId = "driver.system",
             title = str("backend.driver.systemVulkan"),
-            subtitle = str("renderer.orientation.device"),
+            subtitle = systemDriverSubtitle(),
             selected = InGameOverlay.settingsState.value.customDriverId.isBlank(),
             onClick = { selectDriver(null) },
         )
@@ -457,11 +457,11 @@ private fun selectDriver(id: String?) {
 private fun str0(key: String) = com.armsx2.i18n.I18n.get(key)
 
 /**
- * Whether the picker offers the system driver. Not on the Adreno parts the built-in ARMSX2 Turnip
- * drives once it is installed: Qualcomm's driver is where the out-of-memory kills and most of the
- * driver bug reports came from, and ARMSX3 is built and tested against Turnip. Still listed while
- * it is the one selected (globally or for this game), so a player can see why and move off it.
- * If Turnip ever fails to load, the system driver still takes over at boot and says so.
+ * The system driver's line in the picker. Always offered: on the Adreno parts the built-in ARMSX2
+ * Turnip drives it is not the recommended one (Qualcomm's driver is where the out-of-memory kills
+ * and most of the driver bug reports came from, and ARMSX3 is built and tested against Turnip),
+ * and it says so, but some devices run better on it (an Adreno 650 player lost 10-20 fps and got
+ * crashes on Turnip, #419), and hiding it left them no way back.
  */
 /** The built-in ARMSX2 Turnip on a GPU it drives: the default, so it cannot be deleted. */
 private fun isBuiltIn(driver: CustomDriver.InstalledDriver): Boolean =
@@ -471,10 +471,8 @@ private fun isBuiltIn(driver: CustomDriver.InstalledDriver): Boolean =
 private fun fallbackDriverId(): String? =
     CustomDriver.bundledId.takeIf { CustomDriver.bundledApplies() }
 
-private fun showSystemDriver(installed: List<CustomDriver.InstalledDriver>): Boolean =
-    InGameOverlay.settingsState.value.customDriverId.isBlank() ||
-        !CustomDriver.bundledApplies() ||
-        installed.none { it.id == CustomDriver.bundledId }
+private fun systemDriverSubtitle(): String =
+    if (CustomDriver.bundledApplies()) str0("backend.driver.systemNotRecommended") else str0("renderer.orientation.device")
 
 /**
  * The Vulkan driver in the XMB: GPU Driver as a choice of the system's and every installed one
@@ -506,16 +504,16 @@ private fun XmbDriverNodes(
     val gpuRec = remember(gpuModel) { com.armsx2.GpuInfo.recommendation(gpuModel) }
     val recommended = "${str("backend.driver.gpuModel")} ${gpuModel ?: str("backend.driver.gpuUnknown")}   " +
         "${str("backend.driver.recommended")} ${gpuRec?.sourceLabel ?: str("backend.driver.recommendSystem")}"
-    val withSystem = showSystemDriver(installed)
-    val labels = (if (withSystem) listOf(system) else emptyList()) + installed.map { it.name }
-    val ids = (if (withSystem) listOf("") else emptyList()) + installed.map { it.id }
+    val systemLabel = if (CustomDriver.bundledApplies()) "$system (${str("backend.driver.systemNotRecommended")})" else system
+    val labels = listOf(systemLabel) + installed.map { it.name }
+    val ids = listOf("") + installed.map { it.id }
     val selected = { ids.indexOf(InGameOverlay.settingsState.value.customDriverId).coerceAtLeast(0) }
     com.armsx2.ui.xmb.XmbCollected(
         c,
         com.armsx2.ui.xmb.XmbNode.Setting(
             "xmb.driver", title, c.icon,
             com.armsx2.ui.xmb.XmbEditor.Choice(labels, selected) { i -> selectDriver(ids.getOrNull(i)?.ifBlank { null }) },
-            { labels.getOrElse(selected()) { system } },
+            { labels.getOrElse(selected()) { systemLabel } },
             "$recommended   $desc",
         ),
     )
