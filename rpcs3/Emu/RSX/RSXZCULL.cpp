@@ -506,7 +506,7 @@ namespace rsx
 
 			if (s_log_reports) [[unlikely]]
 			{
-				rsx_log.warning("Report: 0x%x type %u value %u", sink.addr(), type, value);
+				rsx_log.warning("Report: 0x%x type %u value %u", static_cast<u32>(sink), type, value);
 			}
 
 			rsx::reservation_lock<true> lock(sink, 16);
