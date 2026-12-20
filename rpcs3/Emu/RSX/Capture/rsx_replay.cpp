@@ -60,6 +60,72 @@ namespace rsx
 		return contextInfo->context_id;
 	}
 
+	namespace
+	{
+		// ARMSX3: entries of the capture the replay leaves out, because the recorder wrote them twice.
+		//
+		// The recorder writes a transform program, transform constant or 308A colour method with every
+		// argument up to the end of its register window. The handler can take fewer (the FIFO data it
+		// sees ends early) and the FIFO then dispatches the rest again as a new method further into the
+		// window, which the recorder writes a second time. Replayed, the handler takes all of the first
+		// copy, so the second lands past it: a vertex program gets a run of its instructions repeated
+		// over the ones that follow (Blades of Time's palm trunks were placed with x * c0 added twice
+		// and failed the depth test against their own depth pass), and constants shift to the wrong
+		// slots. Each such pair is the first method followed directly by a second that ends where it
+		// ends; the first method's tail is the part the live handler never took, so that is dropped.
+		std::vector<bool> find_recorded_twice(const std::vector<frame_capture_data::replay_command>& commands)
+		{
+			std::vector<bool> skip(commands.size(), false);
+			usz prev_header = umax;
+			u32 prev_count = 0;
+			u32 dropped = 0;
+
+			const auto window_of = [](u32 reg) -> u32
+			{
+				if (reg >= (NV4097_SET_TRANSFORM_PROGRAM << 2) && reg < ((NV4097_SET_TRANSFORM_PROGRAM + 32) << 2)) return NV4097_SET_TRANSFORM_PROGRAM << 2;
+				if (reg >= (NV4097_SET_TRANSFORM_CONSTANT << 2) && reg < ((NV4097_SET_TRANSFORM_CONSTANT + 32) << 2)) return NV4097_SET_TRANSFORM_CONSTANT << 2;
+				if (reg >= (NV308A_COLOR << 2) && reg < ((NV308A_COLOR + 0x700) << 2)) return NV308A_COLOR << 2;
+				return 0;
+			};
+
+			for (usz i = 0; i < commands.size();)
+			{
+				const u32 header = commands[i].rsx_command.first;
+				const u32 count = std::max<u32>((header >> 18) & 0x7ff, 1);
+				const u32 reg = header & 0xfffc;
+				const bool increments = (header & RSX_METHOD_NON_INCREMENT_CMD_MASK) != RSX_METHOD_NON_INCREMENT_CMD;
+
+				if (prev_header != umax && increments && window_of(reg) && count < prev_count)
+				{
+					const u32 prev = commands[prev_header].rsx_command.first;
+					const u32 prev_reg = prev & 0xfffc;
+
+					if ((prev & RSX_METHOD_NON_INCREMENT_CMD_MASK) != RSX_METHOD_NON_INCREMENT_CMD && window_of(prev_reg) == window_of(reg) &&
+						prev_reg + (prev_count - count) * 4 == reg && prev_header + prev_count == i)
+					{
+						for (usz k = i - count; k < i; k++)
+						{
+							skip[k] = true;
+						}
+
+						dropped++;
+					}
+				}
+
+				prev_header = i;
+				prev_count = count;
+				i += count;
+			}
+
+			if (dropped)
+			{
+				rsx_log.warning("Capture replay: %u method(s) were recorded twice; replaying each once", dropped);
+			}
+
+			return skip;
+		}
+	}
+
 	std::vector<u32> rsx_replay_thread::alloc_write_fifo(be_t<u32> /*context_id*/) const
 	{
 		// copy commands into fifo buffer
@@ -68,8 +134,17 @@ namespace rsx
 		u32 count = 0;
 		std::vector<u32> fifo_stops;
 		u32 currentOffset = 0x10000000;
+		const std::vector<bool> skip = find_recorded_twice(frame->replay_commands);
+		usz command_index = 0;
+		u32 skipped_args = 0;
 		for (const auto& rc : frame->replay_commands)
 		{
+			if (skip[command_index++])
+			{
+				// The tail of a method recorded twice: its header was written with these taken off
+				continue;
+			}
+
 			bool hasState = (!rc.memory_state.empty()) || (rc.display_buffer_state != 0) || (rc.tile_state != 0);
 			if (hasState)
 			{
@@ -87,7 +162,15 @@ namespace rsx
 			if (count == 0)
 			{
 				count = (rc.rsx_command.first >> 18) & 0x7ff;
-				*fifo_addr = rc.rsx_command.first;
+				skipped_args = 0;
+
+				for (usz k = command_index - 1 + count; k > command_index && k - 1 < skip.size() && skip[k - 1]; k--)
+				{
+					skipped_args++;
+				}
+
+				count -= skipped_args;
+				*fifo_addr = (rc.rsx_command.first & ~(0x7ffu << 18)) | (count << 18);
 				fifo_addr++;
 				currentOffset += 4;
 			}
