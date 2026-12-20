@@ -4266,6 +4266,28 @@ public:
 				ensure(m_block->block_end);
 			}
 
+			// ARMSX3: a block can end in an exit that the analyser read as going on. An indirect branch
+			// to the next instruction that disables interrupts (bid) leaves the function when nothing
+			// registered the next instruction as a target, but the analyser follows the code after it,
+			// so a later branch in that code still counts as one from this block, and the block it
+			// reaches gets a PHI entry for a block that never branches there. LLVM rejects the whole
+			// function, and the compile failure takes the game down (Blades of Time BLES01395, SPU Block
+			// Size Safe, 0x898: bid at 0xacc, then brhnz to 0x9a8 at 0xb1c). The code after the exit runs
+			// through the dispatcher in a function of its own, so the entry is dropped.
+			for (llvm::BasicBlock& bb : *m_function)
+			{
+				for (llvm::PHINode& phi : bb.phis())
+				{
+					for (u32 i = phi.getNumIncomingValues(); i--;)
+					{
+						if (!llvm::is_contained(llvm::predecessors(&bb), phi.getIncomingBlock(i)))
+						{
+							phi.removeIncomingValue(i, false);
+						}
+					}
+				}
+			}
+
 			// ARMSX3: the dominator trees below read every block's terminator, and since LLVM 23
 			// getTerminator() no longer answers null for a block without one (LLVM 22 took that block for
 			// an exit). An empty block nothing branches to, made by a pattern that then went another way,
