@@ -12,6 +12,7 @@
 #include "Emu/RSX/Overlays/overlay_cursor.h"
 #include "Emu/RSX/Overlays/overlay_manager.h"
 #include "Emu/RSX/RSXThread.h"
+#include "Emu/RSX/RSXRr7Probe.h"
 #include "util/asm.hpp"
 #include "sys_event.h"
 #include "sys_vm.h"
@@ -244,6 +245,7 @@ static bool _sys_rsx_send_event(rsx::context* ctx, u64 data1, u64 event_flags, u
 	}
 
 	g_rsx_ev_attempt++;
+	rsx::rr7_probe::record(rsx::rr7_probe::kind::rsx_event, static_cast<u32>(event_flags), static_cast<u32>(event_flags >> 32));
 
 	auto error = sys_event_port_send(ctx->fw.rsx_event_port, data1, event_flags, data3);
 

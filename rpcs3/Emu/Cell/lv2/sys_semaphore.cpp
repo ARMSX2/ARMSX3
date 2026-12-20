@@ -2,6 +2,7 @@
 #include "sys_semaphore.h"
 #include "Emu/Cell/timers.hpp"
 #include "Emu/RSX/rsx_profiler.h"
+#include "Emu/RSX/RSXRr7Probe.h"
 
 #include "Emu/IdManager.h"
 
@@ -342,6 +343,7 @@ error_code sys_semaphore_post(ppu_thread& ppu, u32 sem_id, s32 count)
 	sem->dbg_last_poster = ppu.id;
 	sem->dbg_last_post_lr = static_cast<u32>(ppu.lr);
 	sem->dbg_post_count++;
+	rsx::rr7_probe::record(rsx::rr7_probe::kind::lv2_sema_post, sem_id, ppu.id);
 
 	lv2_obj::notify_all_t notify;
 

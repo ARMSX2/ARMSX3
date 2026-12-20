@@ -4,6 +4,7 @@
 
 #include "Emu/RSX/RSXThread.h"
 #include "Emu/RSX/RSXParkedJump.h"
+#include "Emu/RSX/RSXRr7Probe.h"
 #include "Emu/RSX/rsx_profiler.h"
 #include "util/sysinfo.hpp"
 
@@ -36,6 +37,7 @@ namespace rsx
 			auto& dma = *vm::_ptr<RsxDmaControl>(RSX(ctx)->dma_address);
 			//dma.get.store(RSX(ctx)->fifo_ctrl->get_pos() + 4);
 			dma.ref.store(arg);
+			rsx::rr7_probe::record(rsx::rr7_probe::kind::set_ref, arg);
 		}
 
 		void semaphore_acquire(context* ctx, u32 /*reg*/, u32 arg)
@@ -57,6 +59,8 @@ namespace rsx
 
 			if (sema == arg)
 			{
+				rsx::rr7_probe::record(rsx::rr7_probe::kind::acquire_pass, addr, arg);
+
 				// Flip semaphore doesnt need wake-up delay
 				if (addr != ctx->fw.label_addr + 0x10)
 				{
@@ -74,6 +78,7 @@ namespace rsx
 			u64 start = get_system_time();
 			u64 last_check_val = start;
 			bool warned_slow = false;
+			rsx::rr7_probe::record(rsx::rr7_probe::kind::acquire_wait, addr, arg);
 
 			// Kept for the timeout log: lets a report distinguish a semaphore that
 			// changed after we started waiting from one that never moved at all.
@@ -145,7 +150,9 @@ namespace rsx
 						// guest may have written over it
 						if (const u32 at = RSX(ctx)->fifo_ctrl->translate_address(next_cmd); at != umax)
 						{
-							rsx::parked_jump::note(next_cmd, vm::read32(at), rsx::parked_jump::source::semaphore);
+							const u32 word = vm::read32(at);
+							rsx::parked_jump::note(next_cmd, word, rsx::parked_jump::source::semaphore);
+							rsx::rr7_probe::on_parked(next_cmd, word);
 						}
 					}
 					else if (rsx::parked_jump::take_early(RSX(ctx), next_cmd, early_jump) != rsx::parked_jump::early::later)
@@ -307,6 +314,8 @@ namespace rsx
 				}
 			}
 
+			rsx::rr7_probe::record(rsx::rr7_probe::kind::acquire_done, addr, static_cast<u32>(get_system_time() - start));
+
 			if (early_jump)
 			{
 				// The run loop carries on at the JUMP's target
@@ -366,6 +375,7 @@ namespace rsx
 				rsx_log.success("nv406e::semaphore_release writes the label an acquire timed out on. semaphore_address=0x%X, value=0x%X, timeouts_so_far=%u", addr, arg, +g_stuck_sema_count);
 			}
 
+			rsx::rr7_probe::record(rsx::rr7_probe::kind::release_406e, addr, arg);
 			util::write_gcm_label<false, true>(ctx, reg, addr, arg);
 		}
 	}

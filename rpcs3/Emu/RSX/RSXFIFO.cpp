@@ -4,6 +4,8 @@
 #include "RSXFIFO.h"
 #include "RSXThread.h"
 #include "RSXParkedJump.h"
+#include "RSXRr7Probe.h"
+#include <cstdlib>
 #include "Capture/rsx_capture.h"
 #include "Core/RSXReservationLock.hpp"
 #include "Emu/Memory/vm_reservation.h"
@@ -361,6 +363,526 @@ namespace rsx::parked_jump
 	}
 }
 
+namespace rsx::rr7_probe
+{
+	bool g_on = false;
+
+	namespace
+	{
+		struct entry
+		{
+			u64 time;
+			u32 a;
+			u32 b;
+			u32 exec;
+			kind k;
+		};
+
+		constexpr u32 ring_size = 1024;
+		entry s_ring[ring_size]{};
+		atomic_t<u32> s_head{0};
+
+		// Where the RSX is, for events recorded on other threads
+		atomic_t<u32> s_exec{0};
+
+		// RSX thread only
+		u32 s_last_exec = 0;
+		u32 s_last_put = 0;
+		bool s_last_in_call = false;
+		u32 s_rescues = 0;
+
+		// Where the RSX waits with PUT pointing at it, and what it saw there meanwhile
+		u32 s_park_pos = umax;
+
+		// Where PUT stood when it moved to the other buffer with no JUMP there yet, and when the RSX
+		// first reached it (0: not yet)
+		u32 s_pending_pos = umax;
+		u64 s_pending_reached = 0;
+		u32 s_late_jumps = 0;
+		u32 s_park_first = 0;
+		u32 s_park_last = 0;
+		u32 s_park_samples = 0;
+
+		// Where the RSX entered each command buffer last (RR7 starts every frame at the buffer's start)
+		u32 s_starts[2]{umax, umax};
+
+		// The JUMPs left at the end of a buffer when PUT moved to the other one, until the RSX
+		// passes them. Two buffers, so two at most; four for a game more than a frame ahead.
+		struct slot
+		{
+			u32 pos = umax;
+			u32 word = 0;
+			u64 time = 0;
+			bool overwritten = false; // the game wrote over it before the RSX got there
+		};
+
+		slot s_slots[4]{};
+		u32 s_reports = 0;
+		u32 s_error_dumps = 0;
+		u32 s_overtakes = 0;
+
+		constexpr u32 span = 0x100000;
+
+		// The event history and its reports are for chasing a new desync: ARMSX3_RR7_PROBE=1 in
+		// driver_env.txt. The rescues log their one line either way
+		bool verbose()
+		{
+			static const bool on = [] { const char* v = std::getenv("ARMSX3_RR7_PROBE"); return v && *v == '1'; }();
+			return on;
+		}
+
+		const char* name(kind k)
+		{
+			switch (k)
+			{
+			case kind::put_switch: return "PUT to other buffer (new, old)";
+			case kind::rsx_switch: return "RSX to other buffer (new, old)";
+			case kind::acquire_pass: return "acquire passed at once (addr, value)";
+			case kind::acquire_wait: return "acquire waits (addr, awaited)";
+			case kind::acquire_done: return "acquire satisfied (addr, us waited)";
+			case kind::release_406e: return "NV406E release (addr, value)";
+			case kind::release_tex: return "NV4097 texture-read release (addr, value)";
+			case kind::release_backend: return "NV4097 back-end release (addr, value)";
+			case kind::set_ref: return "REF set (value)";
+			case kind::parked: return "waiting at PUT, word there (pos, word)";
+			case kind::rescued: return "went to the buffer start (from, to)";
+			case kind::rsx_event: return "rsx event to the game (flags lo, hi)";
+			case kind::lv2_sema_post: return "lv2 semaphore post (id, by PPU)";
+			}
+
+			return "?";
+		}
+
+		// A JUMP the RSX can follow: one whose target is mapped. In the test103 log the spot where PUT
+		// stood held 0x3f000000 and later 0x3fa0159c when the RSX got there, a word the game had not
+		// finished writing that reads as a JUMP to 0x1f000000 / 0x1fa0159c, far outside the IO map.
+		// Taken for the JUMP, the RSX ran off the map (FIFO errors at 6:15, Dead FIFO at 7:41); read as
+		// "not written yet" the hold waits for the real one
+		bool is_jump(u32 word)
+		{
+			const u32 target = rsx::parked_jump::jump_target(word);
+			if (target == umax)
+			{
+				return false;
+			}
+
+			auto* rsx = rsx::get_current_renderer();
+			return !rsx || rsx->fifo_ctrl->translate_address(target) != umax;
+		}
+
+		u32 label(rsx::thread* rsx, u32 index)
+		{
+			const u32 addr = rsx->get_context()->fw.label_addr;
+			return addr ? static_cast<u32>(vm::read32(addr + index * 0x10)) : 0;
+		}
+
+		void dump_ring(u64 now, u32 count)
+		{
+			const u32 head = s_head;
+
+			for (u32 i = std::min(count, std::min(head, ring_size)); i; i--)
+			{
+				const entry& e = s_ring[(head - i) % ring_size];
+				rsx_log.warning("RR7 probe:   -%8llu us  RSX at 0x%07x  %s: 0x%x, 0x%x", now - e.time, e.exec, name(e.k), e.a, e.b);
+			}
+		}
+	}
+
+	void record(kind k, u32 a, u32 b)
+	{
+		if (!g_on)
+		{
+			return;
+		}
+
+		entry& e = s_ring[s_head++ % ring_size];
+		e.time = get_system_time();
+		e.a = a;
+		e.b = b;
+		e.exec = s_exec.raw();
+		e.k = k;
+	}
+
+	void boot(bool on)
+	{
+		g_on = on;
+		s_head = 0;
+		s_last_exec = 0;
+		s_last_put = 0;
+		s_last_in_call = false;
+		s_rescues = 0;
+		s_park_pos = umax;
+		s_pending_pos = umax;
+		s_pending_reached = 0;
+		s_late_jumps = 0;
+		s_starts[0] = s_starts[1] = umax;
+		s_reports = 0;
+		s_error_dumps = 0;
+		s_overtakes = 0;
+
+		for (slot& s : s_slots)
+		{
+			s = {};
+		}
+
+		if (on && verbose())
+		{
+			rsx_log.warning("RR7 probe: on. Logs when the game writes over the JUMP at the end of a command buffer before the RSX gets there.");
+		}
+	}
+
+	void step(rsx::thread* rsx)
+	{
+		auto& fifo = *rsx->fifo_ctrl;
+		const u32 exec = fifo.get_pos();
+		const u32 put = rsx->ctrl->put & ~3u;
+
+		s_exec.release(exec);
+
+		// Subroutine CALLs and their RETs are not buffer switches: RR7 keeps its subroutines in
+		// [0xc90000, 0xcb0000), just below its first command buffer
+		// It also calls a subroutine at IO offset 0 (0x0 .. 0x98c in the test100 log). Taken for a buffer
+		// switch, its address 0 was noted as the start of a buffer in place of 0x10a0000, and at 2:25 the
+		// late-JUMP rescue found no start for the buffer PUT had moved to and let the RSX run on
+		const bool in_call = exec - 0xc90000 < 0x20000 || exec < 0x100000;
+
+		if (!in_call && !s_last_in_call && exec - s_last_exec >= span && s_last_exec - exec >= span)
+		{
+			record(kind::rsx_switch, exec, s_last_exec);
+
+			// The RSX left that buffer: where PUT stood there no longer matters
+			s_pending_pos = umax;
+
+			// A frame's first command: the start of that buffer
+			if ((exec & 0xffff) == 0)
+			{
+				if (s_starts[0] == exec || s_starts[1] == exec)
+				{
+				}
+				else if (s_starts[0] == umax || exec - s_starts[0] < span || s_starts[0] - exec < span)
+				{
+					s_starts[0] = exec;
+				}
+				else
+				{
+					s_starts[1] = exec;
+				}
+			}
+		}
+
+		s_last_exec = exec;
+		s_last_in_call = in_call;
+
+		if (put == exec && !in_call && !fifo.get_remaining_args_count())
+		{
+			if (const u32 at = fifo.translate_address(exec); at != umax)
+			{
+				on_parked(exec, vm::read32(at));
+			}
+		}
+
+		if (put != s_last_put)
+		{
+			if (s_last_put && put - s_last_put >= span && s_last_put - put >= span)
+			{
+				record(kind::put_switch, put, s_last_put);
+
+				// The game moves PUT a moment before it writes the JUMP where PUT stood. The 4:04 FIFO
+				// error of the test96 log: the RSX was in a semaphore acquire just short of PUT, the
+				// release and the PUT move came 1 us apart, and it read the method word still standing
+				// there (0x00041bac) and ran last lap's commands in that buffer.
+				s_pending_pos = umax;
+				s_pending_reached = 0;
+
+				if (const u32 at = fifo.translate_address(s_last_put); at != umax && !is_jump(vm::read32(at)))
+				{
+					s_pending_pos = s_last_put;
+				}
+
+				// The JUMP to the new buffer stands where PUT was
+				if (const u32 at = fifo.translate_address(s_last_put); at != umax)
+				{
+					if (const u32 word = vm::read32(at); is_jump(word))
+					{
+						slot* free = &s_slots[0];
+
+						for (slot& s : s_slots)
+						{
+							if (s.pos == umax || s.pos == s_last_put)
+							{
+								free = &s;
+								break;
+							}
+
+							if (s.time < free->time)
+							{
+								free = &s;
+							}
+						}
+
+						*free = {s_last_put, word, get_system_time()};
+					}
+				}
+			}
+
+			s_last_put = put;
+		}
+
+		for (slot& s : s_slots)
+		{
+			if (s.pos == umax)
+			{
+				continue;
+			}
+
+			// Passed: the RSX is in the JUMP's target, or past the slot in the same buffer
+			if (exec - rsx::parked_jump::jump_target(s.word) < span || (exec > s.pos && exec - s.pos < span))
+			{
+				s = {};
+				continue;
+			}
+
+			if (s.overwritten)
+			{
+				// Reported; rescue() takes the JUMP when the RSX gets there
+				continue;
+			}
+
+			const u32 at = fifo.translate_address(s.pos);
+			const u32 now_word = at != umax ? static_cast<u32>(vm::read32(at)) : s.word;
+
+			if (now_word == s.word)
+			{
+				continue;
+			}
+
+			const u64 now = get_system_time();
+			const u32 n = ++s_reports;
+
+			if (verbose() && (n <= 16 || (n & (n - 1)) == 0))
+			{
+				const bool same_buffer = exec <= s.pos && s.pos - exec < span;
+				const bool waiting = exec == rsx->last_sema_cmd + 4 || exec == rsx->last_sema_cmd + 8;
+
+				rsx_log.warning("RR7 probe: the game wrote over the JUMP at 0x%x (0x%08x, to 0x%x; now 0x%08x) %llu us after PUT left that buffer. The RSX is at 0x%x, %s%s. "
+					"GET published 0x%x, reported 0x%x, PUT 0x%x, REF 0x%x, label 1 = 0x%x, label 128 = 0x%x, last acquire at 0x%x on 0x%x. (%u times)",
+					s.pos, s.word, rsx::parked_jump::jump_target(s.word), now_word, now - s.time, exec,
+					same_buffer ? fmt::format("0x%x bytes before it in the same buffer", s.pos - exec) : std::string("in the other buffer"),
+					waiting ? ", at a semaphore acquire" : "",
+					+rsx->ctrl->get, fifo.reported_get(), put, +rsx->ctrl->ref, label(rsx, 1), label(rsx, 128),
+					rsx->last_sema_cmd, rsx->last_sema_addr, n);
+
+				if (n <= 4)
+				{
+					dump_ring(now, 64);
+				}
+			}
+
+			// Kept: the RSX still has to get there, and the JUMP the hardware would have taken is known
+			s.overwritten = true;
+		}
+	}
+
+	void on_parked(u32 pos, u32 word)
+	{
+		if (!g_on)
+		{
+			return;
+		}
+
+		if (s_park_pos != pos)
+		{
+			s_park_pos = pos;
+			s_park_first = word;
+			s_park_samples = 0;
+			record(kind::parked, pos, word);
+		}
+		else if (word != s_park_last)
+		{
+			record(kind::parked, pos, word);
+		}
+
+		s_park_last = word;
+		s_park_samples++;
+	}
+
+	bool rescue(rsx::thread* rsx)
+	{
+		auto& fifo = *rsx->fifo_ctrl;
+
+		// The game wrote over a buffer's end JUMP while the RSX was still behind it in that buffer
+		// (the 3:44 Dead FIFO of the test89 log: 0xfeed0000 there, the RSX 0x3ea3c bytes short of it).
+		// On the console the RSX had long passed it. Take the JUMP that stood there.
+		for (slot& s : s_slots)
+		{
+			if (!s.overwritten || fifo.get_pos() != s.pos || fifo.get_remaining_args_count())
+			{
+				continue;
+			}
+
+			const u32 at = fifo.translate_address(s.pos);
+			const u32 now_word = at != umax ? static_cast<u32>(vm::read32(at)) : 0;
+			const u32 target = rsx::parked_jump::jump_target(s.word);
+			const slot taken = s;
+			s = {};
+
+			if (is_jump(now_word) || target == umax)
+			{
+				// A JUMP stands there again: that one runs
+				continue;
+			}
+
+			record(kind::rescued, taken.pos, target);
+
+			if (const u32 n = ++s_overtakes; n <= 16 || (n & (n - 1)) == 0)
+			{
+				rsx_log.warning("RR7: the game wrote over the JUMP at 0x%x before the RSX got there (0x%08x stands there now, %llu us after PUT left that buffer). Took the JUMP that stood there (0x%08x, to 0x%x). (%u times)",
+					taken.pos, now_word, get_system_time() - taken.time, taken.word, target, n);
+			}
+
+			rsx->last_known_code_start = target;
+			fifo.set_get(target);
+			return true;
+		}
+
+		if (s_pending_pos != umax && fifo.get_pos() == s_pending_pos && !fifo.get_remaining_args_count())
+		{
+			const u32 pos = s_pending_pos;
+			const u32 put = rsx->ctrl->put & ~3u;
+			const u32 at = fifo.translate_address(pos);
+			const u32 now = at != umax ? static_cast<u32>(vm::read32(at)) : 0;
+
+			// PUT back in this buffer, or the JUMP is there now: what stands there runs
+			if (at == umax || is_jump(now) || put - pos < span || pos - put < span)
+			{
+				s_pending_pos = umax;
+				return false;
+			}
+
+			const u64 time = get_system_time();
+
+			if (!s_pending_reached)
+			{
+				s_pending_reached = time;
+			}
+
+			// Give the game the moment it needs to write the JUMP; the RSX on the console is far
+			// slower to get here than the few microseconds this one takes
+			if (time - s_pending_reached < 2000)
+			{
+				return true;
+			}
+
+			s_pending_pos = umax;
+
+			u32 start = umax;
+
+			for (const u32 st : s_starts)
+			{
+				if (st != umax && put - st < span)
+				{
+					start = st;
+				}
+			}
+
+			if (start == umax || start == pos)
+			{
+				return false;
+			}
+
+			record(kind::rescued, pos, start);
+
+			if (const u32 n = ++s_late_jumps; n <= 16 || (n & (n - 1)) == 0)
+			{
+				rsx_log.warning("RR7: PUT moved to 0x%x in the other buffer and no JUMP was written where it stood (0x%x, 0x%08x there, %llu us after the RSX got there). Went to 0x%x, where the frames in that buffer start. (%u times)",
+					put, pos, now, time - s_pending_reached, start, n);
+			}
+
+			rsx->last_known_code_start = start;
+			fifo.set_get(start);
+			return true;
+		}
+
+		if (s_park_pos == umax)
+		{
+			return false;
+		}
+
+		const u32 pos = s_park_pos;
+		const u32 put = rsx->ctrl->put & ~3u;
+
+		// Still waiting there
+		if (put == pos)
+		{
+			return false;
+		}
+
+		s_park_pos = umax;
+
+		if (fifo.get_pos() != pos || fifo.get_remaining_args_count())
+		{
+			return false;
+		}
+
+		const u32 at = fifo.translate_address(pos);
+
+		if (at == umax)
+		{
+			return false;
+		}
+
+		const u32 now = vm::read32(at);
+
+		// A JUMP there, or PUT still in this buffer: what stands there runs
+		if (is_jump(now) || put - pos < span || pos - put < span)
+		{
+			return false;
+		}
+
+		u32 start = umax;
+
+		for (const u32 st : s_starts)
+		{
+			if (st != umax && put - st < span)
+			{
+				start = st;
+			}
+		}
+
+		if (start == umax || start == pos)
+		{
+			return false;
+		}
+
+		record(kind::rescued, pos, start);
+
+		if (const u32 n = ++s_rescues; n <= 16 || (n & (n - 1)) == 0)
+		{
+			rsx_log.warning("RR7: the RSX waited at 0x%x with PUT there (%u looks, first 0x%08x, last 0x%08x). PUT moved to 0x%x in the other buffer, and 0x%08x stands there now, not a JUMP. Went to 0x%x, where the frames in that buffer start. (%u times)",
+				pos, s_park_samples, s_park_first, s_park_last, put, now, start, n);
+		}
+
+		rsx->last_known_code_start = start;
+		fifo.set_get(start);
+		return true;
+	}
+
+	void on_error(rsx::thread* rsx, u32 cmd)
+	{
+		if (!g_on || !verbose() || s_error_dumps >= 2)
+		{
+			return;
+		}
+
+		s_error_dumps++;
+
+		const u64 now = get_system_time();
+		rsx_log.warning("RR7 probe: FIFO error at 0x%x (0x%08x). GET published 0x%x, reported 0x%x, PUT 0x%x, REF 0x%x, label 1 = 0x%x, label 128 = 0x%x. Last 96 events:",
+			rsx->fifo_ctrl->get_pos(), cmd, +rsx->ctrl->get, rsx->fifo_ctrl->reported_get(), +rsx->ctrl->put, +rsx->ctrl->ref, label(rsx, 1), label(rsx, 128));
+		dump_ring(now, 96);
+	}
+}
+
 namespace rsx
 {
 	namespace FIFO
@@ -373,6 +895,9 @@ namespace rsx
 
 			// A JUMP noted in the last game's command stream means nothing in this one
 			::rsx::parked_jump::clear();
+
+			// TEST BUILD: Ridge Racer 7 probe (RSXRr7Probe.h)
+			::rsx::rr7_probe::boot(::rsx::parked_jump::is_ridge_racer_7());
 		}
 
 		u32 FIFO_control::translate_address(u32 address) const
@@ -1234,7 +1759,17 @@ namespace rsx
 
 		// The RSX waited at a JUMP for PUT to move, and PUT has moved: the guest may have written over
 		// the JUMP since (RSXParkedJump.h)
+		if (rsx::rr7_probe::g_on) [[unlikely]]
+		{
+			rsx::rr7_probe::step(this);
+		}
+
 		if (rsx::parked_jump::take_late(this)) [[unlikely]]
+		{
+			return;
+		}
+
+		if (rsx::rr7_probe::g_on && rsx::rr7_probe::rescue(this)) [[unlikely]]
 		{
 			return;
 		}
@@ -1456,6 +1991,7 @@ namespace rsx
 				}
 
 				rsx_log.error("FIFO error: possible desync event (last cmd = 0x%x)", get_fifo_cmd());
+				rsx::rr7_probe::on_error(this, get_fifo_cmd());
 				recover_fifo();
 				return;
 			}

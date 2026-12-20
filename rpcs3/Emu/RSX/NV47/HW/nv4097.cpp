@@ -3,6 +3,7 @@
 #include "nv47_sync.hpp"
 
 #include "Emu/RSX/RSXThread.h"
+#include "Emu/RSX/RSXRr7Probe.h"
 #include "Emu/RSX/Common/BufferUtils.h"
 #include "Emu/RSX/Host/MM.h"
 #include "Emu/RSX/rsx_profiler.h"
@@ -871,6 +872,8 @@ namespace rsx
 				rsx_log.error("NV4097 semaphore unexpected address. Please report to the developers. (offset=0x%x, addr=0x%x)", offset, addr);
 			}
 
+			rsx::rr7_probe::record(rsx::rr7_probe::kind::release_tex, addr, arg);
+
 			if (g_cfg.video.strict_rendering_mode) [[ unlikely ]]
 			{
 				util::write_gcm_label<true, true>(ctx, reg, addr, arg);
@@ -902,6 +905,7 @@ namespace rsx
 			}
 
 			const u32 val = (arg & 0xff00ff00) | ((arg & 0xff) << 16) | ((arg >> 16) & 0xff);
+			rsx::rr7_probe::record(rsx::rr7_probe::kind::release_backend, addr, val);
 
 			// Who writes the label that nv406e::semaphore_acquire waits on.
 			//
