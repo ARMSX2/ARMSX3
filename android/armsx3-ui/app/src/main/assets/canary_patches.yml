@@ -1167,6 +1167,52 @@ PPU-9a35612b11a83c8780d7250858e0e2869d416a1b:
       - [ be32, 0x00000000, 0x4bffffd8 ] # b loop
       - [ be32, 0x00000000, 0x3ce0012c ] # done: lis r7,0x12c, the instruction this replaced; then back to 0x3c5520
 
+# CALL OF DUTY: BLACK OPS II, NPUB31055 and BLUS31011. Fixes the split-screen freeze that ends in the
+# game's hang detector crashing it (write to 0x17) about 30 seconds later.
+# Contributed by JPaulMora (RPCS3 issue #16426, https://gist.github.com/JPaulMora/01b7b70fddcb8379a12bbc8b59660e56).
+# The first draw of a batch leaves a jump to itself in the RSX command stream, and an SPU draw job
+# later replaces it with the jump onward. On a busy frame (split screen) a job could pop the draw
+# record and write the jump before the writer's DMA of that chunk landed; the DMA then put the jump to
+# itself back and nothing was left to clear it. The SPU draw program no longer drains the queue
+# inline; the PPU drains it, first waiting (about 3.3 ms at most) until the placeholder has landed.
+# Tested on PC: 2+ hours of 3-player split screen, and half an hour of Tranzit on BLUS31011.
+# Keyed by PPU hash: only the executable it was written for gets it.
+# Ps3PatchRepo.BUNDLED must list this, or it is imported but never enabled.
+PPU-d26243d3556a8d446a97da71df8c12da4b7867a1:
+  "BO2 MP freeze fix v2: no inline drain + PPU waits for placeholder flush":
+    Games:
+      "Call of Duty: Black Ops II":
+        NPUB31055: [ All ]
+        BLUS31011: [ All ]
+    Author: "JPaulMora"
+    Notes: "Fixes the split-screen freeze. Draw SPU 0x1120 TryPop -> br queue-empty exit (orig 0x3306AD00); PPU drains 0x7bb5a0/0x7bb690/0x7bb7b4 call cave 0xBCE620 that waits (max ~3.3 ms) until *rec.ph is jump-to-self (io base from *(u32*)0x2B3BB80, RSX-local ph skipped), then tail-calls 0x3d6654."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00B778A0, 0x32001700 ]
+      - [ be32, 0x00BCE620, 0x81640000 ]  # orig 0x00000000
+      - [ be32, 0x00BCE624, 0x2C0B0000 ]  # orig 0x00000000
+      - [ be32, 0x00BCE628, 0x41820044 ]  # orig 0x00000000
+      - [ be32, 0x00BCE62C, 0x556917BE ]  # orig 0x00000000
+      - [ be32, 0x00BCE630, 0x2C090003 ]  # orig 0x00000000
+      - [ be32, 0x00BCE634, 0x41820038 ]  # orig 0x00000000
+      - [ be32, 0x00BCE638, 0x3D8002B4 ]  # orig 0x00000000
+      - [ be32, 0x00BCE63C, 0x818CBB80 ]  # orig 0x00000000
+      - [ be32, 0x00BCE640, 0x7D8C5850 ]  # orig 0x00000000
+      - [ be32, 0x00BCE644, 0x658C2000 ]  # orig 0x00000000
+      - [ be32, 0x00BCE648, 0x7D4C42E6 ]  # orig 0x00000000
+      - [ be32, 0x00BCE64C, 0x812B0000 ]  # orig 0x00000000
+      - [ be32, 0x00BCE650, 0x7C096000 ]  # orig 0x00000000
+      - [ be32, 0x00BCE654, 0x41820018 ]  # orig 0x00000000
+      - [ be32, 0x00BCE658, 0x7D0C42E6 ]  # orig 0x00000000
+      - [ be32, 0x00BCE65C, 0x7D0A4050 ]  # orig 0x00000000
+      - [ be32, 0x00BCE660, 0x3CE00004 ]  # orig 0x00000000
+      - [ be32, 0x00BCE664, 0x7C283840 ]  # orig 0x00000000
+      - [ be32, 0x00BCE668, 0x4180FFE4 ]  # orig 0x00000000
+      - [ be32, 0x00BCE66C, 0x4B807FE8 ]  # orig 0x00000000
+      - [ be32, 0x007BB5A0, 0x48413081 ]  # orig 0x4BC1B0B5
+      - [ be32, 0x007BB690, 0x48412F91 ]  # orig 0x4BC1AFC5
+      - [ be32, 0x007BB7B4, 0x48412E6D ]  # orig 0x4BC1AEA1
+
 # LITTLEBIGPLANET 2 v01.33 (BCUS98245), the executable patched for online play with Refresher --
 # the database's own LBP2 01.33 patches, re-keyed. RPCS3's database keys them to the stock 01.33
 # executable (PPU-a74423ca913fc18e46cfe926db1d48e41f9858a9) only, and patching the EBOOT for a

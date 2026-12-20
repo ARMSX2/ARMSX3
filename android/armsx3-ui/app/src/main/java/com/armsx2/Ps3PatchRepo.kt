@@ -973,6 +973,22 @@ object Ps3PatchRepo {
             appVersion = "All",
             sinceRevision = 34,
         ),
+        // CALL OF DUTY: BLACK OPS II split-screen freeze fix, contributed by JPaulMora (RPCS3 issue
+        // #16426). See canary_patches.yml.
+        Bundled(
+            hash = "PPU-d26243d3556a8d446a97da71df8c12da4b7867a1",
+            name = "BO2 MP freeze fix v2: no inline drain + PPU waits for placeholder flush",
+            serial = "NPUB31055",
+            appVersion = "All",
+            sinceRevision = 35,
+        ),
+        Bundled(
+            hash = "PPU-d26243d3556a8d446a97da71df8c12da4b7867a1",
+            name = "BO2 MP freeze fix v2: no inline drain + PPU waits for placeholder flush",
+            serial = "BLUS31011",
+            appVersion = "All",
+            sinceRevision = 35,
+        ),
     ) + tlouBundled()
 
     /**
@@ -1021,7 +1037,7 @@ object Ps3PatchRepo {
      * install re-imports and enables the new ones. Not a timestamp: it has to be
      * something a diff of this file makes obvious.
      */
-    private const val BUNDLED_REVISION = 34
+    private const val BUNDLED_REVISION = 35
 
     private const val PREFS_NAME = "ARMSX2"
     private const val KEY_BUNDLED_REVISION = "ps3_bundled_patch_revision"
