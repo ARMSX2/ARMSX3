@@ -232,6 +232,16 @@ object XmbFirmware {
     /** A file under dev_flash, or null. */
     fun file(relative: String): File? = devFlash()?.let { File(it, relative) }?.takeIf { it.isFile }
 
+    /** The phone's regular Arabic font (Noto Naskh or Noto Sans Arabic on most phones), or null. */
+    private fun systemArabic(): FontFamily? = runCatching {
+        val fonts = android.graphics.fonts.SystemFonts.getAvailableFonts()
+            .filter { f -> f.file?.name?.contains("Arabic", ignoreCase = true) == true }
+        val pick = fonts.firstOrNull { it.style.weight == 400 && it.style.slant == android.graphics.fonts.FontStyle.FONT_SLANT_UPRIGHT && it.file!!.name.contains("UI", ignoreCase = true) }
+            ?: fonts.firstOrNull { it.style.weight == 400 && it.style.slant == android.graphics.fonts.FontStyle.FONT_SLANT_UPRIGHT }
+            ?: fonts.firstOrNull()
+        pick?.let { FontFamily.Builder(it).build() }
+    }.getOrNull()
+
     @Volatile private var typefaceLoaded = false
     @Volatile private var cachedTypeface: Typeface? = null
 
@@ -249,6 +259,10 @@ object XmbFirmware {
                 ?.let { runCatching { FontFamily.Builder(Font.Builder(it).build()).build() }.getOrNull() }
             val latin = family("SCE-PS3-RD-R-LATIN.TTF") ?: return@runCatching null
             val builder = Typeface.CustomFallbackBuilder(latin)
+            // The phone's Arabic font ahead of the firmware's Chinese one: SCE-PS3-DH-R-CGB has 208
+            // Arabic letters but none of the joining rules, so Arabic, Persian and Kurdish text took
+            // its letters and showed every one in its standalone form (GitHub #415).
+            systemArabic()?.let(builder::addCustomFallback)
             listOf("SCE-PS3-RD-R-LATIN2.TTF", "SCE-PS3-NR-R-JPN.TTF", "SCE-PS3-YG-R-KOR.TTF", "SCE-PS3-DH-R-CGB.TTF")
                 .forEach { family(it)?.let(builder::addCustomFallback) }
             builder.setSystemFallback("sans-serif").build()
