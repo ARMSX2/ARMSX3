@@ -295,6 +295,15 @@ namespace glsl
 				enabled_options.push_back("_ENABLE_ALPHA_TEST");
 			}
 
+			// ARMSX3: the RSX tests alpha after it is narrowed to the 8-bit target. Without output rounding
+			// (Shader Precision Low, the Android default) a half-precision 1/255 sits a hair under the
+			// unorm8 reference and fails GEQUAL 1. Blades of Time writes exactly that alpha on its
+			// unlit foliage, which then showed the white clear colour. Round only the tested alpha.
+			if (props.ROP_alpha_test && props.ROP_output_8bit && !props.ROP_output_rounding)
+			{
+				enabled_options.push_back("_ENABLE_ALPHA_TEST_QUANTIZE");
+			}
+
 			if (props.ROP_polygon_stipple_test)
 			{
 				enabled_options.push_back("_ENABLE_POLYGON_STIPPLE");

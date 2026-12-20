@@ -34,7 +34,9 @@ R"(
 #ifdef _ENABLE_ALPHA_TEST
 	// TODO: Verify that alpha test actually runs on quantized output!
 	// Behavior was inferred from game observations but real tests will be needed here.
-#if _MRT_BUFFERS_COUNT >= 1 || !defined(_ENABLE_ROP_OUTPUT_ROUNDING)
+#if defined(_ENABLE_ALPHA_TEST_QUANTIZE)
+  #define _alpha_quantize(v) round_to_8bit(float(v))
+#elif _MRT_BUFFERS_COUNT >= 1 || !defined(_ENABLE_ROP_OUTPUT_ROUNDING)
   #define _alpha_quantize(v) v
 #else
   #define _alpha_quantize(v) round_to_8bit(float(v))

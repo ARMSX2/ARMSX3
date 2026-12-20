@@ -22,7 +22,7 @@ float decode_emulated_depth(const in float stored)
 #define _mrt_color_t f16vec4
 #endif
 
-#if defined(_ENABLE_ROP_OUTPUT_ROUNDING) || defined(_ENABLE_PROGRAMMABLE_BLENDING)
+#if defined(_ENABLE_ROP_OUTPUT_ROUNDING) || defined(_ENABLE_PROGRAMMABLE_BLENDING) || defined(_ENABLE_ALPHA_TEST_QUANTIZE)
 // Truncate float by discarding lower 12-bits of the mantissa
 #define _fx12_truncate(x) uintBitsToFloat(floatBitsToUint(x) & 0xfffff000u)
 
