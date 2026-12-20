@@ -1108,6 +1108,7 @@ PPU-cacda0eb155baaa913e1ecccbd3f98beec03e0d2:
       - [ be32, 0x00be896c, 0x40200000 ] # nop
 
 # DUNGEON SIEGE III, BLUS30510 v01.00 -- a guard. The picture stopped for good in the first area.
+# Contributed by Drik0 (PR #417).
 #
 # The game puts a jump to itself in the RSX command buffer, which an SPU job replaces when its data
 # is ready. Each job's arguments, with the address of its jump at +0x80, sit in a ring of 200 blocks

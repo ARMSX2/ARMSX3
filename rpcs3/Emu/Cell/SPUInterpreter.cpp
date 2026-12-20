@@ -1757,6 +1757,7 @@ bool CFLTS(spu_thread& spu, spu_opcode_t op)
 	const auto is_nan = _mm_castps_si128(_mm_cmpunord_ps(scaled, scaled));
 	const auto conv = _mm_cvttps_epi32(scaled);
 	// An SPU has no NaN: exponent 255 is a large number and saturates by its sign, as in the recompiler
+	// Contributed by Drik0 (PR #418).
 	const __m128i raw = spu.gpr[op.ra];
 	const auto large_pos = _mm_cmpgt_epi32(raw, _mm_set1_epi32(0x7f7fffff));
 	spu.gpr[op.rt] = _mm_or_si128(_mm_and_si128(is_nan, _mm_xor_si128(_mm_set1_epi32(smin), large_pos)),
