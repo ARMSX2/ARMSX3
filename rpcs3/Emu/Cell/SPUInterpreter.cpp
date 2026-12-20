@@ -1756,7 +1756,10 @@ bool CFLTS(spu_thread& spu, spu_opcode_t op)
 	const auto sat_hi = _mm_castps_si128(_mm_cmpge_ps(scaled, _mm_set1_ps(0x80000000)));
 	const auto is_nan = _mm_castps_si128(_mm_cmpunord_ps(scaled, scaled));
 	const auto conv = _mm_cvttps_epi32(scaled);
-	spu.gpr[op.rt] = _mm_or_si128(_mm_and_si128(is_nan, _mm_set1_epi32(smin)),
+	// An SPU has no NaN: exponent 255 is a large number and saturates by its sign, as in the recompiler
+	const __m128i raw = spu.gpr[op.ra];
+	const auto large_pos = _mm_cmpgt_epi32(raw, _mm_set1_epi32(0x7f7fffff));
+	spu.gpr[op.rt] = _mm_or_si128(_mm_and_si128(is_nan, _mm_xor_si128(_mm_set1_epi32(smin), large_pos)),
 		_mm_andnot_si128(is_nan, _mm_or_si128(_mm_and_si128(sat_hi, _mm_set1_epi32(smax)), _mm_andnot_si128(sat_hi, conv))));
 #else
 	spu.gpr[op.rt] = _mm_xor_si128(_mm_cvttps_epi32(scaled), _mm_castps_si128(_mm_cmpge_ps(scaled, _mm_set1_ps(0x80000000))));
@@ -1798,7 +1801,10 @@ bool CFLTU(spu_thread& spu, spu_opcode_t op)
 	// on x86; NaN survives it on ARM64 because sse2neon's vmaxq_f32 propagates NaN).
 	const auto sat = _mm_castps_si128(_mm_cmpge_ps(scaled1, _mm_set1_ps(0x100000000)));
 	const auto nan1 = _mm_castps_si128(_mm_cmpunord_ps(scaled1, scaled1));
-	spu.gpr[op.rt] = _mm_andnot_si128(nan1, _mm_or_si128(sat, both));
+	// As CFLTS: positive with exponent 255 saturates high
+	const __m128i raw = spu.gpr[op.ra];
+	const auto large_pos = _mm_cmpgt_epi32(raw, _mm_set1_epi32(0x7f7fffff));
+	spu.gpr[op.rt] = _mm_or_si128(large_pos, _mm_andnot_si128(nan1, _mm_or_si128(sat, both)));
 #else
 	const auto scaled2 = _mm_and_ps(_mm_sub_ps(scaled1, _mm_set1_ps(0x80000000)), _mm_cmpge_ps(scaled1, _mm_set1_ps(0x80000000)));
 	spu.gpr[op.rt] = _mm_or_si128(_mm_or_si128(_mm_cvttps_epi32(scaled1), _mm_cvttps_epi32(scaled2)), _mm_castps_si128(_mm_cmpge_ps(scaled1, _mm_set1_ps(0x100000000))));
