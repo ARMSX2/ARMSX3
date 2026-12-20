@@ -1,5 +1,6 @@
 #include "StrFmt.h"
 #include "StrUtil.h"
+#include "stack_trace.h"
 #include "cfmt.h"
 #include "util/endian.hpp"
 #include "util/v128.hpp"
@@ -622,12 +623,35 @@ void fmt_class_string<std::source_location>::format(std::string& out, u64 arg)
 #endif
 }
 
+namespace
+{
+	// ARMSX3: the source location names the check that failed, not who called it. A header check
+	// such as rsx::expected's is reached from dozens of places, and the log then cannot say which.
+	void append_host_backtrace(std::string& out)
+	{
+		const auto stack = utils::get_backtrace_symbols(utils::get_backtrace(24));
+
+		if (stack.empty())
+		{
+			return;
+		}
+
+		out += "\nHost backtrace:";
+
+		for (usz i = 0; i < stack.size(); i++)
+		{
+			fmt::append(out, "\n  #%02u %s", i, stack[i]);
+		}
+	}
+}
+
 namespace fmt
 {
 	[[noreturn]] void raw_verify_error(std::source_location loc, const char8_t* msg, usz object)
 	{
 		std::string out;
 		fmt::append(out, "%s (object: 0x%x)%s", msg ? msg : u8"Verification failed", object, loc);
+		append_host_backtrace(out);
 		thread_ctrl::emergency_exit(out);
 	}
 
@@ -635,6 +659,7 @@ namespace fmt
 	{
 		std::string out;
 		fmt::append(out, "%s (object: 0x%x)%s%s", msg ? msg : u8"Verification failed", object, loc, propagated_loc);
+		append_host_backtrace(out);
 		thread_ctrl::emergency_exit(out);
 	}
 
