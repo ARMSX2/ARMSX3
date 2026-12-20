@@ -685,6 +685,8 @@ namespace armsx3::bridge::title_config
 		{"BLES00783", "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n"},
 		{"BLJM67005", "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n"},
 		{"BCAS25005", "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n"},
+		// Ratchet & Clank: Full Frontal Assault (US disc): a PPU trap is stepped over instead of stopping the game.
+		{"BCUS98380", "Core:\n  Stub PPU Traps: 1\n"},
 
 		// Relaxed XFloat clears the graphical errors in its cutscenes.
 		{"BCUS98111", "Core:\n  SPU XFloat Accuracy: Relaxed\n"},

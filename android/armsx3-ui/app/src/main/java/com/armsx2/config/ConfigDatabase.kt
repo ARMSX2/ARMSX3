@@ -389,6 +389,12 @@ object ConfigDatabase {
         "BLJM67005" to "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n",
         "BCAS25005" to "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n",
 
+        // Ratchet & Clank: Full Frontal Assault: Stub PPU Traps 1. A player on an S24 Ultra hit
+        // "PPU Trap!" in play (12-20) and could not send the log that names the trap.
+        // A trap only ever stops the game, so stepping over it costs nothing when it does not fire;
+        // the log still says "PPU Trap: Stubbing" when it does. BCUS98380 is the US disc he ran.
+        "BCUS98380" to "Core:\n  Stub PPU Traps: 1\n",
+
         // God of War III: SPU XFloat Accuracy Relaxed. At the default (Approximate) its cutscenes
         // render with graphical errors, and Relaxed clears them (user, Odin 3, 11-06). Relaxed keeps
         // the approximate path only for FCGT, FNMS, FREST and FRSQEST (system_config_types.h).
