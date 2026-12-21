@@ -271,10 +271,10 @@ fun XmbSnd0Preview(controller: XmbController) {
     val lifecycleState by lifecycle.currentStateAsState()
     val resumed = lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     val node = controller.rootNode() as? XmbNode.Game
-    // Songs picked in the Music column are the user's music: a game's preview does not cut in on them
-    // (once they are paused, it may).
-    val listening = com.armsx2.LibraryMusic.listening() && !com.armsx2.LibraryMusic.userPaused.value
-    val quiet = controller.busy || controller.levels.isNotEmpty() || XmbMode.booting.value || !resumed || !XmbMode.gameMusic.value || listening
+    // A game's music plays over songs picked in the Music column too, as it does over the theme's:
+    // the song pauses where it is and goes on when the cursor leaves the game (startPreview and
+    // endPreview). Holding the preview back for picked songs left those games silent.
+    val quiet = controller.busy || controller.levels.isNotEmpty() || XmbMode.booting.value || !resumed || !XmbMode.gameMusic.value
     val artVersion = com.armsx2.GameArt.version.intValue
     androidx.compose.runtime.LaunchedEffect(node?.key, node?.mediaDir, quiet, artVersion) {
         if (node == null || quiet) return@LaunchedEffect
