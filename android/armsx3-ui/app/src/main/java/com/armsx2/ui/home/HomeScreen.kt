@@ -2398,9 +2398,12 @@ private fun GameCover(
     // coverModel, not coverUrl: a PS3 game's art is the ICON0.PNG extracted from
     // its own disc, so the model is a File rather than a URL.
     val model = custom ?: game.coverModel
-    val request = remember(model) {
+    // A game's own icon can be replaced under the same name.
+    val iconVersion = if (model is java.io.File) com.armsx2.DiscIcons.version.intValue else 0
+    val request = remember(model, iconVersion) {
         ImageRequest.Builder(context)
             .data(model)
+            .setParameter("icon", iconVersion)
             .size(360, 500)
             .precision(Precision.INEXACT)
             .allowHardware(true)

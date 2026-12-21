@@ -164,6 +164,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 error = null,
             )
             val result = runCatching { repository.scan(directories) }
+            if (com.armsx2.DiscIcons.replaced) {
+                com.armsx2.DiscIcons.replaced = false
+                com.armsx2.DiscIcons.version.intValue++
+            }
             result.onSuccess { games ->
                 pendingInitialScan = false
                 state.value = buildState(

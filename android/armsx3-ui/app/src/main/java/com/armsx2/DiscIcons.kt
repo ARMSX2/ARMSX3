@@ -1,5 +1,6 @@
 package com.armsx2
 
+import androidx.compose.runtime.mutableIntStateOf
 import java.io.File
 
 /**
@@ -21,6 +22,16 @@ object DiscIcons {
 
     private fun dir(): File =
         File(Pasx2Application.appContext.filesDir, "disc-icons").apply { mkdirs() }
+
+    /**
+     * Bumped when a scan replaced an icon. The file keeps its name, so a picture already on screen
+     * would otherwise stay as it was until the app is closed.
+     */
+    val version = mutableIntStateOf(0)
+
+    /** Set as icons are replaced; the scan bumps [version] once at its end. */
+    @Volatile
+    var replaced = false
 
     fun fileFor(titleId: String): File = File(dir(), "$titleId.png")
 

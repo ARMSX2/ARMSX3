@@ -462,12 +462,18 @@ internal fun XmbIconView(icon: XmbIcon, size: Dp, modifier: Modifier = Modifier,
         val fw = firmware ?: icon.bitmap ?: icon.picture?.invoke()
         when {
             fw != null -> Image(fw, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            icon.file != null || icon.model != null -> AsyncImage(
-                model = icon.file ?: icon.model,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit,
-            )
+            icon.file != null || icon.model != null -> {
+                val model = icon.file ?: icon.model
+                // A game's own icon can be replaced under the same name.
+                key(if (model is java.io.File) com.armsx2.DiscIcons.version.intValue else 0) {
+                    AsyncImage(
+                        model = model,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+            }
             icon.glyph.isNotEmpty() -> Text(
                 icon.glyph,
                 style = TextStyle(fontSize = (size.value * 0.5f).sp, color = Color.White, shadow = XmbShadow),

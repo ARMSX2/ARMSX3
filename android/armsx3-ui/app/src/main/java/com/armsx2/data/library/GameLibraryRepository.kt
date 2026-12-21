@@ -1321,7 +1321,9 @@ class GameLibraryRepository(private val context: Context) {
         val target = DiscIcons.fileFor(titleId)
         if (staged.length() > 0L) {
             target.delete()
-            if (!staged.renameTo(target)) {
+            if (staged.renameTo(target)) {
+                DiscIcons.replaced = true
+            } else {
                 android.util.Log.w(ScanTag, "  could not place disc icon for $titleId")
                 staged.delete()
             }

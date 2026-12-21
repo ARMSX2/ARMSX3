@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.armsx2.CustomCovers
+import com.armsx2.DiscIcons
 import com.armsx2.GameInfo
 
 /**
@@ -51,14 +53,17 @@ fun CoverFallbackChain(
         placeholder()
         return
     }
-    SubcomposeAsyncImage(
-        model = head,
-        contentDescription = contentDescription,
-        modifier = Modifier.fillMaxSize(),
-        contentScale = contentScale,
-        loading = { placeholder() },
-        error = { CoverFallbackChain(models.drop(1), contentDescription, contentScale, placeholder) },
-    )
+    // A game's own icon can be replaced under the same name.
+    key(if (head is java.io.File) DiscIcons.version.intValue else 0) {
+        SubcomposeAsyncImage(
+            model = head,
+            contentDescription = contentDescription,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = contentScale,
+            loading = { placeholder() },
+            error = { CoverFallbackChain(models.drop(1), contentDescription, contentScale, placeholder) },
+        )
+    }
 }
 
 @Composable
@@ -70,6 +75,7 @@ fun GameCoverArt(game: GameInfo, modifier: Modifier = Modifier) {
     SubcomposeAsyncImage(
         model = ImageRequest.Builder(context)
             .data(customCover ?: game.coverModel)
+            .setParameter("icon", DiscIcons.version.intValue)
             .crossfade(true)
             .build(),
         contentDescription = game.title,
