@@ -335,8 +335,7 @@ class GameLibraryRepository(private val context: Context) {
                 return@forEach
             }
             // An update can bring a new icon, and the saved copy was taken from the old one.
-            val icon = listOf("ICON0.PNG", "PS3_GAME/ICON0.PNG").map { File(path, it) }.firstOrNull { it.isFile }
-            if (isFolder && icon != null && icon.lastModified() > DiscIcons.fileFor(serial).lastModified()) {
+            if (isFolder && hasNewerIcon(path, serial)) {
                 android.util.Log.i(ScanTag, "re-probing folder '$serial': its icon is newer than the saved one")
                 return@forEach
             }
@@ -1292,6 +1291,9 @@ class GameLibraryRepository(private val context: Context) {
                     android.util.Log.i(ScanTag, "  disc probe: $label $dir -> $gameId")
                 }
             }
+            // Read just now, even if the game's own icon could not be used, so hasNewerIcon does
+            // not ask for the same one again on every return to the library.
+            DiscIcons.fileFor(id).takeIf { it.isFile }?.setLastModified(System.currentTimeMillis())
             DiscInfo(id, o.optString("title"))
         }.getOrNull()
             // A deliberate re-probe (see reprobeFallback) that came back empty keeps what the last
@@ -1385,6 +1387,26 @@ class GameLibraryRepository(private val context: Context) {
             }
         }
         return false
+    }
+
+    /** True when a game kept as a folder has an icon newer than the copy the library saved. */
+    private fun hasNewerIcon(path: String, serial: String): Boolean {
+        if (!DiscIcons.has(serial)) return false
+        val icon = listOf("ICON0.PNG", "PS3_GAME/ICON0.PNG").map { File(path, it) }.firstOrNull { it.isFile }
+        return icon != null && icon.lastModified() > DiscIcons.fileFor(serial).lastModified()
+    }
+
+    /**
+     * Whether an update gave any of [games] a new icon. Replacing a file inside a game's folder
+     * does not move the time of the folder that holds the game, so changedSinceScan misses it.
+     */
+    fun iconsChanged(games: List<GameInfo>): Boolean = games.any { game ->
+        val serial = game.serial ?: return@any false
+        val path = game.uri.path ?: return@any false
+        val newer = game.uri.scheme == "file" && game.extension.equals("folder", ignoreCase = true) &&
+            hasNewerIcon(path, serial)
+        if (newer) android.util.Log.i(ScanTag, "'$serial' has a new icon")
+        newer
     }
 
     /**
