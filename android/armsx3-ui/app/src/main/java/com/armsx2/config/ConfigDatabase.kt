@@ -403,6 +403,11 @@ object ConfigDatabase {
         "XCUS00001" to "Video:\n  Relaxed ZCULL Sync: true\n",
         "XCES00001" to "Video:\n  Relaxed ZCULL Sync: true\n",
 
+        // Super Mario Galaxy (Nebulega homebrew port): the star pointer reads the depth under it by copying
+        // depth pixels out of video memory, so the depth buffer has to be written back for it to see
+        // anything; without it the pointer could not grab blue stars or collect star bits.
+        "SMGP00001" to "Video:\n  Write Depth Buffer: true\n",
+
         // God of War III: SPU XFloat Accuracy Relaxed. At the default (Approximate) its cutscenes
         // render with graphical errors, and Relaxed clears them (user, Odin 3, 11-06). Relaxed keeps
         // the approximate path only for FCGT, FNMS, FREST and FRSQEST (system_config_types.h).

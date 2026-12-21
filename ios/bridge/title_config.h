@@ -696,6 +696,9 @@ namespace armsx3::bridge::title_config
 		{"XCUS00001", "Video:\n  Relaxed ZCULL Sync: true\n"},
 		{"XCES00001", "Video:\n  Relaxed ZCULL Sync: true\n"},
 
+		// Super Mario Galaxy port: the star pointer reads depth back from video memory.
+		{"SMGP00001", "Video:\n  Write Depth Buffer: true\n"},
+
 		// Relaxed XFloat clears the graphical errors in its cutscenes.
 		{"BCUS98111", "Core:\n  SPU XFloat Accuracy: Relaxed\n"},
 		{"BCES00510", "Core:\n  SPU XFloat Accuracy: Relaxed\n"},
