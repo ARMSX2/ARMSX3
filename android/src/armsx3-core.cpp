@@ -34,6 +34,10 @@
 #include "Emu/Io/Null/NullPadHandler.h"
 #include "Emu/Io/Null/null_camera_handler.h"
 #include "Emu/Io/Null/null_music_handler.h"
+#include "Emu/Cell/Modules/cellMusic.h"
+
+// The game music player (cellMusic), defined with the other bridges into the app.
+static std::shared_ptr<music_handler_base> armsx3_make_music_handler();
 #include "Emu/Io/pad_config_types.h"
 #include "Emu/RSX/Null/NullGSRender.h"
 #include "Emu/RSX/Overlays/overlay_manager.h"
@@ -2847,8 +2851,15 @@ static void setupCallbacks() {
       .get_gs_frame = [] { return std::make_unique<GraphicsFrame>(); },
       .get_camera_handler =
           [](auto...) { return std::make_shared<null_camera_handler>(); },
+      // A game's own music player (cellMusic: custom soundtracks from dev_hdd0/music) plays
+      // through the app's media player. "Null" in the core settings keeps it silent.
       .get_music_handler =
-          [](auto...) { return std::make_shared<null_music_handler>(); },
+          [](auto...) -> std::shared_ptr<music_handler_base> {
+            if (g_cfg.audio.music == music_handler::null) {
+              return std::make_shared<null_music_handler>();
+            }
+            return armsx3_make_music_handler();
+          },
       // ARMSX3: the earlier fork injected a pad-handler FACTORY here via a
       // `create_pad_handler` callback that no longer exists -- upstream's
       // EmuCallbacks only has `init_pad_handler(std::string_view title_id)`,
@@ -8340,7 +8351,173 @@ static void armsx3_play_sound(const std::string &path, std::optional<f32> volume
   env->DeleteLocalRef(arg);
 }
 
+// ---------------------------------------------------------------------------
+// Game music (cellMusic)
+//
+// Games with custom soundtracks play the player's songs from dev_hdd0/music through the
+// music handler. Desktop gives it Qt's media player; here it was always the null handler, so
+// the game listed the songs and played silence. com.armsx2.GameMusic plays them with the
+// app's MediaPlayer, and tells us when a song ends so the game can move to the next.
+// ---------------------------------------------------------------------------
+static jclass g_music_class = nullptr;
+static jmethodID g_music_play = nullptr;
+static jmethodID g_music_pause = nullptr;
+static jmethodID g_music_stop = nullptr;
+static jmethodID g_music_volume = nullptr;
+static jmethodID g_music_release = nullptr;
+
+static JNIEnv *armsx3_music_env() {
+  JavaVM *vm = g_java_vm.load(std::memory_order_acquire);
+  if (!vm || !g_music_class) {
+    return nullptr;
+  }
+  JNIEnv *env = nullptr;
+  if (vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK) {
+    if (vm->AttachCurrentThreadAsDaemon(&env, nullptr) != JNI_OK) {
+      return nullptr;
+    }
+  }
+  return env;
+}
+
+class android_music_handler final : public music_handler_base {
+public:
+  ~android_music_handler() override {
+    {
+      std::lock_guard lock(s_mutex);
+      if (s_current == this) {
+        s_current = nullptr;
+      }
+    }
+    call(g_music_release);
+  }
+
+  void stop() override {
+    call(g_music_stop);
+    set_state(CELL_MUSIC_PB_STATUS_STOP);
+  }
+
+  void pause() override {
+    call(g_music_pause);
+    set_state(CELL_MUSIC_PB_STATUS_PAUSE);
+  }
+
+  void play(const std::string &path, bool automatic) override {
+    start(path, 1.0f);
+    set_state(CELL_MUSIC_PB_STATUS_PLAY, automatic);
+  }
+
+  void fast_forward(const std::string &path) override {
+    start(path, 2.0f);
+    set_state(CELL_MUSIC_PB_STATUS_FASTFORWARD);
+  }
+
+  void fast_reverse(const std::string &path) override {
+    // Played forward at normal speed, as on desktop, where Qt cannot play backwards either.
+    start(path, 1.0f);
+    set_state(CELL_MUSIC_PB_STATUS_FASTREVERSE);
+  }
+
+  void set_volume(f32 volume) override {
+    m_volume = std::clamp(volume, 0.0f, 1.0f);
+    if (JNIEnv *env = armsx3_music_env()) {
+      env->CallStaticVoidMethod(g_music_class, g_music_volume, static_cast<jfloat>(m_volume));
+      if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+  }
+
+  f32 get_volume() const override { return m_volume; }
+
+  void make_current() {
+    std::lock_guard lock(s_mutex);
+    s_current = this;
+  }
+
+  // A song ended (GameMusic's completion listener, on the app's main thread).
+  static void song_ended() {
+    std::lock_guard lock(s_mutex);
+    if (s_current && s_current->m_playback_status_callback) {
+      s_current->m_playback_status_callback(player_status::end_of_media);
+    }
+  }
+
+private:
+  void start(const std::string &path, f32 rate) {
+    if (!fs::is_file(path)) {
+      armsx3_android.error("music: no such file: '%s'", path);
+    }
+    JNIEnv *env = armsx3_music_env();
+    if (!env) {
+      armsx3_android.error("music: no bridge, cannot play '%s'", path);
+      return;
+    }
+    jstring arg = env->NewStringUTF(path.c_str());
+    if (!arg) {
+      env->ExceptionClear();
+      return;
+    }
+    armsx3_android.notice("music: playing '%s' (rate %.1f)", path, rate);
+    env->CallStaticVoidMethod(g_music_class, g_music_play, arg, static_cast<jfloat>(rate));
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    env->DeleteLocalRef(arg);
+  }
+
+  static void call(jmethodID method) {
+    JNIEnv *env = armsx3_music_env();
+    if (!env || !method) {
+      return;
+    }
+    env->CallStaticVoidMethod(g_music_class, method);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+  }
+
+  f32 m_volume = 1.0f;
+  static inline std::mutex s_mutex;
+  static inline android_music_handler *s_current = nullptr;
+};
+
+static std::shared_ptr<music_handler_base> armsx3_make_music_handler() {
+  if (!g_music_class) {
+    armsx3_android.error("music: no bridge, the game's music player stays silent");
+    return std::make_shared<null_music_handler>();
+  }
+  auto handler = std::make_shared<android_music_handler>();
+  handler->make_current();
+  return handler;
+}
+
+extern "C" void _armsx3_gameMusicEnded() { android_music_handler::song_ended(); }
+
+static void armsx3_install_music_bridge(JNIEnv *env) {
+  jclass found = env->FindClass("com/armsx2/GameMusic");
+  if (!found || env->ExceptionCheck()) {
+    env->ExceptionClear();
+    return;
+  }
+  jclass global = static_cast<jclass>(env->NewGlobalRef(found));
+  env->DeleteLocalRef(found);
+  if (!global) {
+    return;
+  }
+  g_music_play = env->GetStaticMethodID(global, "play", "(Ljava/lang/String;F)V");
+  g_music_pause = env->GetStaticMethodID(global, "pause", "()V");
+  g_music_stop = env->GetStaticMethodID(global, "stop", "()V");
+  g_music_volume = env->GetStaticMethodID(global, "setVolume", "(F)V");
+  g_music_release = env->GetStaticMethodID(global, "release", "()V");
+  if (env->ExceptionCheck() || !g_music_play || !g_music_pause || !g_music_stop ||
+      !g_music_volume || !g_music_release) {
+    env->ExceptionClear();
+    env->DeleteGlobalRef(global);
+    armsx3_android.error("music: GameMusic bridge did not install");
+    return;
+  }
+  g_music_class = global;
+}
+
 extern "C" void _armsx3_installSoundBridge(JNIEnv *env) {
+  if (env && !g_music_class) {
+    armsx3_install_music_bridge(env);
+  }
   if (!env || g_sfx_class) {
     return;
   }

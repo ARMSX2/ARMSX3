@@ -92,6 +92,7 @@ struct CoreApi {
   bool (*extractPkgTo)(JNIEnv *env, int fd, long progressId, const char *dest);
   void (*installStorageBridge)(JNIEnv *env);
   void (*installSoundBridge)(JNIEnv *env);
+  void (*gameMusicEnded)();
   bool (*installKey)(JNIEnv *env, int fd, long progressId,
                      std::string_view gamePath);
   std::string (*systemInfo)();
@@ -306,6 +307,8 @@ struct CoreLibrary : CoreApi {
     result.installStorageBridge = reinterpret_cast<decltype(installStorageBridge)>(dlsym(handle, "_armsx3_installStorageBridge"));
     // Optional: a core without it simply stays silent, as it always has.
     result.installSoundBridge = reinterpret_cast<decltype(installSoundBridge)>(dlsym(handle, "_armsx3_installSoundBridge"));
+    // Optional too: a core without it has no game music player to tell.
+    result.gameMusicEnded = reinterpret_cast<decltype(gameMusicEnded)>(dlsym(handle, "_armsx3_gameMusicEnded"));
     result.installKey = reinterpret_cast<decltype(installKey)>(dlsym(handle, "_armsx3_installKey"));
     result.systemInfo = reinterpret_cast<decltype(systemInfo)>(dlsym(handle, "_armsx3_systemInfo"));
     result.loginUser = reinterpret_cast<decltype(loginUser)>(dlsym(handle, "_armsx3_loginUser"));
@@ -1131,6 +1134,13 @@ Java_com_armsx3_core_ARMSX3_installSoundBridge(JNIEnv *env, jobject) {
 
   coreLib.installSoundBridge(env);
   return true;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_armsx3_core_ARMSX3_gameMusicEnded(JNIEnv *, jobject) {
+  if (coreLib.gameMusicEnded != nullptr) {
+    coreLib.gameMusicEnded();
+  }
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
