@@ -438,7 +438,8 @@ static u64 rdata_tsc_to_ns(u64 ticks)
 }
 #endif
 
-// SPU poll parking runs only on EA Job Manager threads ("Job Manager - Job Thread", 12-15). Their idle
+// SPU poll parking runs only on EA Job Manager threads ("Job Manager - Job Thread", 12-15), and on every
+// SPU thread of the titles spu_poll_park_title lists. Their idle
 // loops re-read unchanged memory with plain GETs: parking them took Skate 3 from 56-69% CPU to 28%.
 // SPURS kernels (The Last of Us) parked 13-42% of the time and picked up each new job late, down to
 // 10 fps, so they never park. The hooks stay compiled into SPU code for every game, so the SPU cache
@@ -470,6 +471,17 @@ static bool spu_is_ea_job_manager(spu_thread& spu)
 	}
 
 	return false;
+}
+
+// Duskdega (DUSK00001, a homebrew Twilight Princess port) runs its own SPU job workers: each one GETs its
+// queue's 128-byte header, finds no new job, spins 5 us on the decrementer and GETs it again, so all six
+// SPUs held a host core at 100% between jobs (12-21). For this title every SPU thread may park, and the
+// gap allowed between two reads of the poll is 50 us instead of 5, since its 5 us spin sits between them.
+static atomic_t<bool> g_spu_poll_park_title{false};
+
+static bool spu_poll_park_title(std::string_view title)
+{
+	return title == "DUSK00001"sv;
 }
 
 // Each SPU thread's answer, decided at its first MFC command and kept for the thread's life. Held in a
@@ -518,7 +530,7 @@ static bool spu_poll_park_thread(spu_thread& spu)
 		}
 	}
 
-	const bool on = spu_is_ea_job_manager(spu);
+	const bool on = g_spu_poll_park_title || spu_is_ea_job_manager(spu);
 	const u64 entry = (u64{id} << 32) | (on ? 2 : 0) | 1;
 
 	if (free_slot != umax)
@@ -2825,6 +2837,7 @@ spu_thread::spu_thread(lv2_spu_group* group, u32 index, std::string_view name, u
 
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
 	g_spu_light_putlluc = spu_light_putlluc_title(Emu.GetTitleID());
+	g_spu_poll_park_title = spu_poll_park_title(Emu.GetTitleID());
 	spu_ea_cache_forget(id);
 
 	if (g_cfg.core.mfc_debug)
@@ -2898,6 +2911,7 @@ spu_thread::spu_thread(utils::serial& ar, lv2_spu_group* group)
 
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
 	g_spu_light_putlluc = spu_light_putlluc_title(Emu.GetTitleID());
+	g_spu_poll_park_title = spu_poll_park_title(Emu.GetTitleID());
 	spu_ea_cache_forget(id);
 
 	if (g_cfg.core.mfc_debug)
@@ -6633,7 +6647,7 @@ static void spu_poll_park_get(spu_thread& spu, const spu_mfc_cmd& cmd)
 	st.eal = eal, st.lsa = lsa, st.size = size;
 
 	// A cycle of up to 4 different GETs, every one bringing nothing new, each less than 5 us after the last
-	if (!unchanged || !st.streak_start || now - st.last_ns > 5'000)
+	if (!unchanged || !st.streak_start || now - st.last_ns > (g_spu_poll_park_title ? 50'000 : 5'000))
 	{
 		st.streak_start = unchanged ? now : 0;
 		st.nkeys = 0;
