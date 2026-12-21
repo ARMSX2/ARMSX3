@@ -334,6 +334,12 @@ class GameLibraryRepository(private val context: Context) {
                 android.util.Log.i(ScanTag, "re-probing folder '$serial': no usable disc icon on disk")
                 return@forEach
             }
+            // An update can bring a new icon, and the saved copy was taken from the old one.
+            val icon = listOf("ICON0.PNG", "PS3_GAME/ICON0.PNG").map { File(path, it) }.firstOrNull { it.isFile }
+            if (isFolder && icon != null && icon.lastModified() > DiscIcons.fileFor(serial).lastModified()) {
+                android.util.Log.i(ScanTag, "re-probing folder '$serial': its icon is newer than the saved one")
+                return@forEach
+            }
             // A trial's folder is read again on every scan. Installing its unlock key moves its title
             // and icon to the full game's (C00) without changing anything the cache keys on, so
             // Castlevania: Harmony of Despair kept its "Demo" name after the unlock.
