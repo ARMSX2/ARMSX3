@@ -252,6 +252,7 @@ private fun xmbHomeColumns(
     val addHome = str("games.addToHome")
     val addHomeFailed = str("games.addToHome.unsupported")
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val gameArt = rememberXmbGameArt(controller)
     fun clearCache(game: GameInfo) {
         if (MainActivityRuntime.eState.value != com.armsx2.EmuState.STOPPED) {
             controller.tell(cacheStopFirst, ok)
@@ -274,9 +275,10 @@ private fun xmbHomeColumns(
     fun gameOptions(game: GameInfo, title: String) {
         controller.options = XmbController.Options(
             title,
-            listOf(
+            listOfNotNull(
                 XmbOption(playWord) { viewModel.launch(game) },
                 XmbOption(settingsWord) { openSettings(game) },
+                gameArt.option(game, title),
                 XmbOption(clearCacheWord) { clearCache(game) },
                 XmbOption(addHome) {
                     scope.launch { if (!com.armsx2.HomeShortcuts.pin(context, game)) controller.tell(addHomeFailed, ok) }
@@ -288,7 +290,8 @@ private fun xmbHomeColumns(
     // Built again only when the games, their media, the words or the Cover Source change, not on
     // every redraw.
     val coverSource = com.armsx2.CoverSource.custom.value
-    val games = remember(state.visibleGames, media, forceEn, lastPlayed, coverSource) {
+    val artVersion = com.armsx2.GameArt.version.intValue
+    val games = remember(state.visibleGames, media, forceEn, lastPlayed, coverSource, artVersion) {
         state.visibleGames.map { game ->
         val found = media[game.uri.toString()]
         val dir = found?.dir
@@ -297,7 +300,8 @@ private fun xmbHomeColumns(
         XmbNode.Game(
             game = game,
             title = game.displayTitle(forceEn),
-            icon = XmbIcon(model = found?.icon ?: game.coverModel, glyph = "🎮"),
+            // The player's own icon (GameArt) first, then the game's ICON0, then its cover.
+            icon = XmbIcon(model = com.armsx2.GameArt.file(game.serial, com.armsx2.GameArt.Kind.COVER) ?: found?.icon ?: game.coverModel, glyph = "🎮"),
             sub = if (played > 0L) lastPlayed.format(java.util.Date(played)) else game.serial?.takeIf { it.isNotBlank() },
             onLaunch = { viewModel.launch(game) },
             onOptions = { gameOptions(game, game.displayTitle(forceEn)) },

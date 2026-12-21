@@ -507,7 +507,12 @@ data class GameInfo(
      * presence needs a real URL it can fetch, and a File would silently become a
      * useless path string there.
      */
-    val coverModel: Any? get() = coverUrl ?: discIconFile
+    val coverModel: Any? get() {
+        // A picture the player chose for this game comes first (GameArt); reading the version
+        // here redraws what shows it when that changes.
+        GameArt.version.intValue
+        return GameArt.file(serial, GameArt.Kind.COVER) ?: coverUrl ?: discIconFile
+    }
 
     val coverUrl: String? get() = serial?.let { coverUrlFor(it) }
 

@@ -86,7 +86,14 @@ object XmbMedia {
 
     /** [icon0] from disk only: no cover address, which follows the Cover Source and so is read when drawn. */
     fun icon0File(game: GameInfo, dir: File?): File? =
-        game.discIconFile ?: dir?.let { File(it, "ICON0.PNG") }?.takeIf { it.isFile }
+        com.armsx2.GameArt.file(game.serial, com.armsx2.GameArt.Kind.COVER)
+            ?: game.discIconFile ?: dir?.let { File(it, "ICON0.PNG") }?.takeIf { it.isFile }
+
+    /** The player's own background for [game] (GameArt), before the game's PIC1. */
+    fun customPic1(game: GameInfo?): File? = game?.let { com.armsx2.GameArt.file(it.serial, com.armsx2.GameArt.Kind.BACKGROUND) }
+
+    /** The player's own music for [game] (GameArt), before the game's SND0. */
+    fun customSnd0(game: GameInfo?): File? = game?.let { com.armsx2.GameArt.file(it.serial, com.armsx2.GameArt.Kind.MUSIC) }
 
     fun pic1(dir: File?): File? = dir?.let { File(it, "PIC1.PNG") }?.takeIf { it.isFile }
     fun pic0(dir: File?): File? = dir?.let { File(it, "PIC0.PNG") }?.takeIf { it.isFile }
@@ -206,8 +213,12 @@ fun XmbGameBackdrop(node: XmbNode?) {
     // startup looked before its folder was known, found nothing, and showed the wave until the
     // cursor left and came back, while its SND0 (looked up again when the boot animation ends)
     // played. Same for the music and ICON1 below.
-    val pics by produceState<Pair<File?, File?>>(null to null, game?.key, game?.mediaDir) {
-        value = withContext(Dispatchers.IO) { XmbMedia.pic1(game?.mediaDir) to XmbMedia.pic0(game?.mediaDir) }
+    val artVersion = com.armsx2.GameArt.version.intValue
+    val pics by produceState<Pair<File?, File?>>(null to null, game?.key, game?.mediaDir, artVersion) {
+        value = withContext(Dispatchers.IO) {
+            // The player's own background (GameArt) takes the place of PIC1 and the PIC0 drawn over it.
+            XmbMedia.customPic1(game?.game)?.let { it to null } ?: (XmbMedia.pic1(game?.mediaDir) to XmbMedia.pic0(game?.mediaDir))
+        }
     }
     Crossfade(targetState = pics.first, animationSpec = tween(700), label = "xmb-pic1") { file ->
         if (file != null) {
@@ -264,14 +275,19 @@ fun XmbSnd0Preview(controller: XmbController) {
     // (once they are paused, it may).
     val listening = com.armsx2.LibraryMusic.listening() && !com.armsx2.LibraryMusic.userPaused.value
     val quiet = controller.busy || controller.levels.isNotEmpty() || XmbMode.booting.value || !resumed || !XmbMode.gameMusic.value || listening
-    androidx.compose.runtime.LaunchedEffect(node?.key, node?.mediaDir, quiet) {
+    val artVersion = com.armsx2.GameArt.version.intValue
+    androidx.compose.runtime.LaunchedEffect(node?.key, node?.mediaDir, quiet, artVersion) {
         if (node == null || quiet) return@LaunchedEffect
-        // SND0, or failing that the animated icon's own sound, which starts with the icon.
-        val snd0 = withContext(Dispatchers.IO) { XmbMedia.snd0(node.mediaDir) }
+        // The player's own music (GameArt), else SND0, or failing that the animated icon's own sound,
+        // which starts with the icon.
+        val custom = withContext(Dispatchers.IO) { XmbMedia.customSnd0(node.game) }
+        val snd0 = custom ?: withContext(Dispatchers.IO) { XmbMedia.snd0(node.mediaDir) }
         val pam = if (snd0 == null && XmbMode.animatedIcons.value) withContext(Dispatchers.IO) { XmbMedia.icon1(node.mediaDir) } else null
         kotlinx.coroutines.delay(if (snd0 != null) 1200 else 500)
         val audio = withContext(Dispatchers.IO) {
             snd0?.let { XmbMedia.decodedAudio(context, it) } ?: pam?.let { XmbMedia.decodedPamAudio(context, it) }
+                // A player's MP3, OGG or FLAC the core does not decode plays as it is.
+                ?: custom
         } ?: return@LaunchedEffect
         // Plays only while the app is in front, watching the lifecycle itself: Compose stops
         // recomposing once the activity stops, and the screen going off pauses and stops it at

@@ -168,6 +168,8 @@ fun HomeScreen(
     // The game whose categories are being edited. Its own sheet rather than a submenu, because
     // filing a game usually means ticking more than one box.
     var categoriesGame by remember { mutableStateOf<GameInfo?>(null) }
+    // The game whose own XMB icon, background and music are being chosen (GameArt).
+    var artGame by remember { mutableStateOf<GameInfo?>(null) }
     // The game whose caches the long-press menu is about to clear, while the user confirms.
     var clearCacheGame by remember { mutableStateOf<GameInfo?>(null) }
     var categoryPicker by remember { mutableStateOf(false) }
@@ -1062,6 +1064,12 @@ fun HomeScreen(
                     menuGame = null
                     onOpenGameSettings(game)
                 }
+                if (com.armsx2.GameArt.allowed(game.serial)) {
+                    GameMenuAction("🖼", str("games.art")) {
+                        artGame = game
+                        menuGame = null
+                    }
+                }
                 // Pin to the launcher (issue #242). The action was lost when this menu was
                 // rebuilt, leaving HomeShortcuts with no call site at all (issue #335).
                 // pin() returns false only when the launcher can't pin — surface that.
@@ -1168,6 +1176,74 @@ fun HomeScreen(
     // Assign categories. Stays OPEN as boxes are ticked, because filing a game usually means
     // more than one, and typing a name both creates the category and files this game into it --
     // which is invariably why someone types one while looking at a game.
+    // A game's own XMB icon, background and music: picked through the system's picker and kept in
+    // the app's files (GameArt), never in the game's folder or image. Stays open so all three can be
+    // set in one go; each "use the game's own" row shows once something has been chosen.
+    artGame?.let { game ->
+        val serial = game.serial
+        var pickKind by remember(game.uri) { mutableStateOf<com.armsx2.GameArt.Kind?>(null) }
+        val artFailed = str("games.art.failed")
+        val artPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val kind = pickKind ?: return@rememberLauncherForActivityResult
+            pickKind = null
+            if (uri != null) backgroundScope.launch {
+                val done = withContext(Dispatchers.IO) {
+                    runCatching { com.armsx2.ui.xmb.readPickedArt(context, uri) }.getOrNull()
+                        ?.let { (bytes, ext) -> com.armsx2.GameArt.set(serial, kind, bytes, ext) } == true
+                }
+                if (!done) Toast.makeText(context, artFailed, Toast.LENGTH_SHORT).show()
+            }
+        }
+        fun pick(kind: com.armsx2.GameArt.Kind) {
+            pickKind = kind
+            val types = if (kind == com.armsx2.GameArt.Kind.MUSIC) arrayOf("audio/*") else arrayOf("image/*")
+            com.armsx2.ui.common.SystemPickers.launchWithFallback(artPicker, types) { pickKind = null }
+        }
+        com.armsx2.GameArt.version.intValue // redraw as each is set or reset
+        ModalBottomSheet(onDismissRequest = { artGame = null }) {
+            SonyPadKeysHere()
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = 8.dp, end = 8.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    str("games.art"),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+                Text(
+                    game.displayTitle(EnglishTitles.enabled.value),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+                Text(
+                    str("games.art.desc"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+                GameMenuAction("🖼", str("games.art.cover")) { pick(com.armsx2.GameArt.Kind.COVER) }
+                GameMenuAction("🌄", str("games.art.background")) { pick(com.armsx2.GameArt.Kind.BACKGROUND) }
+                GameMenuAction("🎵", str("games.art.music")) { pick(com.armsx2.GameArt.Kind.MUSIC) }
+                for ((kind, label) in listOf(
+                    com.armsx2.GameArt.Kind.COVER to str("games.art.cover.reset"),
+                    com.armsx2.GameArt.Kind.BACKGROUND to str("games.art.background.reset"),
+                    com.armsx2.GameArt.Kind.MUSIC to str("games.art.music.reset"),
+                )) {
+                    if (com.armsx2.GameArt.has(serial, kind)) {
+                        GameMenuAction("↩", label) {
+                            backgroundScope.launch { withContext(Dispatchers.IO) { com.armsx2.GameArt.clear(serial, kind) } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     categoriesGame?.let { game ->
         val key = game.settingsKey
         var newName by remember(game.uri) { mutableStateOf("") }
