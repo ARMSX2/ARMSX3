@@ -11360,7 +11360,10 @@ public:
 			const auto self = add_block(m_entry);
 			const auto exit = add_block_indirect(op, addr);
 			const auto next = add_block_next();
-			const auto is_self = m_ir->CreateICmpEQ(addr.value, m_ir->getInt32(m_entry));
+			// Compare with where the entry is in this run, not where it was when compiled: the same
+			// program also runs when the code is loaded at another address, and a return address that
+			// happens to equal the old entry must leave the program, not loop (Ratchet & Clank FFA).
+			const auto is_self = m_ir->CreateICmpEQ(addr.value, m_ir->CreateAnd(get_pc(m_entry), 0x3fffc));
 			const auto taken = m_ir->CreateSelect(is_self, m_ir->getInt32(1), m_ir->getInt32(2));
 			const auto sw = m_ir->CreateSwitch(m_ir->CreateSelect(cond, taken, m_ir->getInt32(0)), next, 2);
 			sw->addCase(m_ir->getInt32(1), self);
