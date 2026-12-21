@@ -389,6 +389,20 @@ object ConfigDatabase {
         "BLJM67005" to "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n",
         "BCAS25005" to "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n",
 
+        // Ratchet & Clank: Full Frontal Assault / QForce: Relaxed ZCULL Sync. The RSX stopped about 13
+        // times a frame to wait for every occlusion result (16 ms a frame on the Odin 3), so it dipped
+        // to 26-29 fps; relaxed, it holds its 30 with nothing drawn wrong (user, Odin 3, 12-20). Strict
+        // Rendering Mode from RPCS3's database stays on for the HUD meters.
+        "BCUS98380" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "BCES01594" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "NPUA80642" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "NPEA00378" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "BCES01626" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "BCAS01594" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "NPJA00089" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "XCUS00001" to "Video:\n  Relaxed ZCULL Sync: true\n",
+        "XCES00001" to "Video:\n  Relaxed ZCULL Sync: true\n",
+
         // God of War III: SPU XFloat Accuracy Relaxed. At the default (Approximate) its cutscenes
         // render with graphical errors, and Relaxed clears them (user, Odin 3, 11-06). Relaxed keeps
         // the approximate path only for FCGT, FNMS, FREST and FRSQEST (system_config_types.h).
