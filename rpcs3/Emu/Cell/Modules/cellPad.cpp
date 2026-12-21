@@ -333,8 +333,23 @@ error_code cellPadClearBuf(u32 port_no)
 	return CELL_OK;
 }
 
+// ARMSX3: how many times the game has read each port. The Android input layer holds a button
+// change until the game has read it once, instead of for a fixed time: a fixed hold long enough
+// for a 30 fps game stretched one-frame inputs (Virtua Fighter 5's Snap Knee Lift) past a frame.
+static std::array<atomic_t<u64>, CELL_MAX_PADS> s_pad_read_count{};
+
+u64 cellpad_read_count(u32 port_no)
+{
+	return port_no < CELL_MAX_PADS ? s_pad_read_count[port_no].load() : 0;
+}
+
 void pad_get_data(u32 port_no, CellPadData* data, bool get_periph_data = false)
 {
+	if (port_no < CELL_MAX_PADS)
+	{
+		s_pad_read_count[port_no]++;
+	}
+
 	auto& config = g_fxo->get<pad_info>();
 	const auto handler = pad::get_pad_thread();
 	const auto& pad = handler->GetPads()[port_no];

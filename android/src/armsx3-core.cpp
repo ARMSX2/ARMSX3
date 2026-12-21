@@ -3203,6 +3203,18 @@ static std::string armsx3_strip_config_keys(const std::string &yaml,
   return out;
 }
 
+u64 cellpad_read_count(u32 port_no);
+
+// How many times the game has read this pad port (cellPadGetData and friends), for the input
+// layer's pacing: a button change is held until the game has read it once. -1 for a bad port.
+extern "C" long long _armsx3_padReadCount(int port) {
+  if (port < 0 || port >= CELL_PAD_MAX_PORT_NUM) {
+    return -1;
+  }
+
+  return static_cast<long long>(cellpad_read_count(static_cast<u32>(port)));
+}
+
 extern "C" bool _armsx3_overlayPadData(int port, int digital1, int digital2,
                                       int leftStickX, int leftStickY,
                                       int rightStickX, int rightStickY) {

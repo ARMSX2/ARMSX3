@@ -1420,13 +1420,22 @@ object Rpcs3Bridge {
     // slot instead -- press visible for MIN_MS, then release visible for MIN_MS, then the next
     // press -- which is what makes a mash arrive as distinct presses rather than a hold.
     //
-    // 40ms matches the gesture path and clears one 60Hz sample; it caps sustained mashing at
-    // ~12 presses/second, comfortably above human rate (~6-8).
-    private const val TRANSITION_MIN_MS = 40L
+    // Each transition is held until the game has READ the pad once (cellPadGetData and friends,
+    // counted in the core), then the next one may show. That is exactly one game frame, whatever
+    // the game's frame rate: a tap at 30 fps still spans a poll, and a one-frame input at 60 fps
+    // stays one frame. A fixed 40ms hold did the first and broke the second -- Virtua Fighter 5's
+    // Snap Knee Lift (G released within one frame) could not be done from 0.9 on, because the
+    // release was held back into the third frame.
+    //
+    // TRANSITION_MAX_HOLD_MS is the ceiling: a game that is not reading the pad (paused, loading)
+    // or a core too old to count reads falls back to the old 40ms slot.
+    private const val TRANSITION_MAX_HOLD_MS = 40L
+
+    // How often a queued transition checks whether the game has read the one before it.
+    private const val TRANSITION_POLL_MS = 1L
 
     // Queue depth guard: if the guest stops consuming (paused, load screen) a held-down mash must
-    // not accumulate unboundedly. Beyond this, the oldest pending transitions are what matter
-    // least, so new ones are dropped rather than growing the backlog.
+    // not accumulate unboundedly.
     private const val TRANSITION_MAX_PENDING = 8
 
     private val transitionScheduler by lazy {
@@ -1435,9 +1444,17 @@ object Rpcs3Bridge {
         }
     }
 
-    // Per (port, button) next instant a transition may become visible, and how many are queued.
-    private val nextTransitionAt = HashMap<Long, Long>()
-    private val pendingTransitions = HashMap<Long, Int>()
+    // The last transition made visible per (port, button): the game's read count just after it
+    // was pushed (-1 when the core cannot count), and when.
+    private class Shown(val reads: Long, val at: Long)
+
+    private val shownTransition = HashMap<Long, Shown>()
+
+    // Transitions waiting for the game to read the one before them, oldest first. The head stays
+    // in the queue while it is being applied, so a new edge arriving meanwhile queues behind it.
+    private val pendingTransitions = HashMap<Long, ArrayDeque<Boolean>>()
+
+    private var pacingPoller: java.util.concurrent.ScheduledFuture<*>? = null
 
     // The last state each button was asked for, so a REPEAT can be told from an EDGE.
     //
@@ -1449,69 +1466,141 @@ object Rpcs3Bridge {
     // report, and it is why only triggers showed it.
     private val lastRequested = HashMap<Long, Boolean>()
 
+    private const val PACE_SKIP = 0    // queued or dropped: the caller does nothing
+    private const val PACE_REPEAT = 1  // same state again: apply now, nothing to hold
+    private const val PACE_EDGE = 2    // a transition: apply now, then markShown()
+
+    private fun padReadCount(port: Int): Long =
+        runCatching { ARMSX3.instance.padReadCount(port) }.getOrDefault(-1L)
+
+    // Has the game read the pad since the last transition of this button was shown? Under the lock.
+    private fun transitionSeen(key: Long, port: Int, now: Long): Boolean {
+        val shown = shownTransition[key] ?: return true
+
+        if (now - shown.at >= TRANSITION_MAX_HOLD_MS) {
+            return true
+        }
+
+        if (shown.reads < 0) {
+            return false
+        }
+
+        val reads = padReadCount(port)
+        return reads >= 0 && reads > shown.reads
+    }
+
+    // Record a transition as visible. Called AFTER it has been pushed, so a read counted here can
+    // only be one that saw it.
+    private fun markShown(port: Int, index: Int) {
+        val key = (port.toLong() shl 32) or (index.toLong() and 0xffffffffL)
+        val shown = Shown(padReadCount(port), android.os.SystemClock.uptimeMillis())
+
+        synchronized(pendingTransitions) {
+            shownTransition[key] = shown
+        }
+    }
+
     /**
      * Apply a digital press/release, pacing it so the guest cannot miss it.
      *
-     * Returns true when the caller should apply and push immediately; false when this transition
-     * has been scheduled instead and the caller must do nothing.
+     * PACE_REPEAT / PACE_EDGE: the caller applies and pushes now (and for an edge, then calls
+     * markShown). PACE_SKIP: queued for later, or folded away; the caller does nothing.
      */
-    private fun paceDigital(port: Int, index: Int, pressed: Boolean): Boolean {
+    private fun paceDigital(port: Int, index: Int, pressed: Boolean): Int {
         val key = (port.toLong() shl 32) or (index.toLong() and 0xffffffffL)
         val now = android.os.SystemClock.uptimeMillis()
 
-        synchronized(nextTransitionAt) {
+        synchronized(pendingTransitions) {
+            val queue = pendingTransitions.getOrPut(key) { ArrayDeque() }
+
             // Not an edge: the button is already being asked for the state it is in. Let it
-            // straight through without touching the pacing budget, so an analog trigger's
-            // stream of same-state updates keeps its pressure current and cannot starve the
-            // release that follows it.
+            // straight through without touching the pacing, so an analog trigger's stream of
+            // same-state updates keeps its pressure current. While transitions are queued the
+            // last of them already ends in this state, so it waits for them instead.
             if (lastRequested[key] == pressed) {
-                return true
+                return if (queue.isEmpty()) PACE_REPEAT else PACE_SKIP
             }
 
             lastRequested[key] = pressed
 
-            val ready = nextTransitionAt[key] ?: 0L
-
-            if (now >= ready) {
-                // Nothing queued ahead of this one: let it through now and reserve its slot.
-                nextTransitionAt[key] = now + TRANSITION_MIN_MS
-                return true
+            if (queue.isEmpty() && transitionSeen(key, port, now)) {
+                return PACE_EDGE
             }
 
-            val queued = pendingTransitions[key] ?: 0
-
-            if (queued >= TRANSITION_MAX_PENDING) {
-                // Never drop a release. Losing a press costs one input; losing a release
-                // leaves the pad holding a button the user let go of, and nothing clears it
-                // until they press it again. Apply it now and reset the budget -- a release
-                // arriving late is worth less than a button that stays down.
-                if (!pressed) {
-                    nextTransitionAt[key] = now + TRANSITION_MIN_MS
-                    return true
+            if (queue.size >= TRANSITION_MAX_PENDING) {
+                // Full: fold this edge away with the one before it rather than grow the backlog.
+                // A press is dropped (the button stays as it was); a release removes the press
+                // queued before it, so the button can never be left stuck down.
+                if (!pressed && queue.size > 1 && queue.last()) {
+                    queue.removeLast()
+                } else if (pressed) {
+                    lastRequested[key] = false
+                } else {
+                    queue.addLast(false)
                 }
 
-                return false
+                return PACE_SKIP
             }
 
-            pendingTransitions[key] = queued + 1
-            nextTransitionAt[key] = ready + TRANSITION_MIN_MS
+            queue.addLast(pressed)
+            startPacingPoller()
+            return PACE_SKIP
+        }
+    }
 
-            transitionScheduler.schedule({
-                synchronized(nextTransitionAt) {
-                    pendingTransitions[key] = (pendingTransitions[key] ?: 1) - 1
+    // Under the lock.
+    private fun startPacingPoller() {
+        if (pacingPoller != null) {
+            return
+        }
+
+        pacingPoller = transitionScheduler.scheduleWithFixedDelay(
+            { drainTransitions() }, TRANSITION_POLL_MS, TRANSITION_POLL_MS,
+            java.util.concurrent.TimeUnit.MILLISECONDS,
+        )
+    }
+
+    // On the pacing thread: show each button's next queued transition once the game has read the
+    // one before it.
+    private fun drainTransitions() {
+        val ready = ArrayList<Pair<Long, Boolean>>()
+        val now = android.os.SystemClock.uptimeMillis()
+
+        synchronized(pendingTransitions) {
+            for ((key, queue) in pendingTransitions) {
+                val next = queue.firstOrNull() ?: continue
+
+                if (transitionSeen(key, (key shr 32).toInt(), now)) {
+                    ready += key to next
                 }
+            }
 
-                runCatching {
-                    val pad = pads.getOrNull(port)
+            if (ready.isEmpty() && pendingTransitions.values.all { it.isEmpty() }) {
+                pacingPoller?.cancel(false)
+                pacingPoller = null
+                return
+            }
+        }
 
-                    if (pad != null) {
-                        applyButton(pad, index, pressed)
-                        push(port)
-                    }
+        for ((key, pressed) in ready) {
+            val port = (key shr 32).toInt()
+            val index = key.toInt()
+
+            runCatching {
+                val pad = pads.getOrNull(port)
+
+                if (pad != null) {
+                    applyButton(pad, index, pressed)
+                    push(port)
                 }
-            }, ready - now, java.util.concurrent.TimeUnit.MILLISECONDS)
+            }
 
-            return false
+            val shown = Shown(padReadCount(port), android.os.SystemClock.uptimeMillis())
+
+            synchronized(pendingTransitions) {
+                shownTransition[key] = shown
+                pendingTransitions[key]?.removeFirstOrNull()
+            }
         }
     }
 
@@ -1773,6 +1862,7 @@ object Rpcs3Bridge {
     fun setPadButton(port: Int, index: Int, range: Int, pressed: Boolean) {
         val pad = pads.getOrNull(port) ?: return
         val slot = dirSlot(index)
+        var edge = false
         if (slot >= 0) {
             // `range` is the deflection. A press with range 0 (the input layer's
             // "full press" convention for digital keys bound to a stick row)
@@ -1784,9 +1874,13 @@ object Rpcs3Bridge {
             }
         } else {
             // Paced: a press too short to span a guest poll would otherwise be dropped entirely.
-            if (!paceDigital(port, index, pressed)) {
+            val pace = paceDigital(port, index, pressed)
+
+            if (pace == PACE_SKIP) {
                 return
             }
+
+            edge = pace == PACE_EDGE
 
             applyButton(pad, index, pressed)
 
@@ -1805,6 +1899,10 @@ object Rpcs3Bridge {
             }
         }
         push(port)
+
+        if (edge) {
+            markShown(port, index)
+        }
     }
 
     @JvmStatic

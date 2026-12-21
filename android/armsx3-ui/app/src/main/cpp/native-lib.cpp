@@ -32,6 +32,7 @@ struct CoreApi {
   bool (*overlayPadData)(int port, int digital1, int digital2, int leftStickX,
                          int leftStickY, int rightStickX, int rightStickY);
   bool (*overlayPadPressure)(int port, const int *values, int count);
+  long long (*padReadCount)(int port);
   // Remote play capture (android/src/remote_play.cpp in the core).
   bool (*remotePlayStart)(int maxWidth, int maxHeight);
   void (*remotePlayStop)();
@@ -238,6 +239,7 @@ struct CoreLibrary : CoreApi {
     // clang-format off
     result.overlayPadData = reinterpret_cast<decltype(overlayPadData)>(dlsym(handle, "_armsx3_overlayPadData"));
     result.overlayPadPressure = reinterpret_cast<decltype(overlayPadPressure)>(dlsym(handle, "_armsx3_overlayPadPressure"));
+    result.padReadCount = reinterpret_cast<decltype(padReadCount)>(dlsym(handle, "_armsx3_padReadCount"));
     result.remotePlayStart = reinterpret_cast<decltype(remotePlayStart)>(dlsym(handle, "_armsx3_remotePlayStart"));
     result.remotePlayStop = reinterpret_cast<decltype(remotePlayStop)>(dlsym(handle, "_armsx3_remotePlayStop"));
     result.remotePlayPollVideo = reinterpret_cast<decltype(remotePlayPollVideo)>(dlsym(handle, "_armsx3_remotePlayPollVideo"));
@@ -663,6 +665,16 @@ extern "C" JNIEXPORT jint JNICALL Java_com_armsx3_core_ARMSX3_remotePlayPollAudi
 
   const int frames = static_cast<int>(std::min<jlong>(capFrames, cap / 4));
   return coreLib.remotePlayPollAudio(dst, frames, timeoutMs);
+}
+
+extern "C" JNIEXPORT jlong JNICALL Java_com_armsx3_core_ARMSX3_padReadCount(
+    JNIEnv *, jobject, jint port) {
+  // Absent on a core older than this export: -1 makes the input layer fall back to a fixed hold.
+  if (coreLib.padReadCount == nullptr) {
+    return -1;
+  }
+
+  return static_cast<jlong>(coreLib.padReadCount(port));
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_armsx3_core_ARMSX3_overlayPadPressure(

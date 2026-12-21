@@ -177,6 +177,9 @@ class ARMSX3 {
      *  (RIGHT, LEFT, UP, DOWN, TRIANGLE, CIRCLE, CROSS, SQUARE, L1, R1, L2, R2),
      *  each 1..255, or 0 to leave that button digital. */
     external fun overlayPadPressure(port: Int, values: IntArray): Boolean
+
+    // How many times the game has read this pad port; -1 when the core can't say.
+    external fun padReadCount(port: Int): Long
     /** One key transition for the emulated PS3 keyboard (cellKb).
      *
      *  [androidKeyCode] is an android.view.KeyEvent keycode and [unicode] is what
