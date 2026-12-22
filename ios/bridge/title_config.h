@@ -699,6 +699,9 @@ namespace armsx3::bridge::title_config
 		// Super Mario Galaxy port: the star pointer reads depth back from video memory.
 		{"SMGP00001", "Video:\n  Write Depth Buffer: true\n"},
 
+		// sm64coopdx port: an online game, so the network is on for it.
+		{"COOPDX001", "Net:\n  Internet enabled: Connected\n"},
+
 		// Relaxed XFloat clears the graphical errors in its cutscenes.
 		{"BCUS98111", "Core:\n  SPU XFloat Accuracy: Relaxed\n"},
 		{"BCES00510", "Core:\n  SPU XFloat Accuracy: Relaxed\n"},

@@ -408,6 +408,10 @@ object ConfigDatabase {
         // anything; without it the pointer could not grab blue stars or collect star bits.
         "SMGP00001" to "Video:\n  Write Depth Buffer: true\n",
 
+        // sm64coopdx (PS3 port): an online game, so it starts with the network on. The app keeps the
+        // network off otherwise, and the lobby list would stay empty. A per-game choice still wins.
+        "COOPDX001" to "Net:\n  Internet enabled: Connected\n",
+
         // God of War III: SPU XFloat Accuracy Relaxed. At the default (Approximate) its cutscenes
         // render with graphical errors, and Relaxed clears them (user, Odin 3, 11-06). Relaxed keeps
         // the approximate path only for FCGT, FNMS, FREST and FRSQEST (system_config_types.h).
