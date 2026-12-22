@@ -412,6 +412,10 @@ object ConfigDatabase {
         // network off otherwise, and the lobby list would stay empty. A per-game choice still wins.
         "COOPDX001" to "Net:\n  Internet enabled: Connected\n",
 
+        // Super Mario Sunshine (PS3 port): it has an MSAA setting of its own. Auto only follows what
+        // the game asks for, so nothing changes until it is turned on in the game's menu.
+        "SMSPS3001" to "Video:\n  MSAA: Auto\n",
+
         // God of War III: SPU XFloat Accuracy Relaxed. At the default (Approximate) its cutscenes
         // render with graphical errors, and Relaxed clears them (user, Odin 3, 11-06). Relaxed keeps
         // the approximate path only for FCGT, FNMS, FREST and FRSQEST (system_config_types.h).
