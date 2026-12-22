@@ -67,11 +67,20 @@ data class DiscordFriend(
      * pointed at xlenore's ps2-covers, which has no PS3 art in it at all, so every friend's cover
      * here was a 404.
      */
-    val coverUrl: String? get() = serial.takeIf { it.isNotBlank() }?.let { s -> CoverSource.ps3Url(s) }
+    val coverUrl: String? get() = serial.takeIf { it.isNotBlank() }?.let { s -> DiscordPresence.pictureFor(s) }
 }
 
 object DiscordPresence {
     private const val TAG = "DiscordPresence"
+
+    /** Homebrew the cover collections do not have, with a square picture of its own online. */
+    private val HOMEBREW_PICTURES = mapOf(
+        // sm64coopdx for PlayStation 3
+        "COOPDX001" to "https://raw.githubusercontent.com/jpolo1224/coopdx-ps3/main/art/discord.png",
+    )
+
+    /** The picture for a game on Discord and in the friends list: its own, or the Cover Source's. */
+    fun pictureFor(serial: String): String = HOMEBREW_PICTURES[serial] ?: CoverSource.ps3Url(serial)
     private const val PREF_ENABLED = "discord.enabled"
     private const val PREF_TOKEN = "discord.token"
     private const val PREF_NOTIFY = "discord.notifyInGame"
@@ -391,7 +400,7 @@ object DiscordPresence {
         send(DiscordIpc.MSG_SET_PLAYING, Bundle().apply {
             putString(DiscordIpc.DATA_SERIAL, game?.serial.orEmpty())
             putString(DiscordIpc.DATA_TITLE, game?.let { it.displayTitle(false) }.orEmpty())
-            putString(DiscordIpc.DATA_COVER, coverOrLogo(game?.coverUrl))
+            putString(DiscordIpc.DATA_COVER, coverOrLogo(game?.let { g -> g.serial?.let { HOMEBREW_PICTURES[it] } ?: g.coverUrl }))
             putString(DiscordIpc.DATA_RA, lastRaPresence)
             putString(DiscordIpc.DATA_PARTY, party?.id.orEmpty())
             putBoolean(DiscordIpc.DATA_SHOW_GAME, showGameInStatus)
