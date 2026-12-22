@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -184,10 +187,22 @@ fun XmbView(
                     var ax = 0f
                     var ay = 0f
                     var axis = 0
+                    // A number's bar under the finger, and whether this drag began on it.
+                    var number = false
+                    var onBar = false
                     detectDragGestures(
-                        onDragStart = { ax = 0f; ay = 0f; axis = 0 },
+                        onDragStart = {
+                            ax = 0f; ay = 0f; axis = 0
+                            val g = gestures.value
+                            number = g.editingNumber()
+                            onBar = number && g.onBar(it.x / px, it.y / px)
+                        },
                         onDrag = { change, amount ->
                             change.consume()
+                            if (number) {
+                                if (onBar) gestures.value.scrub(change.position.x / px)
+                                return@detectDragGestures
+                            }
                             ax += amount.x
                             ay += amount.y
                             if (axis == 0) axis = if (abs(ax) > abs(ay)) 1 else 2
@@ -244,7 +259,7 @@ fun XmbView(
                     (asideLevel.node as XmbNode.Folder).aside?.invoke(keys)
                 }
             }
-            controller.editing?.let { e -> key(e) { PickerPanel(e, m, font) } }
+            controller.editing?.let { e -> key(e) { PickerPanel(controller, e, m, font) } }
             controller.options?.let { o -> key(o) { OptionsPanel(o, m, font) } }
 
             // The corner hint: Back while something is open, the focused item's options otherwise.
@@ -313,6 +328,11 @@ internal class Metrics(val u: Float, val width: Float, val height: Float) {
     val panelLeft = width * 0.69f
     /** A row of that panel. */
     val panelRow = 30f * u
+    /** A number's bar in that panel, and the arrows over it: never smaller than a thumb. */
+    val rangeLeft = panelLeft + 28f * u
+    val rangeWidth = (width - panelLeft - 64f * u).coerceAtLeast(60f)
+    val arrowH = maxOf(48f, 44f * u)
+    val arrowW = minOf(maxOf(56f, 52f * u), rangeWidth * 0.3f)
 
     fun colX(c: Float, anim: Float) = focusX + (c - anim) * catSpacing
 
@@ -326,6 +346,28 @@ internal class Metrics(val u: Float, val width: Float, val height: Float) {
 }
 
 private class Gestures(val controller: XmbController, val m: Metrics, val columns: List<XmbColumn>, val px: Float) {
+    /** A number is being edited, with nothing over it. */
+    fun editingNumber(): Boolean =
+        controller.editing?.node?.editor is XmbEditor.Range && controller.options == null && controller.dialog == null
+
+    /** On the bar of the number being edited, or close enough for a thumb: below its arrows. */
+    fun onBar(x: Float, y: Float): Boolean =
+        x >= m.panelLeft && y >= m.focusedY - 8f * m.u && y <= m.focusedY + 40f
+
+    /** Put the number being edited where the finger is along its bar. */
+    fun scrub(x: Float) {
+        val e = controller.editing ?: return
+        val ed = e.node.editor as? XmbEditor.Range ?: return
+        val f = ((x - m.rangeLeft) / m.rangeWidth).coerceIn(0f, 1f)
+        val raw = ed.min + f * (ed.max - ed.min)
+        // The ends are the range's own, whatever the step.
+        val next = if (f <= 0f || f >= 1f) raw else Math.round(raw / ed.step) * ed.step
+        val value = next.coerceIn(ed.min, ed.max)
+        if (value == e.value) return
+        e.value = value
+        ed.set(value)
+    }
+
     fun tap(p: Offset) {
         val x = p.x / px
         val y = p.y / px
@@ -352,12 +394,7 @@ private class Gestures(val controller: XmbController, val m: Metrics, val column
             }
             val ed = e.node.editor
             if (ed is XmbEditor.Range) {
-                val left = m.panelLeft + 28f * m.u
-                val right = m.width - 36f * m.u
-                val f = ((x - left) / (right - left)).coerceIn(0f, 1f)
-                val raw = ed.min + f * (ed.max - ed.min)
-                e.value = (Math.round(raw / ed.step) * ed.step).coerceIn(ed.min, ed.max)
-                ed.set(e.value)
+                if (onBar(x, y)) scrub(x)
                 return
             }
             val count = if (ed is XmbEditor.Choice) ed.labels.size else 2
@@ -853,16 +890,26 @@ private fun PanelList(
 
 /** A setting's picker, in the side panel: its choices, On and Off, or a slider. */
 @Composable
-private fun PickerPanel(e: XmbController.Editing, m: Metrics, font: FontFamily) {
+private fun PickerPanel(controller: XmbController, e: XmbController.Editing, m: Metrics, font: FontFamily) {
     SidePanel(m) { _ ->
         when (val ed = e.node.editor) {
             is XmbEditor.Range -> Column(
                 Modifier
-                    .offset { IntOffset(((28f * m.u) * density).roundToInt(), ((m.focusedY - 34f * m.u) * density).roundToInt()) }
-                    .width((m.width - m.panelLeft - 64f * m.u).coerceAtLeast(60f).dp),
+                    .offset { IntOffset(((28f * m.u) * density).roundToInt(), ((m.focusedY - 8f * m.u - m.arrowH) * density).roundToInt()) }
+                    .width(m.rangeWidth.dp),
             ) {
-                Text(ed.format(e.value), style = xmbText(font, m.titleSp * 0.9f))
-                Spacer(Modifier.height((10f * m.u).dp))
+                Row(Modifier.fillMaxWidth().height(m.arrowH.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RangeArrow(controller, -1, enabled = e.value > ed.min, m)
+                    Text(
+                        ed.format(e.value),
+                        style = xmbText(font, m.titleSp * 0.9f).copy(textAlign = TextAlign.Center),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    RangeArrow(controller, 1, enabled = e.value < ed.max, m)
+                }
+                Spacer(Modifier.height((6f * m.u).dp))
                 Box(Modifier.fillMaxWidth().height((5f * m.u).dp).background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))) {
                     val f = if (ed.max > ed.min) (e.value - ed.min) / (ed.max - ed.min) else 0f
                     Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).fillMaxHeight().background(Color.White, RoundedCornerShape(50)))
@@ -874,6 +921,53 @@ private fun PickerPanel(e: XmbController.Editing, m: Metrics, font: FontFamily) 
                 PanelList(listOf(on, off), e.choice, m, font)
             }
         }
+    }
+}
+
+/** One of the two arrows beside a number: a tap moves it by one, holding runs on and then faster. */
+@Composable
+private fun RangeArrow(controller: XmbController, dir: Int, enabled: Boolean, m: Metrics) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var pressed by remember { mutableStateOf(false) }
+    androidx.compose.foundation.Canvas(
+        Modifier
+            .size(m.arrowW.dp, m.arrowH.dp)
+            .pointerInput(controller, dir) {
+                awaitEachGesture {
+                    awaitFirstDown().consume()
+                    pressed = true
+                    val run = scope.launch {
+                        controller.nudge(dir, held = false)
+                        delay(340)
+                        var presses = 0
+                        while (controller.nudge(dir, held = presses >= HELD_PRESSES)) {
+                            presses++
+                            delay(110)
+                        }
+                    }
+                    try {
+                        // The finger stays the arrow's until it lifts, even as it drifts off it.
+                        do {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        run.cancel()
+                        pressed = false
+                    }
+                }
+            },
+    ) {
+        val half = 9f * m.u * density
+        val x = center.x
+        val y = center.y
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x + dir * half * 0.85f, y)
+            lineTo(x - dir * half * 0.65f, y - half)
+            lineTo(x - dir * half * 0.65f, y + half)
+            close()
+        }
+        drawPath(path, Color.White.copy(alpha = if (!enabled) 0.25f else if (pressed) 1f else 0.8f))
     }
 }
 
