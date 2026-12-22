@@ -2,7 +2,7 @@
 #
 # Build the Google Play bundle, and refuse to produce one that Play would reject.
 #
-# The legacy variant is what goes to Play: armv8.1-a and minSdk 30 is the widest floor ARMSX3
+# The legacy variant is what goes to Play: armv8.1-a and minSdk 29 is the widest floor ARMSX3
 # has, and Play serves one bundle to every device, so the lowest floor reaches the most people.
 # targetSdk is 37 for every variant, so the API-level requirement is met regardless.
 #
@@ -28,7 +28,8 @@ UI="$HERE/armsx3-ui"
 : "${OUT_DIR:=$HOME/Downloads}"
 : "${ANDROID_HOME:=$HOME/Library/Android/sdk}"
 
-MIN_SDK="${PLAY_MIN_SDK:-30}"
+# Android 10, as the legacy variant in build-variants.sh: keep the two in step.
+MIN_SDK="${PLAY_MIN_SDK:-29}"
 
 # Gradle needs a JDK and the shell this is run from may not have one on PATH. Android Studio
 # ships one; fall back to it rather than failing several steps later with "Unable to locate a
@@ -77,7 +78,7 @@ fi
 #
 # build-variants.sh writes each variant's core to the same path in turn, so the file left there
 # is simply whichever variant ran last. A bundle built on top of that would ship an armv8.2 core
-# with minSdk 30 -- installable on devices that cannot execute it, and failing at dlopen with
+# with minSdk 29 -- installable on devices that cannot execute it, and failing at dlopen with
 # nothing to explain why. Play serves one bundle to every device, so the ISA floor has to be the
 # lowest one ARMSX3 supports.
 CORE_SRC="$(cd "$HERE/.." && pwd)/build-legacy/android/libarmsx3-core.so"
