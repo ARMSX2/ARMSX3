@@ -1716,7 +1716,7 @@
  "driverOffer.failed": "Le téléchargement n'a pas abouti. Réessayez.",
  "driverOffer.skipHint": "Vous pouvez passer cette étape. Le même pilote se trouve dans Paramètres, sous Pilote GPU.",
  "driverOffer.systemDriver": "Pilote système",
- "driverOffer.body.update": "Une version plus récente du pilote graphique d'ARMSX2 Turnip est disponible pour votre GPU.",
+ "driverOffer.body.update": "Une version plus récente du pilote graphique %s est disponible pour votre GPU.",
  "driverOffer.title.switch": "Le pilote ARMSX2 Turnip",
  "driverOffer.body.switch": "ARMSX2 Turnip est un pilote graphique pour les GPU Adreno, conçu pour l'émulation. C'est le pilote qu'ARMSX3 recommande pour votre GPU.",
  "core.settings.libraries.pending": "Enregistré. Prend effet au prochain lancement d'un jeu.",

@@ -77,9 +77,10 @@ object CustomDriver {
             MALISX2_SUPPORTED_MALI.containsMatchIn(renderer)
 
     // The driver offer after an app update ([DriverUpdateOffer]), ported from ARMSX2 (bmdhacks,
-    // 9068051d4d, with its Adreno 8xx table from 48f7ba84e3 and 93f543fa71). ARMSX3 offers only
-    // bmd's Turnip: MaliSX2 stays a suggestion in the driver list, since Arm's own recent drivers
-    // are faster on some Mali parts.
+    // 9068051d4d, with its Adreno 8xx table from 48f7ba84e3 and 93f543fa71). ARMSX3 offers
+    // bmd's Turnip to every Adreno it drives, and MaliSX2 only to players already on it: for others
+    // it stays a suggestion in the driver list, since Arm's own recent drivers are faster on some
+    // Mali parts.
 
     /** Qualcomm's "A" marketing names, which some GL drivers report in GL_RENDERER instead of the
      *  model number, and the model each one is. The Anbernic RG 55G1's "Adreno (TM) A12" is an
@@ -106,19 +107,47 @@ object CustomDriver {
     }
 
     private const val ARMSX2_TURNIP_PREFIX = "armsx2turnip"
+    private const val MALISX2_PREFIX = "malisx2"
 
-    /** The source the offer is for on [renderer]: bmd's Turnip, or null when it is not built for this
-     *  GPU (the system driver stays). */
-    private fun offerSource(renderer: String?): DriverSource? =
-        if (isArmsx2TurnipPart(renderer)) DRIVER_SOURCES.firstOrNull { it.idPrefix == ARMSX2_TURNIP_PREFIX } else null
+    /** The source the offer is for on [renderer]: bmd's Turnip where it is built for this GPU, MaliSX2
+     *  where the global driver [globalId] is already one of its releases, or null for neither (the
+     *  driver in use stays). */
+    private fun offerSource(renderer: String?, globalId: String): DriverSource? {
+        val prefix = when {
+            isArmsx2TurnipPart(renderer) -> ARMSX2_TURNIP_PREFIX
+            isMaliSX2Supported(renderer) && globalId.startsWith("$MALISX2_PREFIX-") -> MALISX2_PREFIX
+            else -> return null
+        }
+        return DRIVER_SOURCES.firstOrNull { it.idPrefix == prefix }
+    }
 
-    /** Name of the source offered for [renderer], or null when nothing is. Cheap and offline. */
-    fun offerLabel(renderer: String?): String? = offerSource(renderer)?.label
+    /** Name of the source offered for [renderer] to a player on [globalId], or null when nothing is.
+     *  Cheap and offline. */
+    fun offerLabel(renderer: String?, globalId: String): String? = offerSource(renderer, globalId)?.label
+
+    /** What the offer calls the driver from [sourceLabel]: "ARMSX2 Turnip", "MaliSX2". */
+    internal fun offerName(sourceLabel: String): String = sourceLabel.substringAfter(" · ")
+
+    /** Whether the pack [id] is a later release than [than], going by the numbers of the release tag
+     *  each id starts with after its source ("axfl3-012", "v0.7.3"). True when they cannot be compared:
+     *  packs of different sources, or a tag without numbers. A release taken down again leaves an
+     *  older one at the head of the list, which is not an update. */
+    internal fun isLaterRelease(id: String, than: String): Boolean {
+        val prefix = listOf(ARMSX2_TURNIP_PREFIX, MALISX2_PREFIX)
+            .firstOrNull { id.startsWith("$it-") && than.startsWith("$it-") } ?: return true
+        fun release(of: String): List<Int>? =
+            Regex(if (prefix == MALISX2_PREFIX) """v?(\d+)\.(\d+)(?:\.(\d+))?""" else """axfl(\d+)-(\d+)""")
+                .matchAt(of, prefix.length + 1)?.groupValues?.drop(1)?.map { it.toIntOrNull() ?: 0 }
+        val a = release(id) ?: return true
+        val b = release(than) ?: return true
+        val differ = a.indices.firstOrNull { a[it] != b[it] } ?: return id != than
+        return a[differ] > b[differ]
+    }
 
     /** The newest pack of the offered source, or null when there is none or the release list can't
      *  be read. Blocks on the network: call it from Dispatchers.IO. GitHub lists releases newest first. */
-    fun fetchOffer(renderer: String?): RemoteDriver? {
-        val src = offerSource(renderer) ?: return null
+    fun fetchOffer(renderer: String?, globalId: String): RemoteDriver? {
+        val src = offerSource(renderer, globalId) ?: return null
         return fetchSource(src, "ARMSX2/" + runCatching { NativeApp.getBuildVersion() }.getOrNull().orEmpty().ifEmpty { "dev" })
             .firstOrNull()
     }
@@ -130,8 +159,8 @@ object CustomDriver {
     // there. Installed under the id a download of the same release gets, so the offer sees it as
     // the driver already in use and the driver list shows it once.
 
-    private const val BUNDLED_TAG = "axfl3-011"
-    private const val BUNDLED_ASSET_NAME = "turnip-axfl3-011-android.zip"
+    private const val BUNDLED_TAG = "axfl3-012"
+    private const val BUNDLED_ASSET_NAME = "turnip-axfl3-012-android.zip"
     private const val BUNDLED_ASSET = "drivers/$BUNDLED_ASSET_NAME"
     private const val KEY_BUNDLED_ADOPTED = "driver.bundled.adopted"
     private const val KEY_BUNDLED_LAST = "driver.bundled.lastId"
@@ -165,7 +194,8 @@ object CustomDriver {
         val prefs = MainActivityRuntime.prefs
         val global = com.armsx2.config.ConfigStore.loadGlobal()
         val current = global.customDriverId
-        val olderTurnip = current != bundledId && current.startsWith("$ARMSX2_TURNIP_PREFIX-")
+        val olderTurnip = current != bundledId && current.startsWith("$ARMSX2_TURNIP_PREFIX-") &&
+            isLaterRelease(bundledId, current)
         val adopt = if (!prefs.getBoolean(KEY_BUNDLED_ADOPTED, false)) current.isBlank() || olderTurnip
         else prefs.getString(KEY_BUNDLED_LAST, null) != bundledId && olderTurnip
         if (adopt) {

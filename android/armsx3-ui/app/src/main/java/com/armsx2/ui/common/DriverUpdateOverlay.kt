@@ -123,7 +123,8 @@ fun DriverUpdateOverlay() {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        str(if (offer.upgrade) "driverOffer.body.update" else "driverOffer.body.switch"),
+                        if (offer.upgrade) str("driverOffer.body.update").format(com.armsx2.CustomDriver.offerName(offer.pack.source))
+                        else str("driverOffer.body.switch"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

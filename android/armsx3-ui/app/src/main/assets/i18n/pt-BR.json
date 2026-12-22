@@ -1717,7 +1717,7 @@
  "driverOffer.failed": "O download não terminou. Tente de novo.",
  "driverOffer.skipHint": "Você pode pular esta etapa. O mesmo driver está em Configurações, em Driver de GPU.",
  "driverOffer.systemDriver": "Driver do sistema",
- "driverOffer.body.update": "Há uma versão mais nova do driver gráfico do ARMSX2 Turnip para a sua GPU.",
+ "driverOffer.body.update": "Há uma versão mais nova do driver gráfico do %s para a sua GPU.",
  "driverOffer.title.switch": "O driver ARMSX2 Turnip",
  "driverOffer.body.switch": "ARMSX2 Turnip é um driver gráfico para GPUs Adreno feito para emulação. É o driver que o ARMSX3 recomenda para a sua GPU.",
  "core.settings.libraries.pending": "Salvo. Vale a partir da próxima vez que um jogo iniciar.",

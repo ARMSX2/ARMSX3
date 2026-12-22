@@ -35,7 +35,10 @@ fun XmbDriverOffer() {
             Stage.Offer, Stage.Failed -> {
                 val message = buildList {
                     add(I18n.get(if (o.upgrade) "driverOffer.title.update" else "driverOffer.title.switch"))
-                    add(I18n.get(if (o.upgrade) "driverOffer.body.update" else "driverOffer.body.switch"))
+                    add(
+                        if (o.upgrade) I18n.get("driverOffer.body.update").format(com.armsx2.CustomDriver.offerName(o.pack.source))
+                        else I18n.get("driverOffer.body.switch"),
+                    )
                     add(I18n.get("driverOffer.current").format(o.currentName ?: I18n.get("driverOffer.systemDriver")))
                     add(o.pack.title.ifBlank { o.pack.assetName })
                     o.packDetail().takeIf { it.isNotBlank() }?.let(::add)

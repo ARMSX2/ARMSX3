@@ -1716,7 +1716,7 @@
  "driverOffer.failed": "ダウンロードが完了しませんでした。もう一度お試しください。",
  "driverOffer.skipHint": "この手順はスキップできます。同じドライバは設定の「GPUドライバ」にあります。",
  "driverOffer.systemDriver": "システムドライバ",
- "driverOffer.body.update": "お使いのGPU向けに、ARMSX2 Turnipグラフィックドライバの新しいリリースがあります。",
+ "driverOffer.body.update": "お使いのGPU向けに、%sグラフィックドライバの新しいリリースがあります。",
  "driverOffer.title.switch": "ARMSX2 Turnip ドライバ",
  "driverOffer.body.switch": "ARMSX2 Turnip はエミュレーション向けに作られた Adreno GPU 用のグラフィックドライバです。お使いの GPU には ARMSX3 がこのドライバをおすすめします。",
  "core.settings.libraries.pending": "保存しました。次にゲームを起動したときに反映されます。",

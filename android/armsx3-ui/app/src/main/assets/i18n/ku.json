@@ -1716,7 +1716,7 @@
  "driverOffer.failed": "Daxistin temam nebû. Dîsa biceribînin.",
  "driverOffer.skipHint": "Hûn dikarin vê derbas bikin. Heman ajokar di Settings de, di bin Ajokarê GPU de heye.",
  "driverOffer.systemDriver": "ajokera pergalê",
- "driverOffer.body.update": "Ji bo GPU-ya te weşanek nûtir a ajokera grafîkê ya ARMSX2 Turnip heye.",
+ "driverOffer.body.update": "Ji bo GPU-ya te weşanek nûtir a ajokera grafîkê ya %s heye.",
  "driverOffer.title.switch": "Ajokera ARMSX2 Turnip",
  "driverOffer.body.switch": "ARMSX2 Turnip ajokerek grafîkê ye ji bo GPU-yên Adreno, ji bo emûlasyonê hatiye çêkirin. ARMSX3 vê ajokerê ji bo GPU-ya te pêşniyar dike.",
  "core.settings.libraries.pending": "Hate tomarkirin. Gava lîstikek din dest pê bike bandor dike.",

@@ -1716,7 +1716,7 @@
  "driverOffer.failed": "دانلود کامل نشد. دوباره تلاش کنید.",
  "driverOffer.skipHint": "می‌توانید این مرحله را رد کنید. همین درایور در تنظیمات، زیر درایور GPU هست.",
  "driverOffer.systemDriver": "درایور سیستم",
- "driverOffer.body.update": "نسخه جدیدتری از درایور گرافیک ARMSX2 Turnip برای GPU شما وجود دارد.",
+ "driverOffer.body.update": "نسخه جدیدتری از درایور گرافیک %s برای GPU شما وجود دارد.",
  "driverOffer.title.switch": "درایور ARMSX2 Turnip",
  "driverOffer.body.switch": "ARMSX2 Turnip یک درایور گرافیک برای GPUهای Adreno است که برای شبیه‌سازی ساخته شده. ARMSX3 این درایور را برای GPU شما پیشنهاد می‌کند.",
  "core.settings.libraries.pending": "ذخیره شد. دفعهٔ بعد که بازی اجرا شود اعمال می‌شود.",

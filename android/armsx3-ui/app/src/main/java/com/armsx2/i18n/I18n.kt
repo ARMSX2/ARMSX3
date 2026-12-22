@@ -1614,7 +1614,7 @@ val EN: Map<String, String> = mapOf(
     "game.driverHint.title" to "Some graphics were skipped",
     "driverOffer.title.update" to "A newer GPU driver is out",
     "driverOffer.title.switch" to "The ARMSX2 Turnip driver",
-    "driverOffer.body.update" to "There is a newer release of the ARMSX2 Turnip graphics driver for your GPU.",
+    "driverOffer.body.update" to "There is a newer release of the %s graphics driver for your GPU.",
     "driverOffer.body.switch" to "ARMSX2 Turnip is a graphics driver for Adreno GPUs, built for emulation. It is the driver ARMSX3 recommends for your GPU.",
     "driverOffer.current" to "In use now: %s",
     "driverOffer.systemDriver" to "System driver",

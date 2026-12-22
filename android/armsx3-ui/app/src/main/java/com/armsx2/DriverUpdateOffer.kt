@@ -13,7 +13,8 @@ import kotlinx.coroutines.withContext
 /**
  * Offers the newest release of bmd's ARMSX2 Turnip for this GPU once per app version, to anyone
  * whose global driver is not that release: players on the system driver, on an older ARMSX2
- * Turnip, or on someone else's pack. People update the app and never revisit the driver list, so
+ * Turnip, or on someone else's pack. On Mali, MaliSX2's newest release is offered the same way, but
+ * only to players already using an older one. People update the app and never revisit the driver list, so
  * without this they run the system driver or whatever pack they installed months ago.
  *
  * Ported from ARMSX2 (bmdhacks, 9068051d4d). ARMSX3 has no driver page in its setup, so a fresh
@@ -53,7 +54,7 @@ object DriverUpdateOffer {
     /** Whether [newest] is worth offering to a player whose global driver id is [globalId] (blank
      *  for the system driver). */
     internal fun offers(globalId: String, newest: CustomDriver.RemoteDriver?): Boolean =
-        newest != null && newest.id != globalId
+        newest != null && newest.id != globalId && CustomDriver.isLaterRelease(newest.id, globalId)
 
     /** Records that this version needs no more asking. */
     fun settle() {
@@ -75,13 +76,13 @@ object DriverUpdateOffer {
     /** Blocks on the network. Settles the version itself when there is nothing to offer. */
     private fun find(context: Context): Offer? {
         val renderer = GpuInfo.rendererName()
-        if (CustomDriver.offerLabel(renderer) == null) {
+        val globalId = runCatching { ConfigStore.loadGlobal().customDriverId }.getOrNull() ?: return null
+        if (CustomDriver.offerLabel(renderer, globalId) == null) {
             settle()
             return null
         }
         // Null here is an unreachable release list, not "no driver": leave it unsettled.
-        val newest = CustomDriver.fetchOffer(renderer) ?: return null
-        val globalId = runCatching { ConfigStore.loadGlobal().customDriverId }.getOrNull() ?: return null
+        val newest = CustomDriver.fetchOffer(renderer, globalId) ?: return null
         if (!offers(globalId, newest)) {
             settle()
             return null
