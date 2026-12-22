@@ -915,6 +915,7 @@ private fun PickerPanel(controller: XmbController, e: XmbController.Editing, m: 
                     Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).fillMaxHeight().background(Color.White, RoundedCornerShape(50)))
                 }
             }
+            is XmbEditor.Text -> {}
             is XmbEditor.Choice -> PanelList(ed.labels, e.choice, m, font, ed.swatches)
             is XmbEditor.Toggle -> {
                 val (on, off) = xmbOnOff()

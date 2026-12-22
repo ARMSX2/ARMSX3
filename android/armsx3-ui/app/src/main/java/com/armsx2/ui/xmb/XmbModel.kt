@@ -47,6 +47,9 @@ sealed class XmbEditor {
         var swatches: List<androidx.compose.ui.graphics.Color>? = null
     }
 
+    /** Typed on the pad keyboard. [set] is given what was typed, when it is not what was there. */
+    class Text(val get: () -> String, val set: (String) -> Unit) : XmbEditor()
+
     /** A number. [step] is what the bar snaps to under a finger; a press moves it by one. */
     class Range(
         val min: Float,
@@ -389,6 +392,7 @@ class XmbController(initialColumn: String? = null, initialFocus: Map<String, Int
                         nudge(dir, held = rangeRun >= HELD_PRESSES)
                     }
                 }
+                is XmbEditor.Text -> {}
                 is XmbEditor.Choice, is XmbEditor.Toggle -> {
                     val count = if (ed is XmbEditor.Choice) ed.labels.size else 2
                     if (dy != 0) {
@@ -454,6 +458,7 @@ class XmbController(initialColumn: String? = null, initialFocus: Map<String, Int
                 is XmbEditor.Toggle -> ed.set(e.choice == 0)
                 is XmbEditor.Choice -> ed.set(e.choice)
                 is XmbEditor.Range -> ed.set(e.value)
+                is XmbEditor.Text -> {}
             }
             editing = null
             XmbSounds.play(XmbSounds.Sfx.DECIDE)
@@ -492,6 +497,12 @@ class XmbController(initialColumn: String? = null, initialFocus: Map<String, Int
             is XmbNode.Setting -> {
                 XmbSounds.play(XmbSounds.Sfx.DECIDE)
                 editing = when (val ed = node.editor) {
+                    // The keyboard takes the pad, not the side panel.
+                    is XmbEditor.Text -> {
+                        val was = ed.get()
+                        XmbKeyboard.ask(node.title, was) { typed -> if (typed != was) ed.set(typed) }
+                        null
+                    }
                     is XmbEditor.Toggle -> Editing(node, if (ed.get()) 0 else 1, 0f)
                     is XmbEditor.Choice -> Editing(node, ed.get().coerceIn(0, (ed.labels.size - 1).coerceAtLeast(0)), 0f)
                     is XmbEditor.Range -> Editing(node, 0, ed.get())

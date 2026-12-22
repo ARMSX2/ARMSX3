@@ -788,7 +788,9 @@ object XmbCoreSettings {
                 changed = changed,
                 options = listOf(forgetOption),
             )
-            (s.type == "int" || s.type == "uint") && s.min != null && s.max != null && s.max > s.min -> {
+            s.path == "Audio@@Microphone Devices" -> microphoneNode(s, icon, ::shown, changed, forgetOption, scope, serial)
+            // A wider range than this is typed: a bar would be useless for it.
+            (s.type == "int" || s.type == "uint") && s.min != null && s.max != null && s.max - s.min in 1..100_000 -> {
                 val span = (s.max - s.min).toFloat()
                 // A wide range moves in steps of about a hundredth of it, a narrow one by 1.
                 val step = if (span > 200f) maxOf(1f, Math.round(span / 100f).toFloat()) else 1f
@@ -809,20 +811,160 @@ object XmbCoreSettings {
                     options = listOf(forgetOption),
                 )
             }
-            // Text, sets and unbounded numbers: shown, and edited on the full screen.
-            else -> XmbNode.Action(
+            s.type == "set" && s.choices.isNotEmpty() -> librariesNode(s, icon, forgetOption, scope, serial)
+            // Text, and numbers with decimals or no useful range: typed on the pad keyboard.
+            else -> XmbNode.Setting(
                 key = s.path,
                 title = s.label,
                 icon = icon,
-                sub = current(s).take(48),
-            ) {
-                // The full screen for what has no picker here: over the game when in one.
-                if (com.armsx2.ui.WindowImpl.overlayVisible.value) {
-                    com.armsx2.ui.WindowImpl.openInGameScreen(com.armsx2.ui.InGameScreen.CoreSettings)
-                } else {
-                    com.armsx2.navigation.UiNavigator.navigate(com.armsx2.navigation.AppRoute.CoreSettings)
+                editor = XmbEditor.Text(
+                    get = { current(s) },
+                    set = { typed ->
+                        val value = typedValue(s, typed)
+                        if (value == null) XmbSounds.play(XmbSounds.Sfx.ERROR) else write(s, value, scope, serial)
+                    },
+                ),
+                value = { shown(current(s).take(48)) },
+                changed = changed,
+                options = listOf(forgetOption),
+            )
+        }
+    }
+
+    /** What was [typed] as [s] takes it, inside its range; null when a number was wanted and it is not one. */
+    private fun typedValue(s: CoreSetting, typed: String): String? = when (s.type) {
+        "float" -> typed.trim().replace(',', '.').takeIf { it.toDoubleOrNull()?.isFinite() == true }
+        "int", "uint" -> typed.trim().toBigIntegerOrNull()?.let { n ->
+            val low = s.min?.toBigInteger() ?: java.math.BigInteger.ZERO.takeIf { s.type == "uint" }
+            val high = s.max?.toBigInteger()
+            when {
+                low != null && n < low -> low
+                high != null && n > high -> high
+                else -> n
+            }.toString()
+        }
+        else -> typed
+    }
+
+    /**
+     * Microphone Devices: the phone's microphones as Audio settings lists them. The node holds one
+     * name per player, "@@@" between them; this is the first, and any others are left as they are.
+     */
+    private fun microphoneNode(
+        s: CoreSetting,
+        icon: XmbIcon,
+        shown: (String) -> String,
+        changed: () -> Boolean,
+        forgetOption: XmbOption,
+        scope: SettingsScope,
+        serial: String?,
+    ): XmbNode {
+        val context = com.armsx2.Pasx2Application.appContext
+        val mics = com.armsx2.input.MicDevices
+        val devices = runCatching { mics.list(context) }.getOrDefault(emptyList())
+        fun first() = current(s).substringBefore("@@@").ifEmpty { mics.DEFAULT }
+        fun label(name: String): String = when (name) {
+            mics.DEFAULT -> I18n.get("audio.mic.automatic")
+            mics.BUILTIN -> I18n.get("audio.mic.builtin")
+            else -> devices.firstOrNull { it.name == name }?.product
+                ?: I18n.get("audio.mic.notConnected").format(name.substringAfter(':'))
+        }
+        // Automatic first, then what is plugged in, then a saved one that is not.
+        val names = (listOf(mics.DEFAULT) + devices.map { it.name } + first()).distinct()
+        return XmbNode.Setting(
+            key = s.path,
+            title = s.label,
+            icon = icon,
+            editor = XmbEditor.Choice(
+                labels = names.map(::label),
+                get = { names.indexOf(first()).coerceAtLeast(0) },
+                set = { i ->
+                    names.getOrNull(i)?.let { name ->
+                        val rest = current(s).split("@@@").drop(1)
+                        write(s, (listOf(name) + rest).joinToString("@@@"), scope, serial)
+                        if (!mics.granted(context)) {
+                            com.armsx2.runtime.MainActivityRuntime.instance?.let {
+                                com.armsx3.core.Permission.RecordAudio.requestPermission(it)
+                            }
+                        }
+                    }
+                },
+            ),
+            value = { shown(label(first())) },
+            changed = changed,
+            options = listOf(forgetOption),
+        )
+    }
+
+    /**
+     * Libraries Control: a switch for every firmware library, on for LLE and off for HLE. The node
+     * holds only the ones moved off their default, as "name:lle" or "name:hle" (see
+     * FirmwareLibrariesRow in the All Core Settings screen).
+     */
+    private fun librariesNode(
+        s: CoreSetting,
+        icon: XmbIcon,
+        forgetOption: XmbOption,
+        scope: SettingsScope,
+        serial: String?,
+    ): XmbNode {
+        fun moved(): Set<String> = runCatching {
+            val array = org.json.JSONArray(current(s))
+            List(array.length()) { array.optString(it) }.filter { it.isNotEmpty() }.toSet()
+        }.getOrDefault(emptySet())
+        fun isLle(name: String, defaultHle: Boolean): Boolean = moved().let {
+            if ("$name:lle" in it) true else if ("$name:hle" in it) false else !defaultHle
+        }
+        fun rows(filter: String): List<XmbNode> = s.choices
+            .filter { it.name.contains(filter, ignoreCase = true) }
+            // Moved ones first, in the order as the list opens: a switch does not jump when flipped.
+            .sortedWith(compareBy({ isLle(it.name, it.defaultHle) != it.defaultHle }, { it.name }))
+            .map { library ->
+                XmbNode.Setting(
+                    key = "${s.path}@@${library.name}",
+                    title = library.name,
+                    icon = icon,
+                    editor = XmbEditor.Toggle(
+                        get = { isLle(library.name, library.defaultHle) },
+                        set = { lle ->
+                            val next = moved().filterNot { it == "${library.name}:lle" || it == "${library.name}:hle" }.toMutableSet()
+                            if (lle == library.defaultHle) next += "${library.name}:${if (lle) "lle" else "hle"}"
+                            write(s, org.json.JSONArray(next.sorted()).toString(), scope, serial)
+                        },
+                    ),
+                    value = {
+                        val now = if (isLle(library.name, library.defaultHle)) "LLE" else "HLE"
+                        "$now   " + I18n.get(if (library.defaultHle) "core.settings.libraries.defaultHle" else "core.settings.libraries.defaultLle")
+                    },
+                    description = I18n.get("core.settings.libraries.description") +
+                        if (library.name.startsWith("libsysutil")) " " + I18n.get("core.settings.libraries.sysutil") + "." else "",
+                    changed = { isLle(library.name, library.defaultHle) == library.defaultHle },
+                )
+            }
+        return XmbNode.Folder(
+            key = s.path,
+            title = s.label,
+            icon = icon,
+            sub = "${I18n.get("core.settings.libraries.changed")}: ${moved().size}",
+            options = listOf(forgetOption),
+        ) {
+            val searchTitle = I18n.get("core.settings.libraries.search")
+            val search = XmbNode.Action("${s.path}.search", searchTitle, XmbIcon("explore_category_sysconf", "tex_sett", "\uD83D\uDD0D")) {
+                XmbKeyboard.ask(searchTitle) { typed ->
+                    val query = typed.trim()
+                    if (query.isEmpty()) return@ask
+                    val c = XmbDialogs.target() ?: return@ask
+                    val hits = rows(query)
+                    if (hits.isEmpty()) {
+                        c.tell(I18n.get("xmb.core.noResults").format(query), I18n.get("xmb.ok"))
+                    } else {
+                        val results = XmbNode.Folder("${s.path}.results", "\u201C$query\u201D", icon, "${hits.size}") { hits }
+                        XmbSounds.play(XmbSounds.Sfx.DECIDE)
+                        c.levels.add(XmbController.Level(results, hits, 0))
+                    }
                 }
             }
+            listOf(search) + rows("")
         }
     }
 }
