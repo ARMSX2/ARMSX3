@@ -1252,7 +1252,11 @@ data class Settings(
         put("PS3/Net", "UPNP Enabled", "bool", ps3.upnpEnabled.toString())
         put("PS3/Net", "IP address", "string", ps3.ipAddress)
         put("PS3/Net", "Bind address", "string", ps3.bindAddress)
-        put("PS3/Net", "DNS address", "string", ps3.dnsAddress)
+        // The user's DNS server, or the community one the running title needs while it is on the default.
+        put(
+            "PS3/Net", "DNS address", "string",
+            GameDefaults.withTitleDns(ps3.dnsAddress, MainActivityRuntime.currentGame.value?.serial),
+        )
         // The user's redirects, plus any the running title needs to reach a community server.
         put(
             "PS3/Net", "IP swap list", "string",

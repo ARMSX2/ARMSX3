@@ -1085,6 +1085,10 @@ namespace armsx3::bridge::settings
 		{
 			probe->net.swap_list.set(swaps);
 		}
+		if (const std::string own = probe->net.dns.get(), dns = armsx3::bridge::title_config::with_title_dns(own, serial); dns != own)
+		{
+			probe->net.dns.set(dns);
+		}
 
 		YAML::Emitter out;
 		out << diff(load_yaml(probe->to_string()), baseline);

@@ -226,6 +226,19 @@ def kotlin_redirects(kotlin_text):
     return (address.group(1) if address else None, re.findall(r'"([^"]+)"', hosts), re.findall(r'"([A-Z]{4}[0-9]{5})"', serials))
 
 
+def dns_problems(header_text, kotlin_text):
+    """The community DNS serials and address against Android's DNS_BY_SERIAL."""
+    ours = re.search(r'k_fat_princess_serials\[\] = \{([^}]*)\}', header_text)
+    address = re.search(r'k_fat_princess_dns = "([^"]+)"', header_text)
+    theirs = re.search(r'DNS_BY_SERIAL.*?listOf\(([^)]*)\)\.associateWith \{ "([^"]+)" \}', kotlin_text, re.S)
+    if not (ours and address and theirs):
+        return ["dns: a table was not found"]
+    pick = lambda text: re.findall(r'"([A-Z0-9]+)"', text)
+    if (pick(ours.group(1)), address.group(1)) != (pick(theirs.group(1)), theirs.group(2)):
+        return ["dns: the header is not Android's DNS_BY_SERIAL"]
+    return []
+
+
 def redirect_problems(header_text, kotlin_text):
     """`redirect` problems and the driver's RRM line ("" if it did not run)."""
     problems = []
@@ -597,6 +610,11 @@ class Mutations(unittest.TestCase):
         h = self.edited(self.header, "named.push_back(detail::ascii_lower(detail::trim(entry.substr(0, entry.find('=')))));",
                         "named.push_back(std::string(detail::trim(entry.substr(0, entry.find('=')))));")
         self.caught(redirect_problems(h, read(KOTLIN_GAME_DEFAULTS))[0], "redirect")
+
+    def test_dns_table_drifts_from_android(self):
+        k = read(KOTLIN_GAME_DEFAULTS)
+        self.assertEqual(dns_problems(read(HEADER), k), [])
+        self.caught(dns_problems(read(HEADER).replace("185.194.142.4", "185.194.142.5"), k), "dns")
 
     def test_redirect_table_drifts_from_android(self):
         h = self.edited(self.header, '\t\t{"cmnap.scej-online.jp", k_archstones},\n', "")

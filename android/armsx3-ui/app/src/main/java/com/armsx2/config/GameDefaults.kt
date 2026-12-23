@@ -155,6 +155,29 @@ object GameDefaults {
         return (entries + added).joinToString("&&")
     }
 
+    /** The DNS server the app starts on (Settings' dnsAddress default). */
+    private const val STOCK_DNS = "8.8.8.8"
+
+    /**
+     * DNS servers a title needs to reach its community server, keyed by serial. For a title whose
+     * hostnames are not known; with those, [REDIRECTS_BY_SERIAL] moves less.
+     *
+     * Merged like the redirects, by [withTitleDns] on every apply, and not a config database row:
+     * the database lands over the RPCN tab, so a server the user typed there would lose to it.
+     */
+    private val DNS_BY_SERIAL: Map<String, String> =
+        // Fat Princess (PSN: US, EU, Asia, JP). Its own server is gone, and hosting then stops at 4
+        // players, "limited by the bandwidth of your connection" (RPCS3 issue 16503). Through this
+        // community DNS server it hosts the full 32; a tester confirmed it on ARMSX3, 12-23. If the
+        // server moves, this address is the fix.
+        listOf("NPUA80139", "NPEA00111", "NPHA80066", "NPJA00048").associateWith { "185.194.142.4" }
+
+    /** [userDns], or this title's community DNS server while the user is on the stock one. */
+    fun withTitleDns(userDns: String, serial: String?): String {
+        val title = DNS_BY_SERIAL[serial?.uppercase()?.trim().orEmpty()] ?: return userDns
+        return if (userDns.isBlank() || userDns.trim() == STOCK_DNS) title else userDns
+    }
+
     fun forSerial(serial: String?): Map<String, String> =
         BY_SERIAL[serial?.uppercase()?.trim().orEmpty()].orEmpty()
 
