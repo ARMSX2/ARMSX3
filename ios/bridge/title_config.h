@@ -702,8 +702,8 @@ namespace armsx3::bridge::title_config
 		// sm64coopdx port: an online game, so the network is on for it.
 		{"COOPDX001", "Net:\n  Internet enabled: Connected\n"},
 
-		// Super Mario Sunshine port: MSAA follows the game's own setting.
-		{"SMSPS3001", "Video:\n  MSAA: Auto\n"},
+		// Super Mario Sunshine port: MSAA follows the game's own setting, and its online games need the network.
+		{"SMSPS3001", "Video:\n  MSAA: Auto\nNet:\n  Internet enabled: Connected\n"},
 
 		// Relaxed XFloat clears the graphical errors in its cutscenes.
 		{"BCUS98111", "Core:\n  SPU XFloat Accuracy: Relaxed\n"},
