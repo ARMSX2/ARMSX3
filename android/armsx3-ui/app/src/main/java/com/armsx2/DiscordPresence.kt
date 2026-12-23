@@ -79,6 +79,8 @@ object DiscordPresence {
         "COOPDX001" to "https://raw.githubusercontent.com/jpolo1224/coopdx-ps3/main/art/discord.png",
         // Super Mario Sunshine for PlayStation 3
         "SMSPS3001" to "https://raw.githubusercontent.com/jpolo1224/sunshine-ps3/main/art/discord.png",
+        // New Super Mario Bros. Wii for PlayStation 3
+        "NSMBPS301" to "https://raw.githubusercontent.com/jpolo1224/nsmbw-ps3/main/art/discord.png",
     )
 
     /** The picture for a game on Discord and in the friends list: its own, or the Cover Source's. */
