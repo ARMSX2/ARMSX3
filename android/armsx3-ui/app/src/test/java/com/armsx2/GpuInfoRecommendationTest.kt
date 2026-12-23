@@ -22,9 +22,16 @@ class GpuInfoRecommendationTest {
             assertNull(r.toString(), GpuInfo.recommendation(r))
     }
 
+    // ARMSX2 Turnip on every Adreno it is built for, the same parts the built-in driver applies to.
     @Test
-    fun adrenoKeepsItsTurnipSources() {
-        assertEquals("StevenMXZ · Adreno-Tools", GpuInfo.recommendation("Adreno (TM) 830")?.sourceLabel)
-        assertEquals("MrPurple · purple-turnip", GpuInfo.recommendation("Adreno (TM) 740")?.sourceLabel)
+    fun supportedAdrenoIsRecommendedArmsx2Turnip() {
+        for (r in listOf("Adreno (TM) 830", "Adreno (TM) 840", "Adreno (TM) 740", "Adreno (TM) 750", "Adreno (TM) 650"))
+            assertEquals(r, "bmdhacks · ARMSX2 Turnip", GpuInfo.recommendation(r)?.sourceLabel)
+    }
+
+    @Test
+    fun otherAdrenoKeepsItsTurnipSource() {
+        assertEquals("StevenMXZ · Adreno-Tools", GpuInfo.recommendation("Adreno (TM) 899")?.sourceLabel)
+        assertEquals("AdrenoToolsDrivers", GpuInfo.recommendation("Adreno (TM) 540")?.sourceLabel)
     }
 }

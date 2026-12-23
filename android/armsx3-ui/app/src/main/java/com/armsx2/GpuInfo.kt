@@ -77,9 +77,12 @@ object GpuInfo {
         if (CustomDriver.isMaliSX2Supported(r)) return Recommendation("bmdhacks · MaliSX2",
             "Try it if games look wrong or run slowly on the system driver.")
         if (!r.contains("Adreno", ignoreCase = true)) return null
+        // The driver the app ships and starts on, wherever it is built for this GPU.
+        if (CustomDriver.isArmsx2TurnipPart(r)) return Recommendation("bmdhacks · ARMSX2 Turnip",
+            "Built for ARMSX3 and ARMSX2, and included in the app.")
         val model = Regex("""(\d{3,4})""").find(r.substringAfter("Adreno", ""))?.value?.toIntOrNull()
         return when {
-            // Adreno 8xx: StevenMXZ's gen8 Turnip builds, v35 or newer.
+            // An 8xx part ARMSX2 Turnip does not list: StevenMXZ's gen8 Turnip builds, v35 or newer.
             //
             // Measured on a Snapdragon 8 Elite / Adreno 830 against Batman: Arkham City, which
             // reproducibly lost the device mid-scene on both the stock Qualcomm blob and gen8 v34
@@ -96,8 +99,6 @@ object GpuInfo {
             // distinguishable only by the Mesa git hash in the "Vulkan driver identity" log line.
             model != null && model >= 800 -> Recommendation("StevenMXZ · Adreno-Tools",
                 "Turnip gen8 builds for Snapdragon 8 Elite / Adreno 8xx.")
-            model != null && model >= 700 -> Recommendation("MrPurple · purple-turnip", "purple-turnip builds for Adreno 7xx")
-            model != null && model in 600..699 -> Recommendation("AdrenoToolsDrivers", "AdrenoTools Turnip for Adreno 6xx")
             else -> Recommendation("AdrenoToolsDrivers", "AdrenoTools Turnip (Adreno)")
         }
     }
