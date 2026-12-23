@@ -115,11 +115,8 @@ void perf_stat_base::add(u64 ns[66], const char* name) noexcept
 
 void perf_stat_base::remove(u64 ns[66], const char* name) noexcept
 {
-	if (!thread_ctrl::get_current())
-	{
-		return;
-	}
-
+	// Runs from a TLS destructor, where the thread object can already be gone. Leaving then would keep a
+	// pointer into the dead thread's TLS in the list, and report() would read it when the game is closed.
 	std::lock_guard lock(s_perf_mutex);
 
 	const auto found = s_perf_sources.equal_range(name);
