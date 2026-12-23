@@ -431,7 +431,7 @@
  "hotkeys.header": "手柄热键",
  "hotkeys.help": "将实体按钮（背键也可以）绑定到游戏内操作。点击一个操作，然后按下该按钮。",
  "hotkeys.notSet": "未设置",
- "hotkeys.turbo.label": "连发（切换）",
+ "hotkeys.turbo.label": "连发按键（切换）",
  "hotkeys.turbo.none": "还没有连发按键。请先在按键映射中为某个按键开启连发。",
  "hotkeys.turbo.off": "连发 关",
  "hotkeys.turbo.on": "连发 开",

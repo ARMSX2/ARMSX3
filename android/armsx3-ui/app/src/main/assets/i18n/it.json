@@ -431,7 +431,7 @@
  "hotkeys.header": "Tasti di scelta rapida del controller",
  "hotkeys.help": "Associa i pulsanti fisici (funzionano anche i paddle posteriori) alle azioni di gioco. Tocca un'azione, poi premi il pulsante.",
  "hotkeys.notSet": "Non impostato",
- "hotkeys.turbo.label": "Turbo (attiva/disattiva)",
+ "hotkeys.turbo.label": "Pulsanti Turbo (attiva/disattiva)",
  "hotkeys.turbo.none": "Ancora nessun pulsante Turbo. Attiva prima il Turbo per un pulsante nella mappatura dei pulsanti.",
  "hotkeys.turbo.off": "Turbo DISATTIVATO",
  "hotkeys.turbo.on": "Turbo ATTIVATO",

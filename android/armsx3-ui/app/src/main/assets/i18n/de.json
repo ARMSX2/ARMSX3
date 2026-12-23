@@ -431,7 +431,7 @@
  "hotkeys.header": "Controller-Hotkeys",
  "hotkeys.help": "Binden Sie physische Tasten (Rückentasten funktionieren auch) an Aktionen im Spiel. Tippen Sie auf eine Aktion und drücken Sie dann die Taste.",
  "hotkeys.notSet": "Nicht festgelegt",
- "hotkeys.turbo.label": "Turbo (umschalten)",
+ "hotkeys.turbo.label": "Turbo-Tasten (umschalten)",
  "hotkeys.turbo.none": "Noch keine Turbo-Tasten. Aktiviere Turbo zuerst für eine Taste in der Tastenbelegung.",
  "hotkeys.turbo.off": "Turbo AUS",
  "hotkeys.turbo.on": "Turbo AN",

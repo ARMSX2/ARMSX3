@@ -1350,7 +1350,7 @@ val EN: Map<String, String> = mapOf(
     "hotkeys.header" to "Controller hotkeys",
     "hotkeys.help" to "Bind physical buttons (back paddles work too) to in-game actions. Tap an action, then press the button.",
     "hotkeys.notSet" to "Not set",
-    "hotkeys.turbo.label" to "Turbo (toggle)",
+    "hotkeys.turbo.label" to "Turbo Buttons (toggle)",
     "hotkeys.turbo.none" to "No Turbo buttons yet. Turn on Turbo for a button in the button mapping first.",
     "hotkeys.turbo.off" to "Turbo OFF",
     "hotkeys.turbo.on" to "Turbo ON",

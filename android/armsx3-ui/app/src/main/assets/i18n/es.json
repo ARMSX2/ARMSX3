@@ -431,7 +431,7 @@
  "hotkeys.header": "Teclas de acceso rápido del mando",
  "hotkeys.help": "Vincula botones físicos (las paletas traseras también funcionan) a acciones del juego. Toca una acción y luego presiona el botón.",
  "hotkeys.notSet": "No establecido",
- "hotkeys.turbo.label": "Turbo (alternar)",
+ "hotkeys.turbo.label": "Botones turbo (alternar)",
  "hotkeys.turbo.none": "Aún no hay botones con turbo. Activa primero el turbo para un botón en la asignación de botones.",
  "hotkeys.turbo.off": "Turbo DESACTIVADO",
  "hotkeys.turbo.on": "Turbo ACTIVADO",

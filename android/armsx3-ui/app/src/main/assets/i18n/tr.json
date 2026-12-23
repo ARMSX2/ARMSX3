@@ -431,7 +431,7 @@
  "hotkeys.header": "Kumanda kısayol tuşları",
  "hotkeys.help": "Fiziksel düğmeleri (arka tuşlar da çalışır) oyun içi eylemlere bağlayın. Bir eyleme dokunun, ardından düğmeye basın.",
  "hotkeys.notSet": "Ayarlanmadı",
- "hotkeys.turbo.label": "Turbo (aç/kapat)",
+ "hotkeys.turbo.label": "Turbo düğmeleri (aç/kapat)",
  "hotkeys.turbo.none": "Henüz Turbo düğmesi yok. Önce düğme eşlemesinde bir düğme için Turbo'yu açın.",
  "hotkeys.turbo.off": "Turbo KAPALI",
  "hotkeys.turbo.on": "Turbo AÇIK",

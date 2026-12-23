@@ -431,7 +431,7 @@
  "hotkeys.header": "Phím nóng tay cầm",
  "hotkeys.help": "Liên kết các nút vật lý (cả nút paddle phía sau cũng được) với các hành động trong trò chơi. Chạm vào một hành động, sau đó nhấn nút.",
  "hotkeys.notSet": "Chưa đặt",
- "hotkeys.turbo.label": "Bắn liên tục (bật/tắt)",
+ "hotkeys.turbo.label": "Nút bắn liên tục (bật/tắt)",
  "hotkeys.turbo.none": "Chưa có nút bắn liên tục nào. Trước tiên hãy bật bắn liên tục cho một nút trong phần gán nút.",
  "hotkeys.turbo.off": "Bắn liên tục TẮT",
  "hotkeys.turbo.on": "Bắn liên tục BẬT",
