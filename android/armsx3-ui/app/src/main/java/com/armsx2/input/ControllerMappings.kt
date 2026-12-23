@@ -972,13 +972,26 @@ object ControllerMappings {
     fun isTurboAction(action: Action, player: Int = 0): Boolean =
         MainActivityRuntime.prefs.getBoolean(turboKey(action, player), false)
     fun setTurboAction(action: Action, player: Int, on: Boolean) {
-        MainActivityRuntime.prefs.edit { putBoolean(turboKey(action, player), on) }
+        MainActivityRuntime.prefs.edit {
+            putBoolean(turboKey(action, player), on)
+            // Marking a button asks for Turbo, so it must not stay switched off by the hotkey.
+            if (on) putBoolean(KEY_TURBO_ENABLED, true)
+        }
         invalidateRuntimeCaches()
     }
 
-    /** True when a physical button's PS2 target [targetKeyCode] is turbo-flagged. */
+    // The Turbo (toggle) hotkey's switch over all the marked buttons. Kept between runs.
+    private const val KEY_TURBO_ENABLED = "pad.turboEnabled"
+    var turboEnabled: Boolean
+        get() = MainActivityRuntime.prefs.getBoolean(KEY_TURBO_ENABLED, true)
+        set(on) = MainActivityRuntime.prefs.edit { putBoolean(KEY_TURBO_ENABLED, on) }
+
+    /** True when at least one button of any player is marked for Turbo. */
+    fun hasTurboButtons(): Boolean = runtimeBindings().turboTargets.any { it.isNotEmpty() }
+
+    /** True when a physical button's PS2 target [targetKeyCode] is turbo-flagged and Turbo is on. */
     fun isTurboTarget(targetKeyCode: Int, player: Int = 0): Boolean {
-        return targetKeyCode in runtimeBindings().turboTargets[tierFor(player)]
+        return targetKeyCode in runtimeBindings().turboTargets[tierFor(player)] && turboEnabled
     }
 
     // ---- System hotkeys (menu / quick save / quick load) -----------------
@@ -989,7 +1002,12 @@ object ControllerMappings {
      *  Bindings are persisted by ordinal (see hotkeyForStickCode), so deleting a constant
      *  silently re-points every existing binding onto its neighbour. Unsupported entries are
      *  filtered out of the binding UI instead, and their handlers do nothing. */
-    enum class SysHotkey(val prefKey: String, val label: String, val supported: Boolean = true) {
+    enum class SysHotkey(
+        val prefKey: String,
+        private val englishLabel: String,
+        val supported: Boolean = true,
+        private val labelKey: String? = null,
+    ) {
         MENU("pad.menu.keycode", "Menu / Pause"),
         SAVE_STATE("pad.savestate.keycode", "Quick Save State"),
         LOAD_STATE("pad.loadstate.keycode", "Quick Load State"),
@@ -1048,6 +1066,12 @@ object ControllerMappings {
         // handheld with no spare button has nothing to give it; bound to a two-button combo, this
         // one costs no button at all. Appended last for the persisted-by-ordinal reason above.
         PRESSURE_MOD_TOGGLE("pad.pressuremodtoggle.keycode", "Pressure Modifier (toggle)"),
+        // Turns Turbo off and on for every button marked with it, without opening Button Mapping.
+        // The marks themselves are kept. Appended last for the persisted-by-ordinal reason above.
+        TURBO_TOGGLE("pad.turbotoggle.keycode", "Turbo (toggle)", labelKey = "hotkeys.turbo.label"),
+        ;
+
+        val label: String get() = labelKey?.let { com.armsx2.i18n.I18n.get(it) } ?: englishLabel
     }
 
     /**

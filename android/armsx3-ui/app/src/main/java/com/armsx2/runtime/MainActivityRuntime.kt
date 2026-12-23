@@ -3934,6 +3934,10 @@ open class MainActivityRuntime : ComponentActivity() {
                     if (down && event.repeatCount == 0) togglePressureModifier()
                     return true
                 }
+                ControllerMappings.SysHotkey.TURBO_TOGGLE -> {
+                    if (down && event.repeatCount == 0) toggleTurbo()
+                    return true
+                }
                 ControllerMappings.SysHotkey.GYRO_RECENTER -> {
                     if (down && event.repeatCount == 0) recenterGyro()
                     return true
@@ -4171,6 +4175,29 @@ open class MainActivityRuntime : ComponentActivity() {
         com.armsx2.ui.touch.TouchControls.pressureModifierHeld.value = on
         com.armsx2.ui.touch.TouchControls.reapplyPressureToHeldButtons()
         hotkeyToast(if (on) "Pressure modifier ON" else "Pressure modifier OFF")
+    }
+
+    /** The TURBO_TOGGLE hotkey: Turbo off or on for every button marked with it. */
+    private fun toggleTurbo() {
+        if (!ControllerMappings.hasTurboButtons()) {
+            hotkeyToast(com.armsx2.i18n.I18n.get("hotkeys.turbo.none"))
+            return
+        }
+        val on = !ControllerMappings.turboEnabled
+        ControllerMappings.turboEnabled = on
+        if (!on) {
+            // Buttons firing right now become plain held presses until they are let go.
+            turboRunnables.keys.toList().forEach { key ->
+                turboRunnables.remove(key)?.let { turboHandler.removeCallbacks(it) }
+                turboPressed.remove(key)
+                val port = (key shr 32).toInt()
+                val physicalCode = key.toInt()
+                ControllerMappings.targetForPhysical(physicalCode, port)?.let { target ->
+                    sendKeyAction(KeyEventType.KeyDown, target, port, !isVolumeKey(physicalCode))
+                }
+            }
+        }
+        hotkeyToast(com.armsx2.i18n.I18n.get(if (on) "hotkeys.turbo.on" else "hotkeys.turbo.off"))
     }
 
     /** Re-zero the motion neutral. Routed through [gyroRecenterHook] because the sensor
@@ -5595,6 +5622,7 @@ open class MainActivityRuntime : ComponentActivity() {
                 // TEXTURE_DUMP hotkey removed: PCSX2 texture dumping.
             ControllerMappings.SysHotkey.GYRO_TOGGLE -> toggleGyro()
             ControllerMappings.SysHotkey.PRESSURE_MOD_TOGGLE -> togglePressureModifier()
+            ControllerMappings.SysHotkey.TURBO_TOGGLE -> toggleTurbo()
             // GYRO_HOLD needs key up/down edges, which this edge-triggered path (stick
             // directions / combos) doesn't provide — behave as a toggle here rather than
             // latching gyro on with no release.
