@@ -337,6 +337,9 @@ class GameLibraryRepository(private val context: Context) {
             // An update can bring a new icon, and the saved copy was taken from the old one.
             if (isFolder && hasNewerIcon(path, serial)) {
                 android.util.Log.i(ScanTag, "re-probing folder '$serial': its icon is newer than the saved one")
+                // What an earlier scan of this session read would answer instead of the folder.
+                discInfoCache.remove(path)
+                reprobeFallback[path] = DiscInfo(serial, game.title)
                 return@forEach
             }
             // A trial's folder is read again on every scan. Installing its unlock key moves its title
@@ -344,6 +347,9 @@ class GameLibraryRepository(private val context: Context) {
             // Castlevania: Harmony of Despair kept its "Demo" name after the unlock.
             if (isFolder && File(path, "C00").isDirectory) {
                 android.util.Log.i(ScanTag, "re-probing folder '$serial': trial (C00)")
+                // What an earlier scan of this session read would answer instead of the folder.
+                discInfoCache.remove(path)
+                reprobeFallback[path] = DiscInfo(serial, game.title)
                 return@forEach
             }
             if (reprobeImages && game.extension.lowercase() in probeExtensions) {
