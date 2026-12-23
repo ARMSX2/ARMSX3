@@ -3437,8 +3437,11 @@ namespace rsx
 
 			// Offset in x and y for src is 0 (it is already accounted for when getting pixels_src)
 			// Reproject final clip onto source...
-			u16 src_w = static_cast<u16>(dst.clip_width / scale_x);
-			u16 src_h = static_cast<u16>(dst.clip_height / scale_y);
+			// A source that covers a destination reads at least one texel of it. The scale is fixed point, so one row
+			// over 720 lines comes out as 0.9998 rows. With 0 the payload length below underflows, the section already
+			// loaded for this source is not found, and loading it again over the locked one stops the RSX thread.
+			u16 src_w = std::max<u16>(static_cast<u16>(dst.clip_width / scale_x), 1);
+			u16 src_h = std::max<u16>(static_cast<u16>(dst.clip_height / scale_y), 1);
 
 			u16 dst_w = dst.clip_width;
 			u16 dst_h = dst.clip_height;
