@@ -265,7 +265,22 @@ namespace rsx
 		}
 
 		ensure(_max_index >= _min_index);
-		vertex_range = { _min_index, (_max_index - _min_index) + 1 };
+
+		// Attributes share a block when their offsets are up to a whole stride apart, so one can start in, or run
+		// into, the row after the one it belongs to. Its last vertex then lies past the rows counted above, and the
+		// shader read whatever followed the copy: Ratchet & Clank's spark trails keep the previous and the current
+		// point one stride apart, and drew lines across the screen (GitHub #394).
+		u32 row_end = attribute_stride;
+		for (const auto& attrib : locations)
+		{
+			const auto& info = REGS(ctx)->vertex_arrays_info[attrib.index];
+			const u32 offset_in_row = (info.offset() & 0x7fffffff) - base_offset;
+			row_end = std::max<u32>(row_end, offset_in_row + rsx::get_vertex_type_size_on_host(info.type(), info.size()));
+		}
+
+		const u32 extra_rows = utils::aligned_div(row_end - attribute_stride, u32{attribute_stride});
+
+		vertex_range = { _min_index, (_max_index - _min_index) + 1 + extra_rows };
 		return vertex_range;
 	}
 
