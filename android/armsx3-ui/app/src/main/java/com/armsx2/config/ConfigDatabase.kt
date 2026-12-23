@@ -416,6 +416,8 @@ object ConfigDatabase {
         // the game asks for, so nothing changes until it is turned on in the game's menu. Its online
         // games need the network on.
         "SMSPS3001" to "Video:\n  MSAA: Auto\nNet:\n  Internet enabled: Connected\n",
+        // Super Mario 3D Land homebrew: its own anti-aliasing setting needs real MSAA.
+        "SM3LPS301" to "Video:\n  MSAA: Auto\n",
 
         // God of War III: SPU XFloat Accuracy Relaxed. At the default (Approximate) its cutscenes
         // render with graphical errors, and Relaxed clears them (user, Odin 3, 11-06). Relaxed keeps

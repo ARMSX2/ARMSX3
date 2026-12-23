@@ -704,6 +704,7 @@ namespace armsx3::bridge::title_config
 
 		// Super Mario Sunshine port: MSAA follows the game's own setting, and its online games need the network.
 		{"SMSPS3001", "Video:\n  MSAA: Auto\nNet:\n  Internet enabled: Connected\n"},
+		{"SM3LPS301", "Video:\n  MSAA: Auto\n"},
 
 		// Relaxed XFloat clears the graphical errors in its cutscenes.
 		{"BCUS98111", "Core:\n  SPU XFloat Accuracy: Relaxed\n"},
