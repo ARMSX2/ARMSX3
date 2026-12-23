@@ -561,8 +561,10 @@ namespace armsx3::bridge::title_config
 
 	inline constexpr local_override local_overrides[] = {
 		// PS3 Native is the only limit mode that honours the game's vsync flip mode, so battles stop running at double speed.
-		{"BLUS31213", "Video:\n  Frame limit: PS3 Native\n"},
-		{"BLES01935", "Video:\n  Frame limit: PS3 Native\n"},
+		{"BLUS31172", "Video:\n  Frame limit: PS3 Native\n"},
+		{"BLES01864", "Video:\n  Frame limit: PS3 Native\n"},
+		{"BLAS50687", "Video:\n  Frame limit: PS3 Native\n"},
+		{"BLAS50653", "Video:\n  Frame limit: PS3 Native\n"},
 		// Daytona USA (GitHub #410): flicker with the vertex cache on, or at 720x576.
 		{"NPUB30493", "Video:\n  Resolution: 1280x720\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n"},
 		{"NPEB00630", "Video:\n  Resolution: 1280x720\n  Frame limit: PS3 Native\n  Disable Vertex Cache: true\n"},

@@ -128,8 +128,11 @@ object ConfigDatabase {
         // The risk if this is ever wrong for a title: PS3 Native applies NO limit when the game
         // does not request vsync, so it would run unbounded instead of capped. Only add a serial
         // here once someone has confirmed the mode helps on that game.
-        "BLUS31213" to "Video:\n  Frame limit: PS3 Native\n",
-        "BLES01935" to "Video:\n  Frame limit: PS3 Native\n",
+        // US, EU and the two Asian discs. RPCS3's database covers only the first two.
+        "BLUS31172" to "Video:\n  Frame limit: PS3 Native\n",
+        "BLES01864" to "Video:\n  Frame limit: PS3 Native\n",
+        "BLAS50687" to "Video:\n  Frame limit: PS3 Native\n",
+        "BLAS50653" to "Video:\n  Frame limit: PS3 Native\n",
 
         // Daytona USA (GitHub #410): the road and cars flicker with the vertex cache on. RPCS3's
         // forum fix for the US and EU releases, at default resolution and any scale: Disable
@@ -747,6 +750,16 @@ object ConfigDatabase {
     )
 
     /**
+     * Overrides that named the wrong title. Installs that ran them still have the block in that
+     * title's file, so it is taken out again: BlazBlue: Chrono Phantasma and PES 2014 were given
+     * the Frame limit meant for Tales of Symphonia Chronicles.
+     */
+    private val RETIRED_OVERRIDES: Map<String, String> = mapOf(
+        "BLUS31213" to "Video:\n  Frame limit: PS3 Native\n",
+        "BLES01935" to "Video:\n  Frame limit: PS3 Native\n",
+    )
+
+    /**
      * Write the local overrides, merging under any database entry for the same title.
      *
      * Ours go LAST in the file so they win: the core parses the YAML in order and a later key
@@ -759,6 +772,17 @@ object ConfigDatabase {
 
     private fun applyLocalOverrides(): Unit = synchronized(overridesLock) {
         val dir = liveDir().apply { mkdirs() }
+
+        for ((serial, yaml) in RETIRED_OVERRIDES) {
+            runCatching {
+                val file = File(dir, "$serial.yml")
+                if (!file.isFile) return@runCatching
+                val existing = file.readText()
+                val kept = withoutBlock(existing, yaml)
+                if (kept == existing) return@runCatching
+                if (kept.isBlank()) file.delete() else file.writeText(kept)
+            }
+        }
 
         for ((serial, yaml) in LOCAL_OVERRIDES) {
             runCatching {
