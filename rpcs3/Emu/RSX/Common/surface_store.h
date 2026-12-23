@@ -97,6 +97,31 @@ namespace rsx
 		}
 
 	private:
+		// True if surface still has a pending copy that starts at source, directly or through other surfaces
+		static bool has_pending_copy_from(surface_type surface, const void* source)
+		{
+			for (const auto& slice : surface->old_contents)
+			{
+				const auto parent = static_cast<surface_type>(slice.source);
+				if (parent == source || has_pending_copy_from(parent, source))
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		// Finish the pending copies of a surface that is about to become the source of target, if they lead back to target.
+		// Two surfaces waiting for each other would never resolve: their memory barriers would call one another forever.
+		static void break_inheritance_cycle(command_list_type cmd, surface_type source, surface_type target)
+		{
+			if (!source->old_contents.empty() && has_pending_copy_from(source, target)) [[unlikely]]
+			{
+				source->read_barrier(cmd);
+			}
+		}
+
 		surface_storage_type find_reusable_matching_surface(surface_type ref, u16 width, u16 height, surface_type excluded_surface)
 		{
 			const auto [new_w, new_h] = rsx::apply_resolution_scale<true>(
@@ -152,6 +177,9 @@ namespace rsx
 
 						// There is no need to erase due to the reinsertion below
 						sink = std::move(found->second);
+
+						// The surface being split may still wait for contents of the one that is reused here
+						break_inheritance_cycle(cmd, region.source, Traits::get(sink));
 					}
 					else
 					{
@@ -424,6 +452,8 @@ namespace rsx
 					this_address = surface->base_addr;
 					ensure(this_address);
 				}
+
+				break_inheritance_cycle(cmd, surface, new_surface);
 
 				if (new_surface->inherit_surface_contents(surface) == surface_inheritance_result::full &&
 					surface->memory_usage_flags == surface_usage_flags::storage &&
