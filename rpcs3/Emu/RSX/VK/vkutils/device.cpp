@@ -1858,8 +1858,22 @@ namespace vk
 
 		if (fs::file out{tmp_path, fs::rewrite})
 		{
-			written = out.write(&hdr, sizeof(hdr)) == sizeof(hdr) &&
-				(blob.empty() || out.write(blob.data(), blob.size()) == blob.size());
+			written = out.write(&hdr, sizeof(hdr)) == sizeof(hdr);
+
+			// In pieces, each on the disk before the next. The cache can be over 100 MB, and handed
+			// over in one go it kept every other save on a slow SD card waiting for seconds.
+			constexpr usz piece = 4ull << 20;
+
+			for (usz pos = 0; written && pos < blob.size(); pos += piece)
+			{
+				const usz count = std::min<usz>(piece, blob.size() - pos);
+				written = out.write(blob.data() + pos, count) == count;
+
+				if (written && pos + count < blob.size())
+				{
+					out.sync();
+				}
+			}
 
 			if (written)
 			{

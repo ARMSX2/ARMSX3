@@ -9033,6 +9033,7 @@ static void write_global_cfg_edits() {
 
   const std::string cfg_path = fs::get_config_dir(true) + "config.yml";
   const auto file_cfg = std::make_unique<cfg_root>();
+  std::string on_disk;
 
   // A missing or unparseable file starts over the way Emulator::Init would run without it.
   const auto from_init_defaults = [&] {
@@ -9043,8 +9044,9 @@ static void write_global_cfg_edits() {
 
   if (const fs::file file{cfg_path}) {
     file_cfg->from_default();
+    on_disk = file.to_string();
 
-    if (!file_cfg->from_string(file.to_string())) {
+    if (!file_cfg->from_string(on_disk)) {
       armsx3_android.error("settingsSet: %s does not parse, saving it afresh", cfg_path);
       from_init_defaults();
     }
@@ -9076,7 +9078,13 @@ static void write_global_cfg_edits() {
   }
 
   g_global_cfg_edits.clear();
-  Emulator::SaveSettingsFile(file_cfg->to_string(), "");
+
+  // The app pushes values the file already holds, some of them from the UI thread. A save waits
+  // for the storage, behind whatever else is being written there: a large driver cache going to a
+  // slow SD card held that thread for more than five seconds, and Android closed the app.
+  if (const std::string wanted = file_cfg->to_string(); wanted != on_disk) {
+    Emulator::SaveSettingsFile(wanted, "");
+  }
 
   // As SaveSettings did: RPCS3's home menu tells changed settings apart by comparing with it.
   g_backup_cfg.from_string(g_cfg.to_string());

@@ -128,7 +128,10 @@ object SecondScreen {
     }
 
     fun detach() {
-        runCatching { presentation?.dismiss() }
+        // No panel up, so nothing took the OSD away. Handing it back anyway saved the config on the
+        // UI thread at every pause, for everyone, second screen or not.
+        val panel = presentation ?: return
+        runCatching { panel.dismiss() }
         presentation = null
         // Hand the OSD back to the game screen the moment the panel is gone.
         applyOsdRouting()

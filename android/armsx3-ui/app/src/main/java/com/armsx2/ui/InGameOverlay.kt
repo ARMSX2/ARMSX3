@@ -218,6 +218,16 @@ object InGameOverlay {
 
     private fun applyOsdMode(mode: OsdMode) {
         osdMode.value = mode
+        // One save for the whole mode: Custom switches the overlay off and on again on its way.
+        runCatching { com.armsx3.core.ARMSX3.instance.settingsBeginBatch() }
+        try {
+            pushOsdMode(mode)
+        } finally {
+            runCatching { com.armsx3.core.ARMSX3.instance.settingsEndBatch() }
+        }
+    }
+
+    private fun pushOsdMode(mode: OsdMode) {
         // Every mode also drives the GPU pipeline-stats line (VSI/PSI) explicitly: it has its
         // own setter outside osdApplyFlags' 12 flags, so leaving it out is what let it survive
         // the old "off" toggle and stay on screen (Cotcho).
