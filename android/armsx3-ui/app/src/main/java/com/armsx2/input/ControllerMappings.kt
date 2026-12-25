@@ -331,6 +331,7 @@ object ControllerMappings {
 			// Keep the cache consistent with whichever tier was just written.
 			cachedFor = runtimeSerial()
 		}
+		fun forget() { cacheL = Float.NaN; cacheR = Float.NaN; cachedFor = "\u0000unset" }
 		fun reset(edit: android.content.SharedPreferences.Editor) {
 			edit.remove(baseKey).remove(key(true)).remove(key(false))
 			runtimeSerial()?.let { edit.remove(gameKey(it, key(true))).remove(gameKey(it, key(false))) }
@@ -1157,6 +1158,12 @@ object ControllerMappings {
             runtimeBindingsCache?.takeIf { it.serial == serial }
                 ?: buildRuntimeBindings(serial).also { runtimeBindingsCache = it }
         }
+    }
+
+    /** Controls were written to the preferences by something else (an import): read them again. */
+    fun onStoredElsewhere() {
+        for (p in listOf(prefStickSens, prefStickAccel, prefStickCurve, prefStickDz, prefStickOuter, prefStickAntiDz)) p.forget()
+        invalidateRuntimeCaches()
     }
 
     fun invalidateRuntimeCaches() {

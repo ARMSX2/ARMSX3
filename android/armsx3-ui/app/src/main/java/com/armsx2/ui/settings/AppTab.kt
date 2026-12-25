@@ -1685,6 +1685,7 @@ private fun BackupRestoreRows() {
 
     BackupActionRow("💾", "app.backup.export", "app.backup.export.desc", status, busy, doExport)
     BackupActionRow("📥", "app.backup.import", "app.backup.import.desc", "", busy, doImport)
+    GameSettingsTransferRows(busy)
 
     // Save-data import. Sits here rather than in a library screen because it is the same act as
     // Restore -- bringing files the app cannot otherwise receive into its own data folder.
@@ -1854,7 +1855,7 @@ private fun BackupRestoreRows() {
 }
 
 @Composable
-private fun BackupActionRow(
+internal fun BackupActionRow(
     emoji: String,
     labelKey: String,
     descKey: String,

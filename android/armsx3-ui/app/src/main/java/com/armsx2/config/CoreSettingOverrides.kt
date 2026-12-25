@@ -127,6 +127,21 @@ object CoreSettingOverrides {
         val paths = keys.flatMapTo(LinkedHashSet()) { read(it).keys }
         MainActivityRuntime.prefs.edit { keys.forEach { remove(it) } }
 
+        restoreDefaults(paths)
+    }
+
+    /** Every setting the core has, by path. Empty when the core is not loaded. */
+    fun knownPaths(): Set<String> = runCatching { coreDefaults().keys }.getOrDefault(emptySet())
+
+    /** [values] in place of everything recorded in a tier. A setting that is recorded no more goes
+     *  back to the core's default, as in [forgetAll]; the next launch writes what else applies. */
+    fun replace(scope: SettingsScope, serial: String?, values: Map<String, String>) {
+        val dropped = load(scope, serial).keys - values.keys
+        if (values.isEmpty()) clear(scope, serial) else write(keyFor(scope, serial), values)
+        if (dropped.isNotEmpty()) restoreDefaults(dropped)
+    }
+
+    private fun restoreDefaults(paths: Collection<String>) {
         val defaults = runCatching { coreDefaults() }.getOrDefault(emptyMap())
         if (defaults.isEmpty()) return
         runCatching { ARMSX3.instance.settingsBeginBatch() }

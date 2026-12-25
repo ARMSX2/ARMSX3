@@ -713,11 +713,17 @@ object XmbDialogs {
         dismissLabel: String,
         onConfirm: () -> Unit,
         onDismiss: () -> Unit,
+        alternative: Pair<String, () -> Unit>? = null,
     ) {
+        val answers = listOfNotNull(
+            XmbOption(confirmLabel, onConfirm),
+            alternative?.let { (label, onPick) -> XmbOption(label, onPick) },
+            XmbOption(dismissLabel, onDismiss),
+        )
         c.dialog = XmbController.Dialog(
             listOf(title, message).filter { it.isNotBlank() }.joinToString("\n"),
-            listOf(XmbOption(confirmLabel, onConfirm), XmbOption(dismissLabel, onDismiss)),
-            focus = 1,
+            answers,
+            focus = answers.lastIndex,
             onDismiss = onDismiss,
         )
         XmbSounds.play(XmbSounds.Sfx.OPTION)

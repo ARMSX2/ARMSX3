@@ -945,6 +945,12 @@ object ConfigDatabase {
         MainActivityRuntime.prefs.edit { putString(ignoreKey(serial), arr.toString()) }
     }
 
+    /** [paths] switched off for [serial], in place of the ones that were. */
+    fun replaceIgnored(serial: String, paths: Set<String>) {
+        if (paths.isEmpty()) return forgetTitle(serial)
+        MainActivityRuntime.prefs.edit { putString(ignoreKey(serial), org.json.JSONArray(paths).toString()) }
+    }
+
     private fun ignoreKey(serial: String) = "configDb.ignore.$serial"
 
     /** Forget the database keys switched off for [serial], for the Info tab's Delete ARMSX3 data.

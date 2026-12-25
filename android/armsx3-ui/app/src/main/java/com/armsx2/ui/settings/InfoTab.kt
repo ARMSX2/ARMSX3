@@ -73,22 +73,8 @@ fun InfoTab(game: GameInfo?) {
         value = com.armsx2.DiscIdentity.resolve(game.uri, serial)
     }
 
-    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null && serial != null) {
-            runCatching {
-                val json = ConfigStore.loadOverrides(serial)?.toString() ?: "{}"
-                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
-            }
-        }
-    }
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && serial != null) {
-            runCatching {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                if (!text.isNullOrBlank()) ConfigStore.saveOverrides(serial, JSONObject(text))
-            }
-        }
-    }
+    // The game's serial, or for one without it, its file name: what its settings are stored under.
+    val transfer = rememberGameSettingsTransfer(game.settingsKey)
 
     // Custom cover art — for serial-less / ELF / homebrew games the online repo
     // can't match. Writes into the shared covers/custom folder, so it shows on the
@@ -195,11 +181,11 @@ fun InfoTab(game: GameInfo?) {
                 clipboard,
             )
             InfoRow(str("info.path"), game.uri.toString(), clipboard)
-            if (serial != null) {
+            if (game.settingsKey != null) {
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val doExport = { exporter.launch("$serial-settings.json") }
-                    val doImport = { importer.launch(arrayOf("application/json", "*/*")) }
+                    val doExport = transfer.export
+                    val doImport = transfer.import
                     OutlinedButton(
                         onClick = doExport,
                         modifier = Modifier.controllerFocusable("info.exportSettings", onConfirm = doExport),

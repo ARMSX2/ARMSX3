@@ -324,6 +324,8 @@ dependencies {
     implementation(libs.streamWebrtc)
 
     testImplementation(libs.junit)
+    // The real org.json for unit tests: the one in the mockable android.jar only throws.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.compose.ui.tooling)

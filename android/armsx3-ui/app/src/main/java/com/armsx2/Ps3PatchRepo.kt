@@ -296,6 +296,10 @@ object Ps3PatchRepo {
         }
     }.getOrDefault(emptyList())
 
+    /** The patches the app switches on by itself in [serial], as hash to name. */
+    fun bundledFor(serial: String): Set<Pair<String, String>> =
+        BUNDLED.filter { it.serial == serial }.map { it.hash to it.name }.toSet()
+
     fun setEnabled(patch: Patch, serial: String, enabled: Boolean): Boolean =
         runCatching {
             ARMSX3.instance.patchSetEnabled(

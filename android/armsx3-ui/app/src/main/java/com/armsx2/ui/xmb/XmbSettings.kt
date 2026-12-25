@@ -250,7 +250,7 @@ private fun xmbSystemIcons(): (XmbNode) -> XmbIcon? {
         put(words, "app.language", "app.keyboard.systemIme")
         put(library, "app.library.search", "app.library.recents", "app.library.autoPlaylists", "games.overflow.gridNames",
             "app.library.coverSize", "app.library.opacity", "app.toolbarPosition", "app.shareInstalled", "app.clearCache")
-        put(saved, "app.backup.export", "app.backup.import", "app.savedata.import", "app.savedata.importFolder", "app.savedata.manage")
+        put(saved, "app.gameSettings.export", "app.gameSettings.import", "app.backup.export", "app.backup.import", "app.savedata.import", "app.savedata.importFolder", "app.savedata.manage")
         put(folder, "app.gameFolders")
         put(export, "app.frontendExport")
         put(update, "perf.configDb.label", "perf.configDb.apply", "perf.configDb.remove")

@@ -1086,6 +1086,26 @@ object ConfigStore {
         prefs.edit { putBoolean(KEY_CORE_FIELDS_TO_ALL_CORE, true) }
     }
 
+    /** A game's [overrides] without the settings that are All Core Settings' alone now, and those as
+     *  the edits they are there, as [moveCoreFieldsToAllCore] moves them. For an imported file. */
+    fun splitGameCore(overrides: JSONObject): Pair<JSONObject, Map<String, String>> {
+        val moved = movedJsonKeys()
+        val own = overrides.keys().asSequence().filter { it in moved }.toList()
+        if (own.isEmpty()) return overrides to emptyMap()
+        val kept = JSONObject(overrides.toString()).apply { own.forEach { remove(it) } }
+        val global = loadGlobal()
+        val inherited = Settings.merge(global, kept).coreWrites()
+        return kept to Settings.merge(global, overrides).coreWrites().filter { (path, value) -> inherited[path] != value }
+    }
+
+    /** [splitGameCore] for global settings. */
+    fun splitGlobalCore(settings: Settings): Pair<Settings, Map<String, String>> {
+        val stock = withCoreFieldsStock(settings)
+        if (stock == settings) return settings to emptyMap()
+        val stockWrites = stock.coreWrites()
+        return stock to settings.coreWrites().filter { (path, value) -> stockWrites[path] != value }
+    }
+
     /** Load the sparse per-game override blob, or null if there are none. */
     fun loadOverrides(serial: String): JSONObject? {
         val raw = MainActivityRuntime.prefs.getString(keyForGame(serial), null) ?: return null
