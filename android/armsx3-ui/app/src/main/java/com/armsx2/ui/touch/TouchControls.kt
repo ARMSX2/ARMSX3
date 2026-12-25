@@ -1320,7 +1320,7 @@ object TouchControls {
     private fun profilesDir(): File? = MainActivityRuntime.inputProfilesDir()
 
     private fun fileNameFor(name: String): String =
-        name.replace(Regex("[^A-Za-z0-9 _.-]"), "_") + PROFILE_FILE_SUFFIX
+        com.armsx2.input.ProfileFiles.nameFor(name, PROFILE_FILE_SUFFIX)
 
     /** Mirror the in-memory profiles to the portable folder: write each one and
      *  delete orphaned files (covers delete/rename). Best-effort. */
@@ -1331,7 +1331,9 @@ object TouchControls {
             for (p in profiles) want[fileNameFor(p.name)] = p
             for ((fn, p) in want) File(dir, fn).writeText(p.toJson().toString())
             dir.listFiles { f -> f.name.endsWith(PROFILE_FILE_SUFFIX) }?.forEach { f ->
-                if (f.name !in want) runCatching { f.delete() }
+                // A file that is no profile we can read is not ours to delete.
+                if (f.name !in want && runCatching { JSONObject(f.readText()).has("name") }.getOrDefault(false))
+                    runCatching { f.delete() }
             }
         }
     }

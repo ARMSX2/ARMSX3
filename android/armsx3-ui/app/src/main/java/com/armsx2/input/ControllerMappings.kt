@@ -854,7 +854,7 @@ object ControllerMappings {
             .getOrDefault(JSONObject())
 
     private fun padFileNameFor(name: String): String =
-        name.replace(Regex("[^A-Za-z0-9 _.-]"), "_") + PAD_PROFILE_FILE_SUFFIX
+        ProfileFiles.nameFor(name, PAD_PROFILE_FILE_SUFFIX)
 
     /** Mirror prefs to `<DataRoot>/inputprofiles/<name>.pad.json`, dropping orphans.
      *  Same portable-folder contract as the touch profiles, different suffix, so the
@@ -871,7 +871,9 @@ object ControllerMappings {
             }
             for ((fn, body) in want) File(dir, fn).writeText(body.toString())
             dir.listFiles { f -> f.name.endsWith(PAD_PROFILE_FILE_SUFFIX) }?.forEach { f ->
-                if (f.name !in want) runCatching { f.delete() }
+                // A file that is no profile we can read is not ours to delete.
+                if (f.name !in want && runCatching { JSONObject(f.readText()).has("name") }.getOrDefault(false))
+                    runCatching { f.delete() }
             }
         }
     }
