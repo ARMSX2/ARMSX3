@@ -376,6 +376,10 @@ object ConfigDatabase {
         "NPUB30828" to "Core:\n  SPU Block Size: Mega\n",
         "NPEB01054" to "Core:\n  SPU Block Size: Mega\n",
 
+        // Uncharted 3, the US PSN release: RPCS3's database has an entry for every other release of
+        // the game and none for this one. The same settings as theirs.
+        "NPUA80858" to "Core:\n  Accurate RSX reservation access: true\nVideo:\n  Handle RSX Memory Tiling: true\n  Read Color Buffers: true\n  Write Color Buffers: true\n  Write Depth Buffer: true\n  Accurate ZCULL stats: true\n  Relaxed ZCULL Sync: false\n",
+
         // Final Fantasy XIII: SPU Block Size Mega and Stub PPU Traps 20.
         //
         // Mega: see Naughty Bear above. Stub PPU Traps N makes a PPU trap skip N instructions and

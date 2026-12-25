@@ -681,6 +681,8 @@ namespace armsx3::bridge::title_config
 		{"NPUB30828", "Core:\n  SPU Block Size: Mega\n"},
 		{"NPEB01054", "Core:\n  SPU Block Size: Mega\n"},
 
+		// Uncharted 3, the US PSN release (missing from RPCS3's database).
+		{"NPUA80858", "Core:\n  Accurate RSX reservation access: true\nVideo:\n  Handle RSX Memory Tiling: true\n  Read Color Buffers: true\n  Write Color Buffers: true\n  Write Depth Buffer: true\n  Accurate ZCULL stats: true\n  Relaxed ZCULL Sync: false\n"},
 		// A PPU trap skips 20 instructions instead of stopping the game; MRTC00003 is the US disc's title ID.
 		{"MRTC00003", "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n"},
 		{"BLUS30416", "Core:\n  SPU Block Size: Mega\n  Stub PPU Traps: 20\n"},
