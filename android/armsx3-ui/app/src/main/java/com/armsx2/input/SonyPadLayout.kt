@@ -37,6 +37,9 @@ import kotlin.math.abs
  *    with no DualSense file). Recognised on connection by RX/RY with no trigger axes and no
  *    Button C / Z. Triangle and Square swapped, the triggers on Z/RZ, the right stick on RX/RY.
  *
+ * An Xbox clone Android has no layout file for gets the same treatment for its axes alone
+ * ([Layout.XPAD_GENERIC_FILE], see [isXpadClone]); its buttons already arrive in the right places.
+ *
  * Buttons are put back by SCAN code, the raw Linux code no layout file rewrites, and the axes by
  * moving their values to where a standard pad has them. MainActivityRuntime does both once, at
  * the top of its key and motion dispatch, so binding, menus, hotkeys and gameplay all see one
@@ -46,7 +49,7 @@ import kotlin.math.abs
 object SonyPadLayout {
     private const val TAG = "SonyPadLayout"
 
-    enum class Layout { HID_ORDER, HID_ORDER_SONY_FILE, SONY_DRIVER_GENERIC_FILE }
+    enum class Layout { HID_ORDER, HID_ORDER_SONY_FILE, SONY_DRIVER_GENERIC_FILE, XPAD_GENERIC_FILE }
 
     private const val SONY = 0x054C
     private val DUALSENSE = setOf(0x0CE6, 0x0DF2) // DualSense, DualSense Edge
@@ -146,12 +149,32 @@ object SonyPadLayout {
         val family = dev.vendorId == SONY &&
             (dev.productId in DUALSENSE || dev.productId in DUALSHOCK4) &&
             (dev.supportsSource(InputDevice.SOURCE_GAMEPAD) || dev.supportsSource(InputDevice.SOURCE_JOYSTICK))
-        if (!family) return NONE
+        if (!family) {
+            val joystick = dev.vendorId != SONY && dev.supportsSource(InputDevice.SOURCE_JOYSTICK)
+            if (!joystick || !isXpadClone { dev.getMotionRange(it)?.flat }) return NONE
+            return Entry(Layout.XPAD_GENERIC_FILE, false, false, rangesOf(dev))
+        }
         val layout = layoutOf(dev)
         val suspect = layout == null && dev.productId in DUALSENSE &&
             dev.getMotionRange(MotionEvent.AXIS_LTRIGGER) != null && dev.getMotionRange(MotionEvent.AXIS_RTRIGGER) != null &&
             dev.getMotionRange(MotionEvent.AXIS_RX) == null && genericDriver(dev)
         return Entry(layout, true, suspect, rangesOf(dev))
+    }
+
+    /**
+     * Whether Linux's Xbox driver runs this pad under Android's generic layout file: the right stick
+     * is then on RX/RY and the triggers on Z/RZ, spread over -1..1 like a stick. [flat] gives an
+     * axis's dead zone, null when the pad has no such axis.
+     *
+     * Many ordinary pads have the same axes the other way round, and the dead zones tell them apart.
+     * The Xbox driver declares one for the sticks and none for the triggers; the generic HID driver
+     * declares the same for every axis. A pad with a layout file of its own has trigger axes.
+     */
+    internal fun isXpadClone(flat: (Int) -> Float?): Boolean {
+        if (flat(MotionEvent.AXIS_LTRIGGER) != null || flat(MotionEvent.AXIS_RTRIGGER) != null) return false
+        val sticks = intArrayOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_RX, MotionEvent.AXIS_RY)
+        return sticks.all { (flat(it) ?: 0f) > 0f } &&
+            flat(MotionEvent.AXIS_Z) == 0f && flat(MotionEvent.AXIS_RZ) == 0f
     }
 
     private fun layoutOf(dev: InputDevice): Layout? {
@@ -330,6 +353,7 @@ object SonyPadLayout {
                 BTN_WEST -> KeyEvent.KEYCODE_BUTTON_X // Square
                 else -> null
             }
+            Layout.XPAD_GENERIC_FILE -> null
         }
     }
 
@@ -432,7 +456,7 @@ object SonyPadLayout {
                 c.setAxisValue(MotionEvent.AXIS_Z, rightX)
                 c.setAxisValue(MotionEvent.AXIS_RZ, rightY)
             }
-            Layout.SONY_DRIVER_GENERIC_FILE -> {
+            Layout.SONY_DRIVER_GENERIC_FILE, Layout.XPAD_GENERIC_FILE -> {
                 val rightX = e.stick(MotionEvent.AXIS_RX, c)
                 val rightY = e.stick(MotionEvent.AXIS_RY, c)
                 c.setAxisValue(MotionEvent.AXIS_LTRIGGER, e.trigger(MotionEvent.AXIS_Z, c))
