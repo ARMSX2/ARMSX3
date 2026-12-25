@@ -1,6 +1,6 @@
 // Two Earths meet and end each other. Ours lies in the dark with its cities lit; then both fall
 // toward each other, faster and faster, and do not stop when they touch: they plough on into one
-// another, bulging, a wave running through the ground, and the crust of both breaks as the crush
+// another, and the crust of both breaks as the crush
 // reaches it, first in plates, then in thousands of tumbling pieces (earths_mesh). The molten rock
 // beneath burns down to the two cores, the cores meet in a golden flash, and everything is drawn
 // into it as it fades to nothing but the stars.
@@ -153,6 +153,7 @@ float viewZ(float d) { return 2.0 * ZF * ZN / (ZF + ZN - (d * 2.0 - 1.0) * (ZF -
 //--main--
 
 uniform sampler2D uMesh, uMeshDepth, uMoon, uMap, uNight, uClouds;
+uniform sampler2D uMapNear, uNightNear, uMapMid, uNightMid, uMoonNear; // the parts seen up close, sharper
 
 // How much the fire lights what stands round the camera
 float firelight() {
@@ -163,154 +164,101 @@ float firelight() {
 
 // ---- the other world, from the ground: a planet at its true size, coming down on us ----
 // Far off it is a disc over the city. Near, its curve falls away past the horizon on every side,
-// so it is the whole sky: its land hanging overhead, upside down, mountains toward us.
+// so it is the whole sky: Europe hanging overhead, upside down, from NASA's own pictures of it.
 
 // how far off its ground is (planets are radius 1), and how far its near edge stands over ours
 float skyGap() {
     float T = now(), x = max(TOUCH - T, 0.0) / TOUCH;
-    return 0.036 + 5.4 * pow(x, 2.25) - 0.016 * (1.0 - exp(-max(T - TOUCH, 0.0) * 0.9));
+    return 0.040 + 5.4 * pow(x, 2.25) - 0.018 * (1.0 - exp(-max(T - TOUCH, 0.0) * 0.9));
 }
 float skyEdge() { float x = max(TOUCH - now(), 0.0) / TOUCH; return radians(0.7 + 15.0 * pow(x, 1.15)); }
 float covered() { return 1.0 - smoothstep(0.06, 0.75, skyGap()); } // how much of the sky it has taken
 
-const float PEAK = 0.0125; // its highest mountains, taller than life so they read
-const vec2 SPOT = vec2(0.755, 0.185); // latitude and longitude over our heads: the Alps, Italy below
-
-vec3 earthMap(sampler2D s, vec3 q, vec2 size) {
-    vec2 uv = vec2(0.5 - atan(q.z, q.x) / (2.0 * PI), 0.5 - asin(clamp(q.y, -1.0, 1.0)) / PI) * size - 0.5;
-    vec2 i = floor(uv), f = uv - i, f2 = f * f, f3 = f2 * f;
-    vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
-    vec2 a = w0 + w1, b = w2 + w3, p = (i - 0.5 + w1 / a) / size, n = (i + 1.5 + w3 / b) / size;
-    return (textureLod(s, p, 0.0).rgb * a.x + textureLod(s, vec2(n.x, p.y), 0.0).rgb * b.x) * a.y
-         + (textureLod(s, vec2(p.x, n.y), 0.0).rgb * a.x + textureLod(s, n, 0.0).rgb * b.x) * b.y;
-}
 vec3 lin(vec3 c) { return c * c * (0.3 + 0.7 * c); }
-// its coasts run finer than the map can say
-vec3 ragged(vec3 q, float fine) { return normalize(q + (noise4(q * 60.0).xyz - 0.5) * 0.009 + (noise4(q * 210.0).xyz - 0.5) * 0.0035 * fine); }
-float landAt(vec3 alb) { return 1.0 - smoothstep(0.015, 0.055, alb.b - alb.r * 0.95); }
-float landOf(vec3 q) {
-    vec2 uv = vec2(0.5 - atan(q.z, q.x) / (2.0 * PI), 0.5 - asin(clamp(q.y, -1.0, 1.0)) / PI);
-    return landAt(lin(textureLod(uMap, uv, 0.0).rgb));
-}
-// Mountains: ridges, high in some places and only hills in others
-float peaks(vec3 q, int oct) {
-    vec3 p = q * 19.0;
-    p += (noise4(q * 11.0).xyz - 0.5) * 0.9;
-    float s = 0.0, a = 0.55, w = 1.0;
-    for (int i = 0; i < oct; i++) {
-        float r = 1.0 - abs(noise(p) * 2.0 - 1.0);
-        r *= r;
-        s += a * r * w;
-        w = clamp(r * 1.5, 0.0, 1.0);
-        p = OCT * p + vec3(4.4, 2.2, 6.6);
-        a *= 0.46;
-    }
-    return s * (0.22 + 0.78 * smoothstep(0.40, 0.66, noise(q * 7.0 + 3.0)));
+// latitude and longitude, in degrees, north and east
+vec2 latLon(vec3 q) { return degrees(vec2(asin(clamp(q.y, -1.0, 1.0)), -atan(q.z, q.x))); }
+vec2 globeUv(vec2 ll) { return vec2(0.5 + ll.y / 360.0, 0.5 - ll.x / 180.0); }
+// inside the close pictures' own area, fading at its border
+float inside(vec2 uv, float soft) { vec2 e = min(uv, 1.0 - uv); return smoothstep(0.0, soft, min(e.x, e.y)); }
+
+float cloudAt(vec3 q, float big, float near) {
+    vec3 u = q * 88.0;
+    u += (noise4(u * 0.45).xyz - 0.5) * 1.5;
+    float n = fbm(u) + 0.16 * (fbm3(q * 1700.0) - 0.5) * near;
+    return smoothstep(0.0, 0.17, n - 0.665 + 0.30 * big);
 }
 
-// Colour, and how solid (1 on it)
-vec4 otherWorld(vec3 d, float px) {
+// Colour, and how solid (1 on it). dx, dy: how the view changes to the next pixel over and up
+vec4 otherWorld(vec3 d, vec3 dx, vec3 dy, float px) {
     float T = now(), sd = sideOf(), gap = skyGap(), R = 1.0 + gap;
     vec3 N = standUp(), f = normalize(vec3(1.0, 0.0, 0.0) - N * N.x), s = cross(f, N);
-    vec3 r = vec3(dot(d, f), dot(d, N), dot(d, s)); // the way we look: ahead, up, aside
+    mat3 G = transpose(mat3(f, N, s));
+    vec3 r = G * d; // the way we look: ahead, up, aside
     float el = asin(1.0 / R) + skyEdge(), ce = cos(el), se = sin(el);
     vec3 dir = vec3(ce, se, 0.0), o = -dir * R; // from its middle to us
-    float b = dot(o, r), cc = dot(o, o), miss = cc - b * b, near = covered();
-    // the Sun is under our own horizon: it lights the side of the other that faces us, aslant
-    vec3 L = normalize(vec3(-0.30, -0.42, 0.86 * sd));
+    float b = dot(o, r), miss = dot(o, o) - b * b, near = covered();
     if (b > 0.0) return vec4(0.0);
+    // the Sun is under our own horizon: it lights the side of the other that faces us, aslant,
+    // and less of it gets between the two as they close
+    vec3 L = normalize(vec3(-0.30, -0.50, 0.81 * sd));
+    float day = mix(0.62, 1.0, smoothstep(0.03, 0.55, gap));
     float limb = sqrt(miss) - 1.0;
-    vec3 air = vec3(0.28, 0.55, 1.0) * exp(-max(limb, 0.0) / 0.016) * 0.5 * smoothstep(-0.5, 0.5, dot(normalize(o - r * b), L));
-    float top = 1.0 + PEAK * near;
-    if (miss > top * top) return vec4(air, 0.0);
+    vec3 air = vec3(0.28, 0.55, 1.0) * exp(-max(limb, 0.0) / 0.011) * 0.5 * smoothstep(-0.5, 0.5, dot(normalize(o - r * b), L)) * mix(1.0, 0.6, near);
+    if (miss > 1.0) return vec4(air, 0.0);
+
     // our place in its own frame: what hangs overhead drifts slowly past
-    float lat = SPOT.x + 0.0016 * uTime, lon = SPOT.y - 0.0024 * uTime * sd;
+    float lat = radians(44.6 + 0.045 * uTime), lon = radians(11.5 - 0.075 * uTime * sd);
     vec3 spot = vec3(cos(lat) * cos(lon), sin(lat), -cos(lat) * sin(lon)), A = normalize(vec3(0.0, 1.0, 0.0) - spot * spot.y), B = cross(spot, A);
-    vec3 e1 = -dir, e2 = vec3(se, -ce, 0.0);
-    mat3 M = mat3(spot, A, B) * transpose(mat3(e1, e2, vec3(0.0, 0.0, 1.0)));
-    vec3 oq = M * o, rq = M * r;
-
-    float t = -b - sqrt(max(top * top - miss, 0.0)), tEnd = miss < 1.0 ? -b - sqrt(1.0 - miss) : -b + sqrt(max(top * top - miss, 0.0));
-    bool hit = miss < 1.0;
-    if (near > 0.02) {
-        // down through its mountains
-        float st = (tEnd - t) / 34.0, was = t, hw = 1.0;
-        t += st * dither() * 0.9;
-        for (int i = 0; i < 35; i++) {
-            if (t > tEnd) { t = tEnd; break; }
-            vec3 p = oq + rq * t;
-            float h = length(p) - 1.0;
-            vec3 q = p / (1.0 + h);
-            float dh = h - PEAK * near * peaks(q, 3) * landOf(q);
-            if (dh < 0.0) {
-                // closer in on where it went through, or the steps show as lines
-                float lo = was, hi = t;
-                for (int k = 0; k < 5; k++) {
-                    t = 0.5 * (lo + hi);
-                    p = oq + rq * t; h = length(p) - 1.0; q = p / (1.0 + h);
-                    if (h < PEAK * near * peaks(q, 3) * landOf(q)) hi = t; else lo = t;
-                }
-                hit = true;
-                break;
-            }
-            was = t; hw = dh; t += st;
-        }
-    } else t = tEnd;
-    if (!hit) return vec4(air, 0.0);
-
-    vec3 p = oq + rq * t, q = normalize(p), qr = ragged(q, near);
-    vec3 alb = lin(earthMap(uMap, qr, vec2(textureSize(uMap, 0))));
-    float land = landAt(alb), step_ = max(t * px * 1.2, 0.0015);
-    vec3 nq = q;
-    vec3 t1 = normalize(cross(q, vec3(0.31, 0.95, 0.1))), t2 = cross(q, t1);
-    float h0 = peaks(q, 6);
-    if (near > 0.02) {
-        float rise = PEAK * near * land;
-        nq = normalize(q - (t1 * (peaks(q + t1 * step_, 6) - h0) + t2 * (peaks(q + t2 * step_, 6) - h0)) * rise / step_ * 1.25);
+    mat3 M = mat3(spot, A, B) * transpose(mat3(-dir, vec3(se, -ce, 0.0), vec3(0.0, 0.0, 1.0)));
+    float t = -b - sqrt(1.0 - miss);
+    vec3 n = o + r * t, q = M * n;
+    // where the next pixels land on it, for its pictures to be filtered by, right to the edge
+    float mu = max(dot(n, -r), 0.02);
+    vec3 rx = G * dx, ry = G * dy;
+    vec3 qx = normalize(q + M * (rx + r * dot(rx, n) / mu) * t), qy = normalize(q + M * (ry + r * dot(ry, n) / mu) * t);
+    vec2 ll = latLon(q), lx = latLon(qx) - ll, ly = latLon(qy) - ll;
+    vec2 g = globeUv(ll), gx = globeUv(lx) - 0.5, gy = globeUv(ly) - 0.5;
+    vec2 u = vec2(ll.y / 32.0, (56.0 - ll.x) / 24.0), ux = vec2(lx.y / 32.0, -lx.x / 24.0), uy = vec2(ly.y / 32.0, -ly.x / 24.0);
+    float in_ = inside(u, 0.10);
+    vec3 alb = lin(textureGrad(uMap, g, gx, gy).rgb), night = lin(textureGrad(uNight, g, gx, gy).rgb);
+    vec2 uc = clamp(u, 0.0, 1.0), v = vec2((ll.y + 40.0) / 104.0, (72.0 - ll.x) / 56.0), vx = vec2(lx.y / 104.0, -lx.x / 56.0), vy = vec2(ly.y / 104.0, -ly.x / 56.0);
+    float mid_ = inside(v, 0.08);
+    v = clamp(v, 0.0, 1.0);
+    alb = mix(alb, lin(textureGrad(uMapMid, v, vx, vy).rgb) * 1.55, mid_);
+    night = mix(night, max(lin(textureGrad(uNightMid, v, vx, vy).rgb) - 0.012, 0.0) * 1.5, mid_);
+    if (in_ > 0.0) {
+        alb = mix(alb, lin(textureGrad(uMapNear, uc, ux, uy).rgb) * 1.55, in_);
+        night = mix(night, max(lin(textureGrad(uNightNear, uc, ux, uy).rgb) - 0.012, 0.0) * 1.5, in_);
     }
-    vec3 n = transpose(M) * nq;
-    float wide = fbm3(q * 130.0), small = fbm3(q * 520.0);
-    // land by its height and slope: fields and woods, bare rock, snow
-    float steep = 1.0 - dot(nq, q), high = h0 * near;
-    vec3 ground = alb * (0.62 + 0.76 * mix(0.5, wide, near));
-    ground = mix(ground, vec3(dot(ground, vec3(0.3, 0.5, 0.2))), 0.30 * near);
-    ground = mix(ground, ground * mix(vec3(0.62, 0.78, 0.55), vec3(1.25, 1.12, 0.85), smoothstep(0.40, 0.62, small)), 0.75 * near);
-    ground = mix(ground, vec3(0.115, 0.098, 0.082) * (0.6 + 0.8 * small), smoothstep(0.10, 0.34, steep) * near);
-    ground = mix(ground, vec3(0.40, 0.43, 0.48), smoothstep(0.66, 0.82, high + 0.22 * (wide - 0.5)) * (1.0 - smoothstep(0.22, 0.50, steep)) * near);
-    vec3 sea = mix(alb, vec3(0.010, 0.030, 0.055), 0.6 * near);
-    vec3 surf = mix(sea, ground, land);
-    float ndl = dot(n, L), sun = max(ndl, 0.0) * smoothstep(-0.05, 0.10, dot(transpose(M) * q, L));
+    float water = smoothstep(0.02, 0.07, alb.b - alb.r * 1.25);
+    alb = mix(alb, vec3(0.012, 0.036, 0.070) + alb * vec3(0.10, 0.22, 0.30), water);
+
+    vec3 Lq = M * L;
+    float ndl = dot(n, L), sun = max(ndl, 0.0) * smoothstep(-0.05, 0.10, ndl) * day;
+    float big = textureGrad(uClouds, g, gx, gy).r;
+    float cl = cloudAt(q, big, near), shade = cloudAt(normalize(q + Lq * 0.0045), big, 0.0);
     float red = 1.0 - smoothstep(2.0, 6.5, apart()), lit = smoothstep(TOUCH - 0.2, TOUCH + 1.6, T);
-    vec3 pl = o + r * t; // where that is, for the fire coming from ahead
-    float ahead = exp(-max(1.4 - t, 0.0) * 1.2);
-    vec3 fromFire = normalize(vec3(1.0, -0.35, 0.0));
-    vec3 light = vec3(1.0, 0.90, 0.76) * sun * mix(0.85, 0.80, near) + mix(vec3(0.05, 0.07, 0.12), vec3(0.20, 0.085, 0.07), red) * near * 0.8
-               + vec3(1.0, 0.40, 0.12) * lit * (max(dot(n, fromFire), 0.0) * 1.3 + 0.15) * ahead * 1.6;
-    vec3 col = surf * light;
-    vec3 hv = normalize(L - r);
-    col += vec3(1.0, 0.85, 0.65) * (1.0 - land) * pow(max(dot(normalize(transpose(M) * normalize(q + (noise4(q * 900.0).xyz - 0.5) * 0.10 * near)), hv), 0.0), 26.0) * 0.07;
-    // its clouds: over it from afar, in torn scraps between us once it is close
-    float cl = smoothstep(0.10, 0.85, earthMap(uClouds, normalize(q + (noise4(q * 34.0).xyz - 0.5) * 0.02), vec2(textureSize(uClouds, 0))).r * (0.55 + 0.9 * fbm(q * 42.0)));
-    cl *= mix(1.0, 0.35, near);
-    col = mix(col * (1.0 - 0.3 * cl), vec3(0.52, 0.53, 0.56) * (light * 0.8 + 0.01), cl * 0.9);
-    // its cities, lit where the Sun is off them: streets of them, up there
-    vec3 nt = lin(earthMap(uNight, qr, vec2(textureSize(uNight, 0))));
-    vec3 g = q * 3800.0 + 4096.0, r3 = hash3(g), to = fract(g) - 0.3 - 0.4 * hash3(g + 77.0);
-    float spark = mix(1.0, step(0.45, r3.x) * (0.3 + 5.0 * r3.y * r3.y) * exp(-dot(to, to) * 11.0) * 3.4, near * (1.0 - smoothstep(0.12, 0.45, t)));
-    col += nt * vec3(1.0, 0.70, 0.38) * spark * (1.0 - 0.75 * smoothstep(0.0, 0.35, sun)) * (1.0 - cl) * 1.9 * (1.0 - smoothstep(TOUCH + 0.6, TOUCH + 1.6, T));
+    float ahead = exp(-max(1.0 - t, 0.0) * 1.4);
+    vec3 amb = mix(vec3(0.035, 0.050, 0.085), vec3(0.10, 0.060, 0.065), red) * mix(0.3, 1.0, near);
+    vec3 burn = vec3(1.0, 0.42, 0.13) * lit * (0.10 + 0.5 * max(n.x * 1.0, 0.0) + 0.35 * ahead);
+    vec3 light = vec3(1.0, 0.94, 0.85) * sun * 2.9;
+    vec3 col = alb * (light * (1.0 - 0.60 * shade * (1.0 - cl)) + amb + burn);
+    col += vec3(1.0, 0.88, 0.70) * water * pow(max(dot(n, normalize(L - r)), 0.0), 34.0) * 0.10 * day;
+    // its cities, brighter as the light between the two goes
+    col += night * vec3(1.0, 0.66, 0.32) * (1.0 - 0.75 * smoothstep(0.05, 0.45, sun)) * 0.62 * near * (1.0 - smoothstep(TOUCH + 0.6, TOUCH + 1.6, T));
+    col = mix(col, vec3(0.62, 0.64, 0.68) * (light * 0.34 + amb + burn), cl * 0.88);
     // the ground up there splitting as they meet
     float open_ = smoothstep(TOUCH - 0.4, TOUCH + 1.8, T);
     if (open_ > 0.0) {
-        vec3 w = q * 27.0 + (fbm4(q * 31.0).xyz - 0.5) * 1.5;
+        vec3 w = q * 38.0 + (fbm4(q * 44.0).xyz - 0.5) * 1.6;
         float rg = ridge(w), c1 = pow(rg, 46.0) + 0.7 * pow(ridge(w * 2.7 + 5.0), 34.0) * smoothstep(0.55, 0.92, rg) + 0.10 * pow(rg, 7.0);
         col += fire(min(c1 * open_ * 1.1, 0.95)) * 1.1;
     }
-    // the air of both between: it goes to a glow where the two horizons close together
-    float deep = (1.0 - exp(-max(t - gap * 0.6, 0.0) * 2.4)) * near;
-    vec3 mist = mix(vec3(0.11, 0.11, 0.15), vec3(0.24, 0.085, 0.055), red) + vec3(1.0, 0.42, 0.12) * lit * 0.45;
-    col = mix(col, mist, deep * 0.80);
-    float slant = pow(1.0 - max(dot(transpose(M) * q, -r), 0.0), 3.0);
-    col += vec3(0.28, 0.55, 1.0) * slant * 0.22 * (1.0 - near) * smoothstep(-0.25, 0.4, dot(transpose(M) * q, L));
+    // the air of both between us: thin and blue, whiter where the two horizons close together
+    float deep = 1.0 - exp(-t * 1.5 * near), slant = pow(1.0 - mu, 4.0);
+    vec3 mist = mix(vec3(0.085, 0.140, 0.250), vec3(0.17, 0.115, 0.145), red * 0.7) * mix(0.75, 1.1, day) + vec3(1.0, 0.42, 0.12) * lit * 0.32;
+    col = mix(col, mist, deep * 0.85);
+    col += vec3(0.28, 0.55, 1.0) * slant * 0.22 * smoothstep(-0.25, 0.4, ndl) * (1.0 - 0.7 * near);
     return vec4(col, 1.0);
 }
 
@@ -459,56 +407,28 @@ void fromGround(vec3 eye, vec3 d, float px, float solid, inout vec3 col, inout f
     if (past) { col = mix(col, F.rgb, F.a); sky *= 1.0 - F.a; }
 }
 
-// ---- the Moon view: low over its real map, as the Apollo crews saw the Earth come up ----
+// ---- the Moon view: low over its real ground, as the Apollo crews saw the Earth come up ----
 
-// Soft old craters, the few young ones bright. x height, y how bright
-vec2 craters(vec3 q) {
-    vec2 o = vec2(0.0);
-    float k = 16.0, w = 0.0052;
-    for (int i = 0; i < 4; i++) {
-        vec3 p = q * k + float(i) * 3.7, c = floor(p), r = hash3(c + float(i) * 57.0), r2 = hash3(c + float(i) * 57.0 + 900.0);
-        float rad = 0.09 + 0.17 * r.x * r.x, x = length(p - c - 0.40 - 0.20 * r2) / rad, y = min(x, 1.0);
-        float here = step(0.45, r.y);
-        o.x += w * here * rad * 2.6 * (-(1.0 - y * y) * (1.0 - y * y) + 0.30 * exp(-(x - 1.0) * (x - 1.0) * 14.0));
-        o.y += here * step(0.86, r.z) * exp(-x * x * 0.9);
-        k *= 2.45; w /= 2.35;
-    }
-    return o;
-}
-// The map between its own pixels, as a smooth curve
-float moonMap(vec3 q) {
-    vec2 size = vec2(2048.0, 1024.0), uv = vec2(0.5 - atan(q.z, q.x) / (2.0 * PI), 0.5 - asin(clamp(q.y, -1.0, 1.0)) / PI) * size - 0.5;
-    vec2 i = floor(uv), f = uv - i, f2 = f * f, f3 = f2 * f;
-    vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
-    vec2 a = w0 + w1, b = w2 + w3, p = (i - 0.5 + w1 / a) / size, n = (i + 1.5 + w3 / b) / size;
-    return (textureLod(uMoon, p, 0.0).g * a.x + textureLod(uMoon, vec2(n.x, p.y), 0.0).g * b.x) * a.y
-         + (textureLod(uMoon, vec2(p.x, n.y), 0.0).g * a.x + textureLod(uMoon, n, 0.0).g * b.x) * b.y;
-}
-float moonGround(vec3 q) { return moonMap(q) * 0.020 + craters(q).x + 0.0030 * fbm(q * 34.0) + 0.006 * fbm3(q * 7.0); }
-
-void fromMoon(vec3 eye, vec3 d, float px, inout vec3 col, inout float sky) {
+void fromMoon(vec3 eye, vec3 d, vec3 dx, vec3 dy, float px, inout vec3 col, inout float sky) {
     vec3 U = moonUp(eye), o = U * MOON_H, F = normalize(contact() - eye), S = normalize(cross(F, U)), Fh = cross(U, S);
     float r2 = moonEdge(d, U, S, Fh), b = dot(o, d), disc = b * b - dot(o, o) + r2;
     if (b > 0.0 || disc < 0.0) return;
     float t = -b - sqrt(disc);
     vec3 n = normalize(o + d * t);
-    // carried along over the equator
-    float a = -uTime * 0.0045, u = dot(n, U), h = dot(n, Fh), lon = fract(uSeed * 0.29) * 2.4 - 1.2;
-    float a2 = a + lon, ca = cos(a2), sa = sin(a2);
-    vec3 q = vec3(ca * u - sa * h, dot(n, S), sa * u + ca * h);
-    vec3 tS = S, tF = normalize(cross(S, n));
-    vec3 qF = vec3(-sa * dot(tF, Fh) + ca * dot(tF, U), dot(tF, S), sa * dot(tF, U) + ca * dot(tF, Fh));
-    float st = max(0.0011, t * px * 1.6), g0 = moonGround(q);
-    float gS = (moonGround(q + vec3(0.0, st, 0.0)) - g0) / st, gF = (moonGround(q + qF * st) - g0) / st;
-    // slopes finer than a pixel at the grazing edge flatten out
-    float calm = 1.0 / (1.0 + t * px * 900.0);
-    vec3 m = normalize(n - (tS * gS + tF * gF) * 1.5 * calm);
-    float map = moonMap(q), young = craters(q).y;
-    float alb = min(mix(0.17, map * map * 0.62, 0.75), 0.19 + 0.07 * map) * (0.82 + 0.36 * fbm3(q * 75.0)) + 0.075 * young;
-    vec3 L = sunDir(), fd = normalize(F + U * 0.25);
-    float mu0 = max(dot(m, L), 0.0);
-    vec3 g = vec3(1.06, 0.97, 0.83) * alb * (mu0 * 0.80 + 0.012);
-    g += vec3(1.0, 0.46, 0.15) * alb * firelight() * max(dot(m, fd) + 0.15, 0.0) * 0.36;
+    // carried slowly west along the equator, over the ground the orbiter's pictures show
+    float a = -radians(28.0 - 0.055 * uTime), ca = cos(a), sa = sin(a);
+    mat3 M = mat3(ca, 0.0, sa, 0.0, 1.0, 0.0, -sa, 0.0, ca) * transpose(mat3(U, S, Fh));
+    float mu = max(dot(n, -d), 0.02);
+    vec3 q = M * n, qx = normalize(q + M * (dx + d * dot(dx, n) / mu) * t), qy = normalize(q + M * (dy + d * dot(dy, n) / mu) * t);
+    vec2 ll = latLon(q), lx = latLon(qx) - ll, ly = latLon(qy) - ll;
+    vec2 u = vec2(ll.y / 30.0, (15.0 - ll.x) / 30.0), ux = vec2(lx.y, -lx.x) / 30.0, uy = vec2(ly.y, -ly.x) / 30.0;
+    float in_ = inside(u, 0.03);
+    float far = textureGrad(uMoon, globeUv(ll), globeUv(lx) - 0.5, globeUv(ly) - 0.5).g * 0.62;
+    float l = mix(far, textureGrad(uMoonNear, clamp(u, 0.0, 1.0), ux, uy).g, in_);
+    // its own light and shadow are in the pictures: the Sun low in the east
+    float alb = 0.85 * pow(l, 1.75);
+    vec3 g = vec3(1.06, 0.98, 0.86) * alb * (0.80 + 0.35 * max(dot(n, sunDir()), 0.0));
+    g += vec3(1.0, 0.50, 0.19) * alb * firelight() * max(dot(n, normalize(F + U * 0.25)) + 0.35, 0.0) * 0.55;
     float edge = smoothstep(0.0, px * 2.0, sqrt(disc) * 0.25);
     col = mix(col, g, edge);
     sky *= 1.0 - edge;
@@ -565,7 +485,7 @@ vec2 burning(vec3 p, float R, float churn) {
 
 void main() {
     Cam c = getCam();
-    vec3 d = camRay(c), eye = c.eye;
+    vec3 d = camRay(c), eye = c.eye, dx = dFdx(d), dy = dFdy(d);
     float px = pixelAngle(c), T = now(), D = apart(), beat = uLevel;
     vec3 C = contact(), L = sunDir(), o = eye - C;
     float off = length(cross(d, o));
@@ -668,11 +588,11 @@ void main() {
         col += vec3(1.0, 0.80, 0.42) * spark * spark * (0.0008 / (dot(at, at) + 0.0005) + 0.5 * exp(-abs(at.y) / 0.004 - abs(at.x) / (0.35 * spark + 0.01)));
     }
     if (vw == 1) {
-        vec4 w = dot(d, standUp()) > -0.01 ? otherWorld(d, px) : vec4(0.0);
+        vec4 w = dot(d, standUp()) > -0.01 ? otherWorld(d, dx, dy, px) : vec4(0.0);
         if (w.a > 0.5) { col = w.rgb; sky = 0.0; solid = 1.0; } else col += w.rgb;
     }
     if (vw == 1) fromGround(eye, d, px, solid, col, sky);
-    if (vw == 2) fromMoon(eye, d, px, col, sky);
+    if (vw == 2) fromMoon(eye, d, dx, dy, px, col, sky);
     // the ground view ends in the fire that reaches it, and opens again on both from space
     if (int(uVariant + 0.5) == 1 && !over) {
         float wall = smoothstep(CUT - 0.45, CUT - 0.05, T) * (1.0 - smoothstep(CUT, CUT + 0.9, T));

@@ -1,7 +1,7 @@
 // The two Earths' crust in pieces: a cube's faces, 36 cells a side, blown up to a sphere with every
 // corner moved at random, each cell a wedge of rock with its map on top. At rest they fit together
 // without a gap. The break runs from where the planets touch round to the far side as they
-// plough into each other, behind a wave in the ground: first whole plates lift, then the pieces
+// plough into each other: first whole plates lift, then the pieces
 // of each come apart and tumble.
 out vec3 vRest;   // where on the planet this was
 out vec3 vPos;
@@ -36,8 +36,8 @@ void main() {
     // the plate it belongs to: a patch with a ragged edge
     vec3 gc = floor(mid * 2.9 + (noise4(mid * 2.3 + float(pl) * 7.0).xyz - 0.5) * 2.2);
     vec3 gh = rnd(ivec3(gc), 7 + pl), gn = normalize(gc + 0.5);
-    float t1 = T - (TOUCH + 8.5 * pow(ang / PI, 1.1) + 1.3 * gh.x);
-    float t2 = t1 - 0.5 - 1.5 * h.x - 2.2 * gh.y * gh.y;
+    float t1 = T - (TOUCH + 7.6 * pow(ang / PI, 1.25) + 0.9 * gh.x);
+    float t2 = t1 - 0.25 - 1.3 * h.x - 1.8 * gh.y * gh.y;
 
     // the corner this vertex is: two triangles on top, four down to the wedge's point
     float deep = 0.0;
@@ -57,19 +57,6 @@ void main() {
 
     vec3 away = mid - toC * dot(mid, toC);
     away /= max(length(away), 1e-3);
-    // before the break: drawn toward the other as it nears, swollen round the crush, and a wave
-    // running ahead of it through the ground. By the corner's own place, so neighbours still meet
-    vec3 out_ = vRest, side = out_ - toC * dot(out_, toC);
-    side /= max(length(side), 1e-3);
-    float at = acos(clamp(dot(out_, toC), -1.0, 1.0));
-    float since = T - TOUCH, D = apart();
-    p += toC * 0.10 * exp(-at * 1.7) * (1.0 - smoothstep(2.0, 3.2, D));
-    if (since > 0.0) {
-        float cut = acos(clamp(D * 0.5, 0.0, 1.0)), g1 = (at - cut - 0.16) / 0.22, g2 = (at - 0.30 - since * 0.42) / 0.13;
-        float keep = 1.0 - smoothstep(0.0, 2.0, t1);
-        p += (side * 0.13 + out_ * 0.05) * exp(-g1 * g1) * smoothstep(0.0, 1.2, since) * keep;
-        p += out_ * 0.045 * exp(-g2 * g2) * smoothstep(0.0, 0.8, since) * keep;
-    }
     vec3 mid0 = mid;
     if (t1 > 0.0) {
         float a1 = t1 * smoothstep(0.0, 1.6, t1);

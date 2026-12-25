@@ -1058,6 +1058,11 @@
    "notice": "The avatar picker's music, by isaiah658. https://opengameart.org/content/echoes-of-the-past"
   },
   {
+    "name": "NASA and USGS maps",
+    "license": "Public domain",
+    "notice": "The Collision visualizer's close views of the Earth and the Moon, cropped and resized. Earth by day: NASA Earth Observatory, Blue Marble. Earth at night: NASA Earth Observatory, Black Marble. Both provided by NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Moon: NASA/GSFC/Arizona State University, Lunar Reconnaissance Orbiter Camera, map service by the USGS Astrogeology Science Center."
+  },
+  {
    "name": "Solar System Scope planet maps",
    "license": "CC-BY-4.0",
    "notice": "The Solar System and Collision visualizers' planet, Moon and Sun surfaces, resized. Solar System Scope, based on NASA mission data. https://www.solarsystemscope.com/textures/ License: https://creativecommons.org/licenses/by/4.0/"

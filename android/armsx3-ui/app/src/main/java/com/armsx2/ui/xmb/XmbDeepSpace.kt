@@ -468,7 +468,9 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
 
         private fun enter(i: Int, time: Float, seed: Float, variant: Int, reason: String) {
             val s = scenes[i]
-            releaseScene()
+            // a show of one scene, starting over: all it needs is already loaded
+            val again = i == current && s.angles && sceneProg != null
+            if (!again) releaseScene()
             current = i
             sceneTime = time
             this.seed = seed
@@ -481,7 +483,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             dyn = learnedDyn[s.name] ?: 1f
             frameMs = 0f
             val t0 = System.nanoTime()
-            val ok = runCatching { load(s) }.onFailure { Log.w(TAG, "scene ${s.name} failed to load", it) }.isSuccess
+            val ok = again || runCatching { load(s) }.onFailure { Log.w(TAG, "scene ${s.name} failed to load", it) }.isSuccess
             if (!ok) {
                 broken += i
                 releaseScene()
@@ -575,7 +577,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             }
             for ((name, path) in s.textures) {
                 // the solar system shows all nine maps at once, each small: half their size is plenty
-                val t = loadTexture(path, repeat = !path.contains("ring"), sample = if (s.solar) 2 else 1)
+                val t = loadTexture(path, repeat = !path.contains("ring"), sample = if (s.solar || (littleRam && path.contains("_near"))) 2 else 1)
                 if (t != 0) textures[name] = t else Log.w(TAG, "no texture $path")
             }
             vec4s.clear()
@@ -959,6 +961,14 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         }
 
         /** An image from the assets as a mipmapped texture, its alpha left as it is; 0 when it cannot be read. */
+        /** Under about 6 GB of memory the close-up pictures are loaded at half their size. */
+        private val littleRam by lazy {
+            val m = android.app.ActivityManager.MemoryInfo()
+            (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(m)
+            m.totalMem in 1..6_500_000_000L
+        }
+        private val aniso by lazy { GLES30.glGetString(GLES30.GL_EXTENSIONS)?.contains("GL_EXT_texture_filter_anisotropic") == true }
+
         private fun loadTexture(path: String, repeat: Boolean, sample: Int): Int {
             val opts = BitmapFactory.Options().apply {
                 inPremultiplied = false
@@ -966,17 +976,26 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                 inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
             }
             val bmp = runCatching { context.assets.open("deepspace/$path").use { BitmapFactory.decodeStream(it, null, opts) } }.getOrNull() ?: return 0
-            val buf = ByteBuffer.allocateDirect(bmp.byteCount).order(ByteOrder.nativeOrder())
-            bmp.copyPixelsToBuffer(buf)
-            buf.flip()
+            // the big pictures go straight up: a second copy of one would be 50 MB
+            val direct = path.contains("_near")
             val w = bmp.width
             val h = bmp.height
-            bmp.recycle()
+            val buf = if (direct) null else ByteBuffer.allocateDirect(bmp.byteCount).order(ByteOrder.nativeOrder()).also {
+                bmp.copyPixelsToBuffer(it)
+                it.flip()
+                bmp.recycle()
+            }
             val t = IntArray(1)
             GLES30.glGenTextures(1, t, 0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t[0])
             GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf)
+            if (buf != null) GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf)
+            else {
+                android.opengl.GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0)
+                bmp.recycle()
+                // seen at a slant to the horizon: sharp along it as well as across
+                if (aniso) GLES30.glTexParameterf(GLES30.GL_TEXTURE_2D, 0x84FE, 8f)
+            }
             GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)

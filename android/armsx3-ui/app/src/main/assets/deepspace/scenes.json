@@ -85,12 +85,12 @@
  "collision": {
   "order": "sequence",
   "scenes": [
-   {"name": "Collision", "credit": "Surface maps: Solar System Scope (CC BY 4.0), from NASA mission data",
+   {"name": "Collision", "credit": "Surface maps: NASA, NASA/GSFC/Arizona State University, USGS and Solar System Scope (CC BY 4.0)",
     "fs": "earths.glsl", "scale": 0.8, "seconds": 46, "fast": true,
     "variants": ["From Space", "From the Ground", "From the Moon", "Over the Horizon", "Into the Gap", "A Long Orbit"], "angles": true, "until": {"1": 23.5}, "sky": "sky.bin", "skyGain": 0.6, "bloom": 0.5,
     "mesh": {"vs": "earths_mesh.vert", "fs": "earths_mesh.frag", "count": 279936},
     "points": {"vs": "earths.vert", "count": 35680, "target": "scene"},
-    "textures": {"uMoon": "planets/moon.webp", "uMap": "planets/earth.webp", "uNight": "planets/earth_night.webp", "uClouds": "planets/earth_clouds.webp"}}
+    "textures": {"uMapNear": "planets/earth_near.webp", "uNightNear": "planets/earth_night_near.webp", "uMapMid": "planets/earth_mid_near.webp", "uNightMid": "planets/earth_night_mid_near.webp", "uMoonNear": "planets/moon_near.webp", "uMoon": "planets/moon.webp", "uMap": "planets/earth.webp", "uNight": "planets/earth_night.webp", "uClouds": "planets/earth_clouds.webp"}}
   ]
  }
 }
