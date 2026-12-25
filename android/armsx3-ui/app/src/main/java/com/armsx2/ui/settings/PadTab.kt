@@ -212,6 +212,29 @@ fun PadTab(state: MutableState<Settings>) {
             )
         }
         SettingsDivider()
+        // The controller, live. XMB mode has it in its own list of controls (xmbControllerMappingNode).
+        if (com.armsx2.ui.xmb.LocalXmbCollector.current == null) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(rowAura())
+                    .clickable(onClick = com.armsx2.ui.controls.ControllerPreview::open)
+                    .controllerFocusable(
+                        controllerId = "pad-preview",
+                        onConfirm = com.armsx2.ui.controls.ControllerPreview::open,
+                    )
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    str("pad.preview.title"),
+                    color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                )
+            }
+            SettingsDivider()
+        }
         // Loose state reads kept at the top of the grouped area so they always
         // recompose the tab regardless of which sections are collapsed.
         @Suppress("UNUSED_EXPRESSION") TouchControls.macroBindTick.value

@@ -45,6 +45,8 @@ fun xmbControllerMappingNode(): XmbNode {
     val clear = str("pad.action.clear")
     val none = str("pad.padProfiles.none")
     val saveAs = str("pad.padProfiles.saveAs")
+    val previewTitle = str("pad.preview.title")
+    val previewDesc = str("pad.preview.description")
     val saveNew = str("pad.padProfiles.saveNewLabel")
     val namePlaceholder = str("pad.padProfiles.namePlaceholder")
     val capturePrompt = str("hotkeys.capturePrompt")
@@ -154,6 +156,7 @@ fun xmbControllerMappingNode(): XmbNode {
                     description = playerDesc,
                 ),
             )
+            add(XmbNode.Panel("controls.preview", previewTitle, icon, previewDesc) { close -> com.armsx2.ui.controls.XmbControllerPreview(close) })
             add(XmbNode.Folder("controls.buttons", buttonsTitle, icon, buttonsHelp, live = true) { bindings(ControllerMappings.buttonActions) })
             add(XmbNode.Folder("controls.motion", motionTitle, icon, motionHelp, live = true) { listOf(sixaxisNeutral()) + bindings(ControllerMappings.motionActions) })
             add(XmbNode.Folder("controls.profiles", profilesTitle, icon, profilesHelp, live = true) { profiles() })

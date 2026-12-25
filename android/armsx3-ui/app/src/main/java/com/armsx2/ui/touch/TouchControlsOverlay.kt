@@ -720,7 +720,7 @@ private fun ButtonWidget(
 
 /** True if the asset ships a separate pressed variant. CIRCLE and
  *  SQUARE only have the resting sprite. */
-private fun hasPressedSprite(id: TouchButtonId): Boolean = when (id) {
+internal fun hasPressedSprite(id: TouchButtonId): Boolean = when (id) {
     TouchButtonId.CIRCLE, TouchButtonId.SQUARE -> false
     else -> true
 }
@@ -733,7 +733,7 @@ private fun hasPressedSprite(id: TouchButtonId): Boolean = when (id) {
  *  in [ControllerSkinStore]; skins have no pressed variant so [pressed] is ignored
  *  for the override (the built-in fallback keeps its pressed art). */
 @Composable
-private fun skinPainter(key: String?): Painter? {
+internal fun skinPainter(key: String?): Painter? {
     if (key == null) return null
     val active = ControllerSkinStore.activeSkinId.value ?: return null
     val ctx = LocalContext.current
@@ -773,7 +773,7 @@ private fun tightShoulderFactors(): Map<TouchButtonId, Float> {
 }
 
 /** Logical skin key for a button, or null for buttons with no skin slot. */
-private fun skinKeyFor(id: TouchButtonId): String? = when (id) {
+internal fun skinKeyFor(id: TouchButtonId): String? = when (id) {
     TouchButtonId.CROSS -> "cross"
     TouchButtonId.CIRCLE -> "circle"
     TouchButtonId.SQUARE -> "square"
@@ -795,7 +795,7 @@ private fun skinKeyFor(id: TouchButtonId): String? = when (id) {
     else -> null
 }
 
-private fun drawableFor(id: TouchButtonId, pressed: Boolean): Int = when (id) {
+internal fun drawableFor(id: TouchButtonId, pressed: Boolean): Int = when (id) {
     TouchButtonId.CROSS    -> if (pressed) R.drawable.pad_cross_pressed    else R.drawable.pad_cross
     TouchButtonId.CIRCLE   -> R.drawable.pad_circle
     TouchButtonId.SQUARE   -> R.drawable.pad_square

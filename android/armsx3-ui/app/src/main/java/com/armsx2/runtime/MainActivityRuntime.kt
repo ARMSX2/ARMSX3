@@ -3328,6 +3328,9 @@ open class MainActivityRuntime : ComponentActivity() {
                 KeyEvent.ACTION_UP -> heldKeys.remove(kc)
             }
         }
+        // Controller Preview has the pad to itself, the PS button too: nothing pressed there may
+        // move a menu, act as a hotkey or reach the game.
+        if (com.armsx2.input.PadPreview.onKey(event, kc)) return true
         // The PS (or guide) button in a game: a tap opens the quick menu, so a player on the couch
         // never needs the handheld; a hold sends the PS3's own PS button. Unless the player bound the
         // PS button itself to a hotkey, which then keeps doing what they chose.
@@ -4592,6 +4595,23 @@ open class MainActivityRuntime : ComponentActivity() {
         // gameplay path would drop. Pure logging — no behaviour change.
         logControllerDeviceOnce(ev.deviceId)
         logControllerMotion(ev)
+        // Controller Preview has the sticks and triggers too. Only a pad's: a mouse or a stylus would
+        // otherwise become the controller shown.
+        if (com.armsx2.input.PadPreview.active &&
+            (ev.isFromSource(InputDevice.SOURCE_JOYSTICK) || ev.isFromSource(InputDevice.SOURCE_GAMEPAD))
+        ) {
+            // A direction held as the preview opened would go on moving the menu under it.
+            stopNavRepeat()
+            libraryAxisX = 0
+            libraryAxisY = 0
+            overlayAxisX = 0
+            overlayAxisY = 0
+            val (rightX, rightY) = rightStickAxes(ev.deviceId)
+            com.armsx2.input.PadPreview.onMotion(
+                ev, isDeliberateControllerMotion(ev), rightX, rightY, triggerTravel(ev, left = true), triggerTravel(ev, left = false),
+            )
+            return true
+        }
         // While (re)binding a pad button or a hotkey, the physical D-pad on many
         // handhelds (AYN Odin 3, RP6, etc.) arrives HERE as a HAT *axis*, never as
         // a key in dispatchKeyEvent — so the capture (which only listens for key
@@ -5926,6 +5946,7 @@ open class MainActivityRuntime : ComponentActivity() {
         override fun onInputDeviceRemoved(deviceId: Int) {
             com.armsx2.input.SonyPadLayout.forget(deviceId, removed = true)
             com.armsx2.input.PadRouter.forgetDevice(deviceId)
+            com.armsx2.input.PadPreview.onRemoved(deviceId)
         }
     }
 

@@ -291,6 +291,9 @@ object WindowImpl {
                 // "Compiling PPU modules" while a game compiles code during play (CompileBanner.kt).
                 com.armsx2.ui.CompileBannerOverlay(this)
 
+                // Controller Preview, over the screen or menu that opened it.
+                com.armsx2.ui.controls.ControllerPreview.Host()
+
                 // App-wide confirmation prompts. Hosted last so the scrim covers everything,
                 // and here rather than at the call site because a prompt raised from inside a
                 // scrolling settings tab would clip to that tab and scroll away with it.

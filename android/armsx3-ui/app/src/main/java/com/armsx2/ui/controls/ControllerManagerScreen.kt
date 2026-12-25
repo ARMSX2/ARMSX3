@@ -138,6 +138,10 @@ private fun ControllerOptions(
                 ChoiceRow(str("pad.section.padProfiles"), state.section == ControllerSection.Profiles, { viewModel.setSection(ControllerSection.Profiles) }, Modifier.controllerFocusable("controls.section.profiles", RoundedCornerShape(14.dp), onConfirm = { viewModel.setSection(ControllerSection.Profiles) }))
                 ChoiceRow(str("tab.hotkeys"), state.section == ControllerSection.Hotkeys, { viewModel.setSection(ControllerSection.Hotkeys) }, Modifier.controllerFocusable("controls.section.hotkeys", RoundedCornerShape(14.dp), onConfirm = { viewModel.setSection(ControllerSection.Hotkeys) }))
             }
+            ChoiceRow(
+                str("pad.preview.title"), false, ControllerPreview::open,
+                Modifier.fillMaxWidth().controllerFocusable("controls.preview", RoundedCornerShape(14.dp), onConfirm = ControllerPreview::open),
+            )
             if (!compact) Spacer(Modifier.weight(1f))
             SettingSwitchRow(
                 str("pad.rumble.label"), str("pad.rumble.description"), state.rumble, viewModel::setRumble,
