@@ -77,6 +77,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *    limit, every frame was then dropped for the rest of the session, and the picture froze while
  *    audio and input went on. A key frame requested while the queue is full is still passed on,
  *    and a codec that takes frames and gives none back for {@link #STALL_RESET_MS} is restarted.
+ *    Contributed by Thalyson42 (ARMSX2 PR #1188), with a correction by bmdhacks.
  */
 class ArmsxH264Encoder implements VideoEncoder {
   private static final String TAG = "ArmsxH264Encoder";
