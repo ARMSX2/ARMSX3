@@ -1219,6 +1219,9 @@ namespace np
 
 	std::optional<shared_ptr<std::pair<std::string, message_data>>> np_handler::get_message(u64 id)
 	{
+		if (psn_simulated())
+			return std::nullopt;
+
 		return get_rpcn()->get_message(id);
 	}
 
@@ -1281,6 +1284,9 @@ namespace np
 	{
 		rpcn_log.notice("Sending message to \"%s\":", fmt::merge(npids, "\",\""));
 		msg_data.print();
+
+		if (psn_simulated())
+			return;
 
 		get_rpcn()->send_message(msg_data, npids);
 	}
@@ -1759,16 +1765,19 @@ namespace np
 
 	u32 np_handler::get_num_friends()
 	{
-		return get_rpcn()->get_num_friends();
+		return psn_simulated() ? 0 : get_rpcn()->get_num_friends();
 	}
 
 	u32 np_handler::get_num_blocks()
 	{
-		return get_rpcn()->get_num_blocks();
+		return psn_simulated() ? 0 : get_rpcn()->get_num_blocks();
 	}
 
 	std::pair<error_code, std::optional<SceNpId>> np_handler::get_friend_by_index(u32 index)
 	{
+		if (psn_simulated())
+			return {SCE_NP_ERROR_ID_NOT_FOUND, {}};
+
 		auto str_friend = get_rpcn()->get_friend_by_index(index);
 
 		if (!str_friend)

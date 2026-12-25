@@ -563,6 +563,21 @@ static void fixup_settings(const psf::registry* _psf)
 		sys_log.warning("Net status was set to disconnected so PSN status was disabled.");
 		g_cfg.net.psn_status.set(np_psn_status::disabled);
 	}
+
+	// ARMSX3: signed in, Minecraft opens a room on PSN's servers for every world, solo ones too, and
+	// Simulated has no servers ("You have been signed out"). Signed out with the network still up,
+	// its server thread quits at once and the world loads forever. Without RPCN it needs both off.
+	if (g_cfg.net.net_active != np_internet_status::disabled && g_cfg.net.psn_status != np_psn_status::psn_rpcn && _psf)
+	{
+		const std::string_view title = psf::get_string(*_psf, "TITLE");
+
+		if (title.starts_with("Minecraft") && title.find("Edition") != umax)
+		{
+			sys_log.warning("Minecraft can't load worlds online without RPCN, so the network was disconnected.");
+			g_cfg.net.net_active.set(np_internet_status::disabled);
+			g_cfg.net.psn_status.set(np_psn_status::disabled);
+		}
+	}
 }
 
 extern void dump_executable(std::span<const u8> data, const ppu_module<lv2_obj>* _module, std::string_view title_id)

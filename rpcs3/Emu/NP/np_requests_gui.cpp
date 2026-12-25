@@ -3,6 +3,7 @@
 #include "Emu/Cell/PPUCallback.h"
 #include "Emu/Memory/vm_ptr.h"
 #include "Emu/IdManager.h"
+#include "Emu/system_config.h"
 #include "np_handler.h"
 #include "np_contexts.h"
 #include "np_structs_extra.h"
@@ -18,6 +19,9 @@ namespace np
 
 		if (!ctx)
 			return {SCE_NP_MATCHING_ERROR_CTX_NOT_FOUND, {}};
+
+		if (g_cfg.net.psn_status == np_psn_status::psn_fake)
+			return {SCE_NP_ERROR_OFFLINE, {}}; // No server to look for rooms on (np_handler::fail_if_simulated)
 
 		if (!ctx->busy.compare_and_swap_test(0, 1))
 			return {SCE_NP_MATCHING_ERROR_CTX_STILL_RUNNING, {}};
@@ -259,6 +263,9 @@ namespace np
 		if (!ctx)
 			return SCE_NP_MATCHING_ERROR_CTX_NOT_FOUND;
 
+		if (psn_simulated())
+			return SCE_NP_ERROR_OFFLINE;
+
 		const u32 req_id = get_req_id(REQUEST_ID_HIGH::GUI);
 		add_gui_request(req_id, ctx_id);
 
@@ -378,6 +385,9 @@ namespace np
 		if (!ctx)
 			return SCE_NP_MATCHING_ERROR_CTX_NOT_FOUND;
 
+		if (psn_simulated())
+			return SCE_NP_ERROR_OFFLINE;
+
 		const u32 req_id = get_req_id(REQUEST_ID_HIGH::GUI);
 		add_gui_request(req_id, ctx_id);
 
@@ -414,6 +424,9 @@ namespace np
 
 		if (!ctx)
 			return SCE_NP_MATCHING_ERROR_CTX_NOT_FOUND;
+
+		if (psn_simulated())
+			return SCE_NP_ERROR_OFFLINE;
 
 		const u32 req_id = get_req_id(REQUEST_ID_HIGH::GUI);
 		add_gui_request(req_id, ctx_id);
@@ -472,6 +485,9 @@ namespace np
 		if (!ctx)
 			return SCE_NP_MATCHING_ERROR_CTX_NOT_FOUND;
 
+		if (psn_simulated())
+			return SCE_NP_ERROR_OFFLINE;
+
 		for (auto cur_attr = attr; cur_attr; cur_attr = cur_attr->next)
 		{
 			extra_nps::print_SceNpMatchingAttr(cur_attr.get_ptr());
@@ -513,6 +529,9 @@ namespace np
 
 		if (!ctx)
 			return SCE_NP_MATCHING_ERROR_CTX_NOT_FOUND;
+
+		if (psn_simulated())
+			return SCE_NP_ERROR_OFFLINE;
 
 		const u32 req_id = get_req_id(REQUEST_ID_HIGH::GUI);
 		add_gui_request(req_id, ctx_id);

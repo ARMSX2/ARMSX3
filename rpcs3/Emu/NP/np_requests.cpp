@@ -40,8 +40,33 @@ namespace np
 		return server_list;
 	}
 
+	bool np_handler::psn_simulated()
+	{
+		return g_cfg.net.psn_status == np_psn_status::psn_fake;
+	}
+
+	// ARMSX3: with PSN only simulated there is no server, and get_rpcn ends the game with a fatal
+	// error. Every request fails the way it does while PSN is down instead, so a game that asks for
+	// something online (Minecraft does as its world list opens) plays on offline.
+	bool np_handler::fail_if_simulated(u32 req_id)
+	{
+		if (!psn_simulated())
+			return false;
+
+		if (const auto cb_info_opt = take_pending_request(req_id))
+			cb_info_opt->queue_callback(req_id, 0, SCE_NP_MATCHING2_SERVER_ERROR_SERVICE_UNAVAILABLE, 0);
+
+		return true;
+	}
+
 	u64 np_handler::get_network_time()
 	{
+		if (psn_simulated())
+		{
+			// The device's own clock, as a CellRtcTick (microseconds since year 1)
+			return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count() + 62135596800000000ull;
+		}
+
 		// If network time hasn't been set we need to sync time with the rpcn server
 		auto get_local_timestamp = []() -> u64
 		{
@@ -112,6 +137,9 @@ namespace np
 	{
 		const u32 req_id = generate_callback_info(ctx_id, optParam, SCE_NP_MATCHING2_REQUEST_EVENT_GetWorldInfoList, true);
 
+		if (fail_if_simulated(req_id))
+			return req_id;
+
 		if (!get_rpcn()->get_world_list(req_id, get_match2_context(ctx_id)->communicationId, server_id))
 		{
 			rpcn_log.error("Disconnecting from RPCN!");
@@ -163,6 +191,9 @@ namespace np
 		const u32 req_id = generate_callback_info(ctx_id, optParam, SCE_NP_MATCHING2_REQUEST_EVENT_CreateJoinRoom, false);
 
 		extra_nps::print_SceNpMatching2CreateJoinRoomRequest(req);
+
+		if (fail_if_simulated(req_id))
+			return req_id;
 
 		if (!get_rpcn()->createjoin_room(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
@@ -234,6 +265,9 @@ namespace np
 		const u32 req_id = generate_callback_info(ctx_id, optParam, SCE_NP_MATCHING2_REQUEST_EVENT_JoinRoom, false);
 
 		extra_nps::print_SceNpMatching2JoinRoomRequest(req);
+
+		if (fail_if_simulated(req_id))
+			return req_id;
 
 		if (!get_rpcn()->join_room(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
@@ -325,6 +359,9 @@ namespace np
 	{
 		const u32 req_id = generate_callback_info(ctx_id, optParam, SCE_NP_MATCHING2_REQUEST_EVENT_LeaveRoom, false);
 
+		if (fail_if_simulated(req_id))
+			return req_id;
+
 		if (!get_rpcn()->leave_room(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
 			rpcn_log.error("Disconnecting from RPCN!");
@@ -372,6 +409,9 @@ namespace np
 
 		extra_nps::print_SceNpMatching2SearchRoomRequest(req);
 
+		if (fail_if_simulated(req_id))
+			return req_id;
+
 		if (!get_rpcn()->search_room(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
 			rpcn_log.error("Disconnecting from RPCN!");
@@ -411,6 +451,9 @@ namespace np
 
 		extra_nps::print_SceNpMatching2GetRoomDataExternalListRequest(req);
 
+		if (fail_if_simulated(req_id))
+			return req_id;
+
 		if (!get_rpcn()->get_roomdata_external_list(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
 			rpcn_log.error("Disconnecting from RPCN!");
@@ -448,6 +491,9 @@ namespace np
 	u32 np_handler::get_room_member_data_external_list(SceNpMatching2ContextId ctx_id, vm::cptr<SceNpMatching2RequestOptParam> optParam, const SceNpMatching2GetRoomMemberDataExternalListRequest* req)
 	{
 		const u32 req_id = generate_callback_info(ctx_id, optParam, SCE_NP_MATCHING2_REQUEST_EVENT_GetRoomMemberDataExternalList, true);
+
+		if (fail_if_simulated(req_id))
+			return req_id;
 
 		if (!get_rpcn()->get_room_member_data_external_list(req_id, get_match2_context(ctx_id)->communicationId, req->roomId))
 		{
@@ -500,6 +546,9 @@ namespace np
 
 		extra_nps::print_SceNpMatching2SetRoomDataExternalRequest(req);
 
+		if (fail_if_simulated(req_id))
+			return req_id;
+
 		if (!get_rpcn()->set_roomdata_external(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
 			rpcn_log.error("Disconnecting from RPCN!");
@@ -532,6 +581,9 @@ namespace np
 	u32 np_handler::get_roomdata_internal(SceNpMatching2ContextId ctx_id, vm::cptr<SceNpMatching2RequestOptParam> optParam, const SceNpMatching2GetRoomDataInternalRequest* req)
 	{
 		const u32 req_id = generate_callback_info(ctx_id, optParam, SCE_NP_MATCHING2_REQUEST_EVENT_GetRoomDataInternal, true);
+
+		if (fail_if_simulated(req_id))
+			return req_id;
 
 		if (!get_rpcn()->get_roomdata_internal(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
@@ -589,6 +641,9 @@ namespace np
 
 		extra_nps::print_SceNpMatching2SetRoomDataInternalRequest(req);
 
+		if (fail_if_simulated(req_id))
+			return req_id;
+
 		if (!get_rpcn()->set_roomdata_internal(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
 			rpcn_log.error("Disconnecting from RPCN!");
@@ -621,6 +676,9 @@ namespace np
 	{
 		const u32 req_id = generate_callback_info(ctx_id, optParam, SCE_NP_MATCHING2_REQUEST_EVENT_GetRoomMemberDataInternal, true);
 		extra_nps::print_SceNpMatching2GetRoomMemberDataInternalRequest(req);
+
+		if (fail_if_simulated(req_id))
+			return req_id;
 
 		if (!get_rpcn()->get_roommemberdata_internal(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
@@ -675,6 +733,9 @@ namespace np
 
 		extra_nps::print_SceNpMatching2SetRoomMemberDataInternalRequest(req);
 
+		if (fail_if_simulated(req_id))
+			return req_id;
+
 		if (!get_rpcn()->set_roommemberdata_internal(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
 			rpcn_log.error("Disconnecting from RPCN!");
@@ -709,6 +770,9 @@ namespace np
 	{
 		const u32 req_id = generate_callback_info(ctx_id, optParam, SCE_NP_MATCHING2_REQUEST_EVENT_SetUserInfo, false);
 
+		if (fail_if_simulated(req_id))
+			return req_id;
+
 		if (!get_rpcn()->set_userinfo(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
 			rpcn_log.error("Disconnecting from RPCN!");
@@ -737,6 +801,9 @@ namespace np
 	u32 np_handler::get_ping_info(SceNpMatching2ContextId ctx_id, vm::cptr<SceNpMatching2RequestOptParam> optParam, const SceNpMatching2SignalingGetPingInfoRequest* req)
 	{
 		const u32 req_id = generate_callback_info(ctx_id, optParam, SCE_NP_MATCHING2_REQUEST_EVENT_SignalingGetPingInfo, true);
+
+		if (fail_if_simulated(req_id))
+			return req_id;
 
 		if (!get_rpcn()->ping_room_owner(req_id, get_match2_context(ctx_id)->communicationId, req->roomId))
 		{
@@ -785,6 +852,9 @@ namespace np
 	{
 		const u32 req_id = generate_callback_info(ctx_id, optParam, SCE_NP_MATCHING2_REQUEST_EVENT_SendRoomMessage, false);
 
+		if (fail_if_simulated(req_id))
+			return req_id;
+
 		if (!get_rpcn()->send_room_message(req_id, get_match2_context(ctx_id)->communicationId, req))
 		{
 			rpcn_log.error("Disconnecting from RPCN!");
@@ -816,6 +886,9 @@ namespace np
 
 	void np_handler::req_sign_infos(std::string_view npid, u32 conn_id)
 	{
+		if (psn_simulated())
+			return; // Nobody to find: the same as a player who is not online
+
 		const u32 req_id = get_req_id(REQUEST_ID_HIGH::MISC);
 		{
 			std::lock_guard lock(mutex_pending_sign_infos_requests);
@@ -892,6 +965,9 @@ namespace np
 
 	void np_handler::req_ticket([[maybe_unused]] u32 version, [[maybe_unused]] const SceNpId* npid, const char* service_id, const u8* cookie, u32 cookie_size, [[maybe_unused]] const char* entitlement_id, [[maybe_unused]] u32 consumed_count)
 	{
+		if (psn_simulated())
+			return;
+
 		const u32 req_id = get_req_id(REQUEST_ID_HIGH::MISC);
 
 		std::string service_id_str(service_id);
@@ -997,7 +1073,10 @@ namespace np
 
 		const u32 req_id = get_req_id(REQUEST_ID_HIGH::SCORE);
 		trans_ctx->tdata = tdata_get_board_infos{.boardInfo = boardInfo};
-		get_rpcn()->get_board_infos(req_id, trans_ctx->communicationId, boardId);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->get_board_infos(req_id, trans_ctx->communicationId, boardId);
 
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
@@ -1066,7 +1145,10 @@ namespace np
 
 		trans_ctx->tdata = tdata_record_score{.tmpRank = tmpRank};
 
-		get_rpcn()->record_score(req_id, trans_ctx->communicationId, boardId, trans_ctx->pcId, score, str_comment, vec_data);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->record_score(req_id, trans_ctx->communicationId, boardId, trans_ctx->pcId, score, str_comment, vec_data);
 
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
@@ -1130,7 +1212,10 @@ namespace np
 		{
 			trans_ctx->result = std::nullopt;
 			const u32 req_id = get_req_id(REQUEST_ID_HIGH::SCORE);
-			get_rpcn()->record_score_data(req_id, trans_ctx->communicationId, trans_ctx->pcId, boardId, score, tdata->game_data);
+			if (psn_simulated())
+				trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+			else
+				get_rpcn()->record_score_data(req_id, trans_ctx->communicationId, trans_ctx->pcId, boardId, score, tdata->game_data);
 			transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 		}
 		else
@@ -1171,7 +1256,10 @@ namespace np
 			trans_ctx->tdata = tdata_get_score_data{.totalSize = totalSize, .recvSize = recvSize, .score_data = score_data};
 
 			const u32 req_id = get_req_id(REQUEST_ID_HIGH::SCORE);
-			get_rpcn()->get_score_data(req_id, trans_ctx->communicationId, trans_ctx->pcId, boardId, npId);
+			if (psn_simulated())
+				trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+			else
+				get_rpcn()->get_score_data(req_id, trans_ctx->communicationId, trans_ctx->pcId, boardId, npId);
 			transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 			return;
 		}
@@ -1250,7 +1338,10 @@ namespace np
 		bool with_comments = !!commentArray;
 		bool with_gameinfo = !!infoArray;
 
-		get_rpcn()->get_score_range(req_id, trans_ctx->communicationId, boardId, startSerialRank, arrayNum, with_comments, with_gameinfo);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->get_score_range(req_id, trans_ctx->communicationId, boardId, startSerialRank, arrayNum, with_comments, with_gameinfo);
 
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
@@ -1423,7 +1514,10 @@ namespace np
 		bool with_comments = !!commentArray;
 		bool with_gameinfo = !!infoArray;
 
-		get_rpcn()->get_score_friend(req_id, trans_ctx->communicationId, boardId, include_self, with_comments, with_gameinfo, arrayNum);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->get_score_friend(req_id, trans_ctx->communicationId, boardId, include_self, with_comments, with_gameinfo, arrayNum);
 
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
@@ -1452,7 +1546,10 @@ namespace np
 		bool with_comments = !!commentArray;
 		bool with_gameinfo = !!infoArray;
 
-		get_rpcn()->get_score_npid(req_id, trans_ctx->communicationId, boardId, npid_vec, with_comments, with_gameinfo);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->get_score_npid(req_id, trans_ctx->communicationId, boardId, npid_vec, with_comments, with_gameinfo);
 
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
@@ -1651,7 +1748,10 @@ namespace np
 		std::unique_lock lock(trans_ctx->mutex);
 		const u32 req_id = get_req_id(REQUEST_ID_HIGH::TUS);
 
-		get_rpcn()->tus_set_multislot_variable(req_id, trans_ctx->communicationId, targetNpId, slotIdArray, variableArray, arrayNum, vuser);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_set_multislot_variable(req_id, trans_ctx->communicationId, targetNpId, slotIdArray, variableArray, arrayNum, vuser);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1670,7 +1770,10 @@ namespace np
 			.arrayNum = arrayNum,
 		};
 
-		get_rpcn()->tus_get_multislot_variable(req_id, trans_ctx->communicationId, targetNpId, slotIdArray, arrayNum, vuser);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_get_multislot_variable(req_id, trans_ctx->communicationId, targetNpId, slotIdArray, arrayNum, vuser);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1689,7 +1792,10 @@ namespace np
 			.arrayNum = arrayNum,
 		};
 
-		get_rpcn()->tus_get_multiuser_variable(req_id, trans_ctx->communicationId, targetNpIdArray, slotId, arrayNum, vuser);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_get_multiuser_variable(req_id, trans_ctx->communicationId, targetNpIdArray, slotId, arrayNum, vuser);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1708,7 +1814,10 @@ namespace np
 			.arrayNum = arrayNum,
 		};
 
-		get_rpcn()->tus_get_friends_variable(req_id, trans_ctx->communicationId, slotId, !!includeSelf, sortType, arrayNum);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_get_friends_variable(req_id, trans_ctx->communicationId, slotId, !!includeSelf, sortType, arrayNum);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1726,7 +1835,10 @@ namespace np
 			.outVariable = outVariable,
 		};
 
-		get_rpcn()->tus_add_and_get_variable(req_id, trans_ctx->communicationId, targetNpId, slotId, inVariable, option, vuser);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_add_and_get_variable(req_id, trans_ctx->communicationId, targetNpId, slotId, inVariable, option, vuser);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1744,7 +1856,10 @@ namespace np
 			.outVariable = resultVariable,
 		};
 
-		get_rpcn()->tus_try_and_set_variable(req_id, trans_ctx->communicationId, targetNpId, slotId, opeType, variable, option, vuser);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_try_and_set_variable(req_id, trans_ctx->communicationId, targetNpId, slotId, opeType, variable, option, vuser);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1758,7 +1873,10 @@ namespace np
 		std::unique_lock lock(trans_ctx->mutex);
 		const u32 req_id = get_req_id(REQUEST_ID_HIGH::TUS);
 
-		get_rpcn()->tus_delete_multislot_variable(req_id, trans_ctx->communicationId, targetNpId, slotIdArray, arrayNum, vuser);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_delete_multislot_variable(req_id, trans_ctx->communicationId, targetNpId, slotIdArray, arrayNum, vuser);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1787,7 +1905,10 @@ namespace np
 		{
 			trans_ctx->result = std::nullopt;
 			const u32 req_id = get_req_id(REQUEST_ID_HIGH::TUS);
-			get_rpcn()->tus_set_data(req_id, trans_ctx->communicationId, targetNpId, slotId, tdata->tus_data, info, option, vuser);
+			if (psn_simulated())
+				trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+			else
+				get_rpcn()->tus_set_data(req_id, trans_ctx->communicationId, targetNpId, slotId, tdata->tus_data, info, option, vuser);
 			transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 		}
 		else
@@ -1810,7 +1931,10 @@ namespace np
 		{
 			trans_ctx->tdata = tdata_tus_get_data{.recvSize = recvSize, .dataStatus = dataStatus, .data = data};
 			const u32 req_id = get_req_id(REQUEST_ID_HIGH::TUS);
-			get_rpcn()->tus_get_data(req_id, trans_ctx->communicationId, targetNpId, slotId, vuser);
+			if (psn_simulated())
+				trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+			else
+				get_rpcn()->tus_get_data(req_id, trans_ctx->communicationId, targetNpId, slotId, vuser);
 			transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 			return;
 		}
@@ -1909,7 +2033,10 @@ namespace np
 			.arrayNum = arrayNum,
 		};
 
-		get_rpcn()->tus_get_multislot_data_status(req_id, trans_ctx->communicationId, targetNpId, slotIdArray, arrayNum, vuser);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_get_multislot_data_status(req_id, trans_ctx->communicationId, targetNpId, slotIdArray, arrayNum, vuser);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1928,7 +2055,10 @@ namespace np
 			.arrayNum = arrayNum,
 		};
 
-		get_rpcn()->tus_get_multiuser_data_status(req_id, trans_ctx->communicationId, targetNpIdArray, slotId, arrayNum, vuser);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_get_multiuser_data_status(req_id, trans_ctx->communicationId, targetNpIdArray, slotId, arrayNum, vuser);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1947,7 +2077,10 @@ namespace np
 			.arrayNum = arrayNum,
 		};
 
-		get_rpcn()->tus_get_friends_data_status(req_id, trans_ctx->communicationId, slotId, !!includeSelf, sortType, arrayNum);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_get_friends_data_status(req_id, trans_ctx->communicationId, slotId, !!includeSelf, sortType, arrayNum);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1961,7 +2094,10 @@ namespace np
 		std::unique_lock lock(trans_ctx->mutex);
 		const u32 req_id = get_req_id(REQUEST_ID_HIGH::TUS);
 
-		get_rpcn()->tus_delete_multislot_data(req_id, trans_ctx->communicationId, targetNpId, slotIdArray, arrayNum, vuser);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->tus_delete_multislot_data(req_id, trans_ctx->communicationId, targetNpId, slotIdArray, arrayNum, vuser);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -1986,7 +2122,10 @@ namespace np
 
 		const u64 timestamp = (option && option->ifParam && option->ifParam->ifType == SCE_NP_TSS_IFTYPE_IF_MODIFIED_SINCE) ? static_cast<u64>(option->ifParam->lastModified.tick) : 0ull;
 
-		get_rpcn()->get_tss(req_id, trans_ctx->communicationId, slotId, timestamp);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->get_tss(req_id, trans_ctx->communicationId, slotId, timestamp);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 
@@ -2004,7 +2143,10 @@ namespace np
 			.option = {},
 		};
 
-		get_rpcn()->get_tss(req_id, trans_ctx->communicationId, 0, 0);
+		if (psn_simulated())
+			trans_ctx->result = SCE_NP_COMMUNITY_SERVER_ERROR_SERVICE_UNAVAILABLE;
+		else
+			get_rpcn()->get_tss(req_id, trans_ctx->communicationId, 0, 0);
 		transaction_async_handler(std::move(lock), trans_ctx, req_id, async);
 	}
 

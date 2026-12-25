@@ -546,6 +546,11 @@ namespace np
 		std::shared_ptr<rpcn::rpcn_client> rpcn;
 		std::shared_ptr<rpcn::rpcn_client> get_rpcn();
 
+		// ARMSX3: PSN status Simulated, where the game is signed in and no server is there
+		static bool psn_simulated();
+		// Answers a room request with "service unavailable" then, and says so
+		bool fail_if_simulated(u32 req_id);
+
 		// UPNP
 		upnp_handler upnp;
 
