@@ -862,6 +862,15 @@ fun PadTab(state: MutableState<Settings>) {
                 onChange = { TouchControls.setVisibilityMode(it) },
             )
             SettingsDivider()
+            LaunchedEffect(Unit) { TouchControls.loadDirections() }
+            SegmentedRow(
+                label = str("touch.directions.label"),
+                description = str("touch.directions.description"),
+                options = listOf(str("touch.directions.layout"), str("touch.directions.dpad"), str("touch.directions.stick")),
+                selectedIndex = TouchControls.directions.intValue,
+                onChange = { TouchControls.setDirections(it) },
+            )
+            SettingsDivider()
             // Touch Haptics (#247): vibrate on on-screen button presses.
             ToggleRow(
                 str("pad.touchHaptics.label"),
