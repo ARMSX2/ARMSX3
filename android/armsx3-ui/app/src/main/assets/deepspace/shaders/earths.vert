@@ -19,7 +19,7 @@ void main() {
     if (gl_VertexID < TRAIL * ARCS) {
         int piece = gl_VertexID / TRAIL, k = gl_VertexID % TRAIL;
         vec3 h0 = hash3i(piece, 11);
-        float life = 7.0 + 5.0 * h0.x, since = A - h0.y * 9.0;
+        float life = 7.0 + 5.0 * h0.x, since = A - h0.y * 5.0;
         if (since < 0.0) return;
         int turnNo = int(floor(since / life));
         float t = since - float(turnNo) * life;
@@ -52,20 +52,20 @@ void main() {
         vec3 h = hash3i(i, 21), g = hash3i(i, 22);
         float z = h.x * 2.0 - 1.0, f = h.y * 2.0 * PI, side = (i & 1) == 0 ? 1.0 : -1.0;
         vec3 n = vec3(z, sqrt(max(1.0 - z * z, 0.0)) * vec2(cos(f), sin(f)));
-        float t = A - 0.8 - 14.0 * pow(acos(clamp(n.x * side, -1.0, 1.0)) / PI, 0.85) - 5.0 * h.z;
+        float t = A - 0.3 - 8.5 * pow(acos(clamp(n.x * side, -1.0, 1.0)) / PI, 1.1) - 3.5 * h.z;
         if (t < 0.0) return;
         float go = t / (1.0 + 0.09 * t);
-        p = vec3(side > 0.0 ? 0.0 : D, 0.0, 0.0) + n * 0.97 + normalize(n + (g - 0.5) * 1.6) * go * (0.03 + 0.24 * g.x * g.x);
-        p = mix(p, contact(), 0.22 * smoothstep(BLAST - 2.5, BLAST, T));
+        p = vec3(side > 0.0 ? 0.0 : D, 0.0, 0.0) + n * 0.97 + normalize(n + (g - 0.5) * 1.6) * go * (0.05 + 0.34 * g.x * g.x);
         size = 1.3 + 1.6 * g.y * g.y;
         float twinkle = 0.65 + 0.35 * sin(uTime * (2.0 + 4.0 * g.z) + h.x * 40.0);
         col = mix(vec3(1.0, 0.48, 0.16), vec3(0.42, 0.20, 0.13), smoothstep(0.0, 9.0, t)) * twinkle * 0.55 * smoothstep(0.0, 0.6, t);
     }
+    p = mix(p, contact(), drawnIn());
     vec4 q = project(c, p);
-    if (q.w < 0.1) return;
+    if (q.w < 0.1 || masked(c.eye, normalize(p - c.eye))) return;
     vec2 uv = q.xy / q.w * 0.5 + 0.5;
     if (viewZ(textureLod(uMeshDepth, uv, 0.0).r) < q.w - 0.03) return;
     gl_Position = q;
-    gl_PointSize = max(size * px * 3.6 / q.w, 1.2);
+    gl_PointSize = clamp(size * px * 3.6 / q.w, 1.2, 26.0 * px);
     vCol = col * (0.8 + 0.5 * uLevel) * uFade * uGain;
 }

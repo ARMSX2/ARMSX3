@@ -39,7 +39,8 @@ import kotlin.math.sqrt
  * and the northern lights. What each scene is lives in assets/deepspace: scenes.json lists them,
  * shaders/ holds their GLSL, and the data and maps sit beside it.
  *
- * Collision, a visualizer of its own on the same engine: two Earths meet, crumble and are gone.
+ * Collision, a visualizer of its own on the same engine: two Earths meet, crumble and are gone, seen
+ * from space, from the ground, from the Moon and more: a flick there changes the view, not the moment.
  *
  * A scene plays for its own length, then fades to the next (Deep Space shuffled, Solar System in
  * order out from the Sun); the right stick or a swipe moves on at once. The music drives each scene
@@ -117,11 +118,17 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         val meshVs: String?,
         val meshFs: String?,
         val meshCount: Int,
+        /** Quick movement: 60 frames a second instead of 30 on a GPU with plenty of room for it */
+        val fast: Boolean,
         val textures: Map<String, String>,
         val floats: Map<String, Float>,
         val vec4s: Map<String, FloatArray>,
         val solar: Boolean,
         val variants: List<String>,
+        /** The variants are views of the same thing: a flick changes the view and keeps the moment, and each showing starts from the next */
+        val angles: Boolean,
+        /** Views with nothing of their own to show after a time (seconds), passed over from then on */
+        val until: Map<Int, Float>,
         val stages: List<Pair<Float, String>>,
         /** The caption is the stage's name from the start too, not the scene's (the Sun from Earth, then from space) */
         val stageTitles: Boolean,
@@ -215,12 +222,17 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         private var fpsFrames = 0
         private var fpsSince = 0f
         private var debug = false
+        private var fast = false
+        /** Scenes that ran too long at 60 on this GPU: 30 from then on */
+        private val slow = HashSet<String>()
         private var justLoaded = false
         // what was shown, for flicking back, and what a flick back left, for flicking forward again
         private data class Shown(val scene: Int, val variant: Int, val seed: Float)
         private val past = ArrayDeque<Shown>()
         private val future = ArrayDeque<Shown>()
         private var flickBack = false
+        // coming in from a change of view: as quickly as it went
+        private var quickIn = false
 
         fun resize(w: Int, h: Int) { width = w; height = h }
         fun finish() { running = false; LockSupport.unpark(this); runCatching { join(500) } }
@@ -250,7 +262,8 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                 if (!EGL14.eglSwapBuffers(eglDisplay, eglSurface)) running = false
                 pace((System.nanoTime() - start) / 1e6f, gpuRead())
                 // 30 frames a second: these are slow skies, and the heavy scenes keep the phone cool.
-                val left = 33L - (System.nanoTime() - start) / 1_000_000L
+                // A scene of quick movement runs at 60 where the GPU can do it with time to spare.
+                val left = (if (fast) 16L else 33L) - (System.nanoTime() - start) / 1_000_000L
                 if (left > 1) runCatching { sleep(left) }
             }
             save()
@@ -306,6 +319,11 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             // down fast and in proportion (pixels cost by area), so a heavy opening never stutters;
             // back up slowly. What a scene settled at is where it starts next time
             if (sceneTime < 0.3f) return
+            val s = scenes.getOrNull(current)
+            if (s != null && s.fast && timer) {
+                if (fast && frameMs > 11.5f) { fast = false; slow += s.name }
+                else if (!fast && frameMs < 6f && dyn >= 1f && s.name !in slow) fast = true
+            } else fast = false
             // budget: under half the 33 ms frame, so the GPU idles between frames, its clock can drop
             // and the fan stays quiet; the heavy scenes are soft glows that lose little drawn smaller
             if (frameMs > 16f && dyn > 0.5f && totalTime - lastDynChange > 0.4f) {
@@ -333,10 +351,22 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             if (!leaving && !hold && sceneTime > s.seconds) { leaving = true; leaveReason = "timer" }
             // a flick goes at once, as Gaia's does; a scene that has run its course fades out slowly
             val out = if (leaveReason == "flick") FLICK_FADE_SECONDS else FADE_SECONDS
-            fade = if (leaving) fade - dt / out else min(1f, fade + dt / FADE_SECONDS)
+            fade = if (leaving) fade - dt / out else min(1f, fade + dt / (if (quickIn) FLICK_FADE_SECONDS else FADE_SECONDS))
             if (leaving && fade <= 0f) {
                 val back = flickBack && leaveReason == "flick"
                 flickBack = false
+                if (s.angles && leaveReason == "flick" && s.variants.size > 1) {
+                    // another view of the same moment
+                    val n = s.variants.size
+                    do variant = (variant + (if (back) n - 1 else 1)) % n while (sceneTime > (s.until[variant] ?: Float.MAX_VALUE))
+                    fade = 0f
+                    leaving = false
+                    quickIn = true
+                    XmbDeepSpacePresets.caption.value = s.variants[variant] to s.credit
+                    Log.i(TAG, "$show: ${s.variants[variant]} at %.1f s".format(sceneTime))
+                    save()
+                    return
+                }
                 val here = Shown(current, variant, seed)
                 if (back) {
                     // back to the scene before, and forward again from there to where we were
@@ -427,7 +457,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             val before = if (i == last) variant else -1
             var v = 0
             if (s.variants.size > 1) {
-                v = (Math.random() * s.variants.size).toInt()
+                v = if (s.angles) (before + 1) % s.variants.size else (Math.random() * s.variants.size).toInt()
                 if (v == before) v = (v + 1) % s.variants.size
             }
             enter(i, 0f, (Math.random() * 100.0).toFloat(), v, reason)
@@ -442,6 +472,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             this.variant = variant
             fade = 0f
             leaving = false
+            quickIn = false
             beats.fill(-100f)
             stage = -1
             dyn = learnedDyn[s.name] ?: 1f
@@ -887,11 +918,14 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                     meshVs = mesh?.optString("vs")?.ifEmpty { null },
                     meshFs = mesh?.optString("fs")?.ifEmpty { null },
                     meshCount = mesh?.optInt("count", 0) ?: 0,
+                    fast = o.optBoolean("fast"),
                     textures = tex?.keys()?.asSequence()?.associateWith { tex.getString(it) } ?: emptyMap(),
                     floats = fl?.keys()?.asSequence()?.associateWith { fl.getDouble(it).toFloat() } ?: emptyMap(),
                     vec4s = v4?.keys()?.asSequence()?.associateWith { k -> v4.getJSONArray(k).let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } } } ?: emptyMap(),
                     solar = o.optBoolean("solar"),
                     variants = strings(o.optJSONArray("variants")),
+                    angles = o.optBoolean("angles"),
+                    until = o.optJSONObject("until")?.let { u -> u.keys().asSequence().associate { it.toInt() to u.getDouble(it).toFloat() } } ?: emptyMap(),
                     stages = (0 until (st?.length() ?: 0)).map { st!!.getJSONObject(it).let { s -> s.getDouble("at").toFloat() to s.getString("name") } },
                     stageTitles = o.optBoolean("stageTitles"),
                     span = o.optJSONArray("span")?.let { it.getDouble(0).toFloat() to it.getDouble(1).toFloat() },
