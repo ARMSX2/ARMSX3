@@ -1769,7 +1769,8 @@ private fun BackupRestoreRows() {
     // inside the app -- short of a reinstall, which takes everything else with it.
     //
     // Damaged saves are listed rather than hidden. They are the ones worth removing.
-    var saveList by remember { mutableStateOf(emptyList<com.armsx2.SaveDataManager.Entry>()) }
+    // Null until it has been read
+    var saveList by remember { mutableStateOf<List<com.armsx2.SaveDataManager.Entry>?>(null) }
     var savesShown by remember { mutableStateOf(false) }
 
     val refreshSaves = {
@@ -1780,20 +1781,78 @@ private fun BackupRestoreRows() {
         Unit
     }
 
-    BackupActionRow("💾", "app.savedata.manage", "app.savedata.manage.desc", "", busy) {
-        savesShown = !savesShown
-        if (savesShown) refreshSaves()
+    // Asked first; both lists are read again once the save is gone.
+    val removeSave = { entry: com.armsx2.SaveDataManager.Entry ->
+        com.armsx2.ui.common.GlobalConfirm.ask(
+            title = I18n.get("app.savedata.manage.remove.title"),
+            message = I18n.get("app.savedata.manage.remove.body").replace("%s", entry.label),
+            confirmLabel = I18n.get("packages.licence.remove"),
+            destructive = true,
+        ) {
+            scope.launch(Dispatchers.IO) {
+                val ok = com.armsx2.SaveDataManager.delete(entry)
+                val items = com.armsx2.SaveDataManager.list()
+                withContext(Dispatchers.Main) {
+                    saveList = items
+                    val said = I18n.get(if (ok) "app.savedata.manage.removed" else "app.savedata.manage.remove.failed")
+                    val xmb = XmbDialogs.target()
+                    if (xmb != null) xmb.tell(said, I18n.get("action.ok"), error = !ok)
+                    else Toast.makeText(context, said, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    val saveDetail = { entry: com.armsx2.SaveDataManager.Entry ->
+        if (entry.malformed) I18n.get("app.savedata.manage.malformed")
+        else "${entry.dirName} · ${com.armsx2.SaveDataManager.formatSize(entry.bytes)}"
+    }
+
+    val collector = LocalXmbCollector.current
+    if (collector != null) {
+        // In the XMB: a list of the saves, each under its own picture, as the console's Saved Data
+        // Utility has them. The rows below are plain text, which the XMB would not see.
+        val title = str("app.savedata.manage")
+        val none = str("app.savedata.manage.empty")
+        val remove = str("packages.licence.remove")
+        XmbCollected(
+            collector,
+            XmbNode.Folder(
+                "xmb.savedata", title, collector.icon, str("app.savedata.manage.desc"), live = true,
+                host = { androidx.compose.runtime.LaunchedEffect(Unit) { refreshSaves() } },
+            ) {
+                val now = saveList
+                when {
+                    now == null -> listOf(XmbNode.Action("xmb.savedata.loading", "…", collector.icon) {})
+                    now.isEmpty() -> listOf(XmbNode.Action("xmb.savedata.none", none, collector.icon) {})
+                    else -> now.map { entry ->
+                        XmbNode.Action(
+                            "xmb.savedata.${entry.dirName}",
+                            entry.label,
+                            entry.icon?.let { com.armsx2.ui.xmb.XmbIcon(model = it, glyph = "💾") } ?: collector.icon,
+                            saveDetail(entry),
+                            options = listOf(XmbOption(remove) { removeSave(entry) }),
+                        ) { removeSave(entry) }
+                    }
+                }
+            },
+        )
+    } else {
+        BackupActionRow("💾", "app.savedata.manage", "app.savedata.manage.desc", "", busy) {
+            savesShown = !savesShown
+            if (savesShown) refreshSaves()
+        }
     }
 
     if (savesShown) {
-        if (saveList.isEmpty()) {
+        val shown = saveList.orEmpty()
+        if (shown.isEmpty()) {
             Text(
-                str("app.savedata.manage.empty"),
+                if (saveList == null) "…" else str("app.savedata.manage.empty"),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(start = 48.dp, top = 4.dp, bottom = 8.dp),
             )
         } else {
-            saveList.forEach { entry ->
+            shown.forEach { entry ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -1802,37 +1861,15 @@ private fun BackupRestoreRows() {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(entry.label, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            if (entry.malformed) str("app.savedata.manage.malformed")
-                            else "${entry.dirName} · ${com.armsx2.SaveDataManager.formatSize(entry.bytes)}",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Text(saveDetail(entry), style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = {
-                        com.armsx2.ui.common.GlobalConfirm.ask(
-                            title = I18n.get("app.savedata.manage.remove.title"),
-                            message = I18n.get("app.savedata.manage.remove.body")
-                                .replace("%s", entry.label),
-                            confirmLabel = I18n.get("packages.licence.remove"),
-                            destructive = true,
-                        ) {
-                            scope.launch(Dispatchers.IO) {
-                                val ok = com.armsx2.SaveDataManager.delete(entry)
-                                val items = com.armsx2.SaveDataManager.list()
-                                withContext(Dispatchers.Main) {
-                                    saveList = items
-                                    Toast.makeText(
-                                        context,
-                                        I18n.get(
-                                            if (ok) "app.savedata.manage.removed"
-                                            else "app.savedata.manage.remove.failed"
-                                        ),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            }
-                        }
-                    }) { Text(str("packages.licence.remove")) }
+                    TextButton(
+                        onClick = { removeSave(entry) },
+                        modifier = Modifier.controllerFocusable(
+                            "savedata.remove.${entry.dirName}", RoundedCornerShape(20.dp),
+                            onConfirm = { removeSave(entry) },
+                        ),
+                    ) { Text(str("packages.licence.remove")) }
                 }
             }
         }

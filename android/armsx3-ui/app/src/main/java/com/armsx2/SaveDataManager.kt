@@ -33,6 +33,9 @@ object SaveDataManager {
     ) {
         /** Best available label: the save's own title, else the folder name. */
         val label: String get() = title?.takeIf { it.isNotBlank() } ?: dirName
+
+        /** The save's own picture, when it has one. */
+        val icon: File? = File(dir, "ICON0.PNG").takeIf { it.isFile }
     }
 
     fun list(): List<Entry> {
