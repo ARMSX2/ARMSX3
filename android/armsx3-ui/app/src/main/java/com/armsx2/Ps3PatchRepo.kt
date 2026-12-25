@@ -1035,8 +1035,8 @@ object Ps3PatchRepo {
      * on a good CPU, especially if you use the game's patches"), and the fixes that come with
      * them. Lighting moves from the SPUs to the GPU (2 and 3), Uncharted 3's own MLAA is off, the
      * games' mesh trimming is off so that resolution scaling draws right, and Uncharted 2 has its
-     * quit to menu crash fixed. Nothing here takes an effect out of the picture: the first game's
-     * Disable Dynamic Shadows is faster still, and stays the player's choice.
+     * quit to menu crash fixed. The first game's Disable Dynamic Shadows drops the sunlight shadows
+     * the SPUs draw, the one picture change here, taken for the speed.
      *
      * Names, hashes, serials and versions as in RPCS3's database of 12-24. An executable that is
      * not listed (the first game's 01.00 and PSN releases, for one) has none of these patches.
@@ -1046,12 +1046,14 @@ object Ps3PatchRepo {
             serials.split(' ').flatMap { serial -> names.map { Bundled(hash, it, serial, version, 36) } }
 
         val lighting = "Enable GPU Lighting"
+        val shadows = "Disable Dynamic Shadows"
         val mesh = "Disable Mesh Trimming"
         val mlaa = "Disable in-built MLAA"
         val quit = "Bug Fix: Quit to Menu Crash"
         return listOf(
-            group("PPU-8363904e0b8fc276380a8f0e158dd81d7a9cefc5", "01.10", "BCUS98103", "Disable mesh trimming"),
-            group("PPU-8363904e0b8fc276380a8f0e158dd81d7a9cefc5", "01.01", "BCES00065 BCJS30015", "Disable mesh trimming"),
+            group("PPU-8363904e0b8fc276380a8f0e158dd81d7a9cefc5", "01.10", "BCUS98103", shadows, "Disable mesh trimming"),
+            group("PPU-8363904e0b8fc276380a8f0e158dd81d7a9cefc5", "01.01", "BCES00065 BCJS30015", shadows, "Disable mesh trimming"),
+            group("PPU-4a5f4c5ae98f1b8b01294a267790adfa5e8b4501", "01.01", "BCAS20024", shadows),
 
             group("PPU-7b8a70c24456205b776915643a2acacb6ef6ea56", "01.00",
                 "BCES00509 BCES00727 BCES00757 BCJS30035 BCAS20097", lighting, mesh, quit),
