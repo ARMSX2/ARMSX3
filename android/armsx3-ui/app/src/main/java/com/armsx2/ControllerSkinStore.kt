@@ -347,7 +347,7 @@ object ControllerSkinStore {
     /**
      * The strip shown next to a bundled skin's name, or null for one that has none.
      *
-     * Baked into each pack as preview.png rather than composed at runtime from the button
+     * Baked into each pack as preview.webp rather than composed at runtime from the button
      * images: the list draws several of these at once and compositing ten bitmaps per row on
      * every recomposition is not worth it for a picture that never changes. keyForFilename
      * ignores the file, so it is not counted as a button and cannot be mistaken for one.
@@ -357,7 +357,7 @@ object ControllerSkinStore {
      */
     fun builtinPreview(ctx: Context, skin: BuiltinSkin): ImageBitmap? =
         runCatching {
-            ctx.assets.open("${skin.assetDir}/preview.png").use {
+            ctx.assets.open("${skin.assetDir}/preview.webp").use {
                 android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap()
             }
         }.getOrNull()
@@ -370,10 +370,12 @@ object ControllerSkinStore {
         synchronized(cache) { if (cache.containsKey(ck)) return cache[ck] }
         val builtin = builtinFor(id)
         val bmp = if (builtin != null) {
-            // Bundled skin: decode straight from app assets.
+            // Bundled skin: decode straight from app assets. Ours are lossless WebP, half the size
+            // of the same PNGs; imported packs stay PNG.
+            val bundled = fname.removeSuffix(".png") + ".webp"
             decodeDownsampled(
-                { runCatching { ctx.assets.open("${builtin.assetDir}/$fname") }.getOrNull() },
-                { runCatching { ctx.assets.open("${builtin.assetDir}/$fname") }.getOrNull() },
+                { runCatching { ctx.assets.open("${builtin.assetDir}/$bundled") }.getOrNull() },
+                { runCatching { ctx.assets.open("${builtin.assetDir}/$bundled") }.getOrNull() },
             )
         } else {
             val f = File(File(root(ctx), id), fname)
