@@ -2083,12 +2083,13 @@ object Rpcs3Bridge {
             // One vibrator, two motors: take the stronger. The small motor is the high-frequency
             // one and reads as weaker for the same value, so it is scaled down rather than
             // competing with the large one on equal terms.
-            val amplitude = maxOf(l, s * 2 / 3)
+            // Scaled after that, so a rumble of the small motor alone can reach full strength too.
+            val amplitude = (maxOf(large, small * 2 / 3) * scale).toInt().coerceIn(0, 255)
             if (amplitude <= 0) { cancel(); return }
             // Repeating rather than a fixed duration: the guest decides when rumble stops, and a
             // timed effect would either cut a long rumble short or outlive a brief one.
             val effect = VibrationEffect.createWaveform(
-                longArrayOf(0, 60), intArrayOf(0, amplitude.coerceIn(1, 255)), 0,
+                longArrayOf(0, 1000), intArrayOf(0, amplitude.coerceIn(1, 255)), 1,
             )
             motors.forEach { runCatching { it.vibrate(effect) } }
         }
@@ -2554,9 +2555,13 @@ object Rpcs3Bridge {
         // The phone's motor deliberately, not vibrator(): this is feedback for a finger on the
         // phone's own screen, so it belongs there even when a controller is holding the rumble.
         val vibrator = deviceVibrator() ?: return
+        // The strength setting covers this too. At 100% it is the device's own tick, as it was.
+        val scale = NativeApp.sHapticScale.takeIf { it.isFinite() && it >= 0f } ?: 1f
+        if (scale == 0f) return
+        val amplitude = if (scale == 1f) VibrationEffect.DEFAULT_AMPLITUDE else (180 * scale).toInt().coerceIn(1, 255)
 
         runCatching {
-            vibrator.vibrate(VibrationEffect.createOneShot(10, VibrationEffect.DEFAULT_AMPLITUDE))
+            vibrator.vibrate(VibrationEffect.createOneShot(10, amplitude))
         }
     }
 }
