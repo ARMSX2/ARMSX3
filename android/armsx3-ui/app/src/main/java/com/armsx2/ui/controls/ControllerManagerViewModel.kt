@@ -118,6 +118,7 @@ class ControllerManagerViewModel(application: Application) : AndroidViewModel(ap
     fun cancelCapture() {
         ControllerMappings.padCapturing.value = false
         ControllerMappings.capturePadAction.value = null
+        ControllerMappings.cancelHotkeyCapture()
         state.value = state.value.copy(capturingAction = null)
     }
 

@@ -42,6 +42,8 @@ import androidx.core.content.edit
 fun HotkeysTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
     val scroll = settingsScrollState()
     ControllerAutoScroll(scroll)
+    // Left while still waiting for a button, it would take the next press anywhere in the app.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ControllerMappings.cancelHotkeyCapture() } }
 
     Column(
         modifier = Modifier

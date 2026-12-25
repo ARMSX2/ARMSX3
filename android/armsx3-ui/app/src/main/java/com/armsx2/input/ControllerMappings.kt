@@ -1398,3 +1398,8 @@ object ControllerMappings {
     /** Bumped after a (re)bind so observing UI recomposes. */
     val hotkeyBindTick = mutableStateOf(0)
 }
+    /** Stop waiting for a button with nothing bound: the screen that asked for it is gone. */
+    fun cancelHotkeyCapture() {
+        if (captureHotkey.value != null) endHotkeyCapture()
+    }
+
