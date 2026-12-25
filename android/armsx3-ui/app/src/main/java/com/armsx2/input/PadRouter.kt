@@ -19,10 +19,16 @@ import android.view.InputDevice
  * Called only from the in-game input dispatch where a real `event.deviceId` is live.
  */
 object PadRouter {
-    // Nintendo USB/Bluetooth vendor id. A Joy-Con pair enumerates as TWO InputDevices
-    // (L + R) under this vendor, but they are one physical controller — so both halves
-    // are routed to a single port instead of being split across players.
-    private const val NINTENDO_VENDOR_ID = 0x057E
+    /**
+     * One half of a Joy-Con pair: the left, the right, or either in the charging grip. The pair is
+     * one controller to the player but two InputDevices to Android, so both halves share a port.
+     * Nintendo's other controllers, and pads in Switch mode that report themselves as one, are whole
+     * controllers and take a port each. That the product id tells them apart was found by
+     * Joao Zanutto (ARMSX2 PR #1195).
+     */
+    fun isJoyConHalf(vendorId: Int, productId: Int): Boolean =
+        vendorId == 0x057E && (productId == 0x2006 || productId == 0x2007 || productId == 0x200E)
+
     // Unified slot -> claimed Android deviceId (-1 = unclaimed).
     /** CELL_PAD_MAX_PORT_NUM. The PS3 exposes seven pad ports natively. */
     const val MAX_PADS = 7
@@ -348,13 +354,14 @@ object PadRouter {
         // Fast path: already-claimed nodes (no InputDevice lookup).
         for (i in slots.indices) if (slots[i] == deviceId) return i
         val dev = InputDevice.getDevice(deviceId)
-        // Nintendo Joy-Cons (vendor 0x057E) enumerate as TWO InputDevices — the L and R
+        // Joy-Cons enumerate as TWO InputDevices — the L and R
         // halves of ONE physical controller. Collapse BOTH onto Player 1 (port 0) so a
         // pair drives a single PS2 pad instead of splitting across P1/P2 (which made a
         // 1-player game respond to only one half, and a co-op game see two controllers).
         // They never claim a slot, so onPlayer2Joined stays silent for a lone pair. Gated
-        // strictly on the Nintendo vendor id — every other controller keeps its routing.
-        if (dev?.vendorId == NINTENDO_VENDOR_ID) return 0
+        // strictly on the Joy-Con ids — every other controller, a Switch Pro Controller
+        // included, keeps its routing.
+        if (dev != null && isJoyConHalf(dev.vendorId, dev.productId)) return 0
         // Only a real GAMEPAD/JOYSTICK node may claim a slot. One physical controller
         // (notably a DualSense over Bluetooth) enumerates as SEVERAL InputDevices — a
         // gamepad node PLUS a touchpad/mouse node. Gating claims to gamepad sources stops
