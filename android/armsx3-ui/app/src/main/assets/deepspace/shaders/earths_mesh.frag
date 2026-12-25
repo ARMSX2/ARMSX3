@@ -76,7 +76,6 @@ void main() {
         col = surf;
     }
     // seen from over the day side: exposed for the clouds
-    if (view() == 1) col *= 0.55;
     if (view() == 3) col *= mix(0.5, 1.0, smoothstep(TOUCH + 1.0, TOUCH + 5.0, T));
     frag = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), 1.0);
 }

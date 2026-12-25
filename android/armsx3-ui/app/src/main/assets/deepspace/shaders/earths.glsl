@@ -86,7 +86,7 @@ void camera(out vec3 eye, out vec3 target, out vec3 up, out float fovy) {
     if (v == 1) {
         vec3 N = standUp(), f = normalize(vec3(1.0, 0.0, 0.0) - N * N.x);
         eye = N * 1.02;
-        float pitch = radians(mix(17.0, 13.0, meet));
+        float pitch = radians(17.0 + 2.0 * meet);
         target = eye + f * cos(pitch) + N * sin(pitch) + cross(f, N) * 0.05 * sin(uTime * 0.07);
         up = N;
         fovy = 54.0;
@@ -152,13 +152,166 @@ float viewZ(float d) { return 2.0 * ZF * ZN / (ZF + ZN - (d * 2.0 - 1.0) * (ZF -
 
 //--main--
 
-uniform sampler2D uMesh, uMeshDepth, uMoon;
+uniform sampler2D uMesh, uMeshDepth, uMoon, uMap, uNight, uClouds;
 
 // How much the fire lights what stands round the camera
 float firelight() {
     float T = now();
     return 0.10 * (1.0 - smoothstep(2.0, 4.0, apart())) + (0.45 + 0.75 * coreHeat() + 0.2 * uLevel) * smoothstep(TOUCH - 0.3, TOUCH + 2.5, T) * (1.0 - drawnIn())
          + 1.1 * blastR();
+}
+
+// ---- the other world, from the ground: a planet at its true size, coming down on us ----
+// Far off it is a disc over the city. Near, its curve falls away past the horizon on every side,
+// so it is the whole sky: its land hanging overhead, upside down, mountains toward us.
+
+// how far off its ground is (planets are radius 1), and how far its near edge stands over ours
+float skyGap() {
+    float T = now(), x = max(TOUCH - T, 0.0) / TOUCH;
+    return 0.036 + 5.4 * pow(x, 2.25) - 0.016 * (1.0 - exp(-max(T - TOUCH, 0.0) * 0.9));
+}
+float skyEdge() { float x = max(TOUCH - now(), 0.0) / TOUCH; return radians(0.7 + 15.0 * pow(x, 1.15)); }
+float covered() { return 1.0 - smoothstep(0.06, 0.75, skyGap()); } // how much of the sky it has taken
+
+const float PEAK = 0.0125; // its highest mountains, taller than life so they read
+const vec2 SPOT = vec2(0.755, 0.185); // latitude and longitude over our heads: the Alps, Italy below
+
+vec3 earthMap(sampler2D s, vec3 q, vec2 size) {
+    vec2 uv = vec2(0.5 - atan(q.z, q.x) / (2.0 * PI), 0.5 - asin(clamp(q.y, -1.0, 1.0)) / PI) * size - 0.5;
+    vec2 i = floor(uv), f = uv - i, f2 = f * f, f3 = f2 * f;
+    vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
+    vec2 a = w0 + w1, b = w2 + w3, p = (i - 0.5 + w1 / a) / size, n = (i + 1.5 + w3 / b) / size;
+    return (textureLod(s, p, 0.0).rgb * a.x + textureLod(s, vec2(n.x, p.y), 0.0).rgb * b.x) * a.y
+         + (textureLod(s, vec2(p.x, n.y), 0.0).rgb * a.x + textureLod(s, n, 0.0).rgb * b.x) * b.y;
+}
+vec3 lin(vec3 c) { return c * c * (0.3 + 0.7 * c); }
+// its coasts run finer than the map can say
+vec3 ragged(vec3 q, float fine) { return normalize(q + (noise4(q * 60.0).xyz - 0.5) * 0.009 + (noise4(q * 210.0).xyz - 0.5) * 0.0035 * fine); }
+float landAt(vec3 alb) { return 1.0 - smoothstep(0.015, 0.055, alb.b - alb.r * 0.95); }
+float landOf(vec3 q) {
+    vec2 uv = vec2(0.5 - atan(q.z, q.x) / (2.0 * PI), 0.5 - asin(clamp(q.y, -1.0, 1.0)) / PI);
+    return landAt(lin(textureLod(uMap, uv, 0.0).rgb));
+}
+// Mountains: ridges, high in some places and only hills in others
+float peaks(vec3 q, int oct) {
+    vec3 p = q * 19.0;
+    p += (noise4(q * 11.0).xyz - 0.5) * 0.9;
+    float s = 0.0, a = 0.55, w = 1.0;
+    for (int i = 0; i < oct; i++) {
+        float r = 1.0 - abs(noise(p) * 2.0 - 1.0);
+        r *= r;
+        s += a * r * w;
+        w = clamp(r * 1.5, 0.0, 1.0);
+        p = OCT * p + vec3(4.4, 2.2, 6.6);
+        a *= 0.46;
+    }
+    return s * (0.22 + 0.78 * smoothstep(0.40, 0.66, noise(q * 7.0 + 3.0)));
+}
+
+// Colour, and how solid (1 on it)
+vec4 otherWorld(vec3 d, float px) {
+    float T = now(), sd = sideOf(), gap = skyGap(), R = 1.0 + gap;
+    vec3 N = standUp(), f = normalize(vec3(1.0, 0.0, 0.0) - N * N.x), s = cross(f, N);
+    vec3 r = vec3(dot(d, f), dot(d, N), dot(d, s)); // the way we look: ahead, up, aside
+    float el = asin(1.0 / R) + skyEdge(), ce = cos(el), se = sin(el);
+    vec3 dir = vec3(ce, se, 0.0), o = -dir * R; // from its middle to us
+    float b = dot(o, r), cc = dot(o, o), miss = cc - b * b, near = covered();
+    // the Sun is under our own horizon: it lights the side of the other that faces us, aslant
+    vec3 L = normalize(vec3(-0.30, -0.42, 0.86 * sd));
+    if (b > 0.0) return vec4(0.0);
+    float limb = sqrt(miss) - 1.0;
+    vec3 air = vec3(0.28, 0.55, 1.0) * exp(-max(limb, 0.0) / 0.016) * 0.5 * smoothstep(-0.5, 0.5, dot(normalize(o - r * b), L));
+    float top = 1.0 + PEAK * near;
+    if (miss > top * top) return vec4(air, 0.0);
+    // our place in its own frame: what hangs overhead drifts slowly past
+    float lat = SPOT.x + 0.0016 * uTime, lon = SPOT.y - 0.0024 * uTime * sd;
+    vec3 spot = vec3(cos(lat) * cos(lon), sin(lat), -cos(lat) * sin(lon)), A = normalize(vec3(0.0, 1.0, 0.0) - spot * spot.y), B = cross(spot, A);
+    vec3 e1 = -dir, e2 = vec3(se, -ce, 0.0);
+    mat3 M = mat3(spot, A, B) * transpose(mat3(e1, e2, vec3(0.0, 0.0, 1.0)));
+    vec3 oq = M * o, rq = M * r;
+
+    float t = -b - sqrt(max(top * top - miss, 0.0)), tEnd = miss < 1.0 ? -b - sqrt(1.0 - miss) : -b + sqrt(max(top * top - miss, 0.0));
+    bool hit = miss < 1.0;
+    if (near > 0.02) {
+        // down through its mountains
+        float st = (tEnd - t) / 34.0, was = t, hw = 1.0;
+        t += st * dither() * 0.9;
+        for (int i = 0; i < 35; i++) {
+            if (t > tEnd) { t = tEnd; break; }
+            vec3 p = oq + rq * t;
+            float h = length(p) - 1.0;
+            vec3 q = p / (1.0 + h);
+            float dh = h - PEAK * near * peaks(q, 3) * landOf(q);
+            if (dh < 0.0) {
+                // closer in on where it went through, or the steps show as lines
+                float lo = was, hi = t;
+                for (int k = 0; k < 5; k++) {
+                    t = 0.5 * (lo + hi);
+                    p = oq + rq * t; h = length(p) - 1.0; q = p / (1.0 + h);
+                    if (h < PEAK * near * peaks(q, 3) * landOf(q)) hi = t; else lo = t;
+                }
+                hit = true;
+                break;
+            }
+            was = t; hw = dh; t += st;
+        }
+    } else t = tEnd;
+    if (!hit) return vec4(air, 0.0);
+
+    vec3 p = oq + rq * t, q = normalize(p), qr = ragged(q, near);
+    vec3 alb = lin(earthMap(uMap, qr, vec2(textureSize(uMap, 0))));
+    float land = landAt(alb), step_ = max(t * px * 1.2, 0.0015);
+    vec3 nq = q;
+    vec3 t1 = normalize(cross(q, vec3(0.31, 0.95, 0.1))), t2 = cross(q, t1);
+    float h0 = peaks(q, 6);
+    if (near > 0.02) {
+        float rise = PEAK * near * land;
+        nq = normalize(q - (t1 * (peaks(q + t1 * step_, 6) - h0) + t2 * (peaks(q + t2 * step_, 6) - h0)) * rise / step_ * 1.25);
+    }
+    vec3 n = transpose(M) * nq;
+    float wide = fbm3(q * 130.0), small = fbm3(q * 520.0);
+    // land by its height and slope: fields and woods, bare rock, snow
+    float steep = 1.0 - dot(nq, q), high = h0 * near;
+    vec3 ground = alb * (0.62 + 0.76 * mix(0.5, wide, near));
+    ground = mix(ground, vec3(dot(ground, vec3(0.3, 0.5, 0.2))), 0.30 * near);
+    ground = mix(ground, ground * mix(vec3(0.62, 0.78, 0.55), vec3(1.25, 1.12, 0.85), smoothstep(0.40, 0.62, small)), 0.75 * near);
+    ground = mix(ground, vec3(0.115, 0.098, 0.082) * (0.6 + 0.8 * small), smoothstep(0.10, 0.34, steep) * near);
+    ground = mix(ground, vec3(0.40, 0.43, 0.48), smoothstep(0.66, 0.82, high + 0.22 * (wide - 0.5)) * (1.0 - smoothstep(0.22, 0.50, steep)) * near);
+    vec3 sea = mix(alb, vec3(0.010, 0.030, 0.055), 0.6 * near);
+    vec3 surf = mix(sea, ground, land);
+    float ndl = dot(n, L), sun = max(ndl, 0.0) * smoothstep(-0.05, 0.10, dot(transpose(M) * q, L));
+    float red = 1.0 - smoothstep(2.0, 6.5, apart()), lit = smoothstep(TOUCH - 0.2, TOUCH + 1.6, T);
+    vec3 pl = o + r * t; // where that is, for the fire coming from ahead
+    float ahead = exp(-max(1.4 - t, 0.0) * 1.2);
+    vec3 fromFire = normalize(vec3(1.0, -0.35, 0.0));
+    vec3 light = vec3(1.0, 0.90, 0.76) * sun * mix(0.85, 0.80, near) + mix(vec3(0.05, 0.07, 0.12), vec3(0.20, 0.085, 0.07), red) * near * 0.8
+               + vec3(1.0, 0.40, 0.12) * lit * (max(dot(n, fromFire), 0.0) * 1.3 + 0.15) * ahead * 1.6;
+    vec3 col = surf * light;
+    vec3 hv = normalize(L - r);
+    col += vec3(1.0, 0.85, 0.65) * (1.0 - land) * pow(max(dot(normalize(transpose(M) * normalize(q + (noise4(q * 900.0).xyz - 0.5) * 0.10 * near)), hv), 0.0), 26.0) * 0.07;
+    // its clouds: over it from afar, in torn scraps between us once it is close
+    float cl = smoothstep(0.10, 0.85, earthMap(uClouds, normalize(q + (noise4(q * 34.0).xyz - 0.5) * 0.02), vec2(textureSize(uClouds, 0))).r * (0.55 + 0.9 * fbm(q * 42.0)));
+    cl *= mix(1.0, 0.35, near);
+    col = mix(col * (1.0 - 0.3 * cl), vec3(0.52, 0.53, 0.56) * (light * 0.8 + 0.01), cl * 0.9);
+    // its cities, lit where the Sun is off them: streets of them, up there
+    vec3 nt = lin(earthMap(uNight, qr, vec2(textureSize(uNight, 0))));
+    vec3 g = q * 3800.0 + 4096.0, r3 = hash3(g), to = fract(g) - 0.3 - 0.4 * hash3(g + 77.0);
+    float spark = mix(1.0, step(0.45, r3.x) * (0.3 + 5.0 * r3.y * r3.y) * exp(-dot(to, to) * 11.0) * 3.4, near * (1.0 - smoothstep(0.12, 0.45, t)));
+    col += nt * vec3(1.0, 0.70, 0.38) * spark * (1.0 - 0.75 * smoothstep(0.0, 0.35, sun)) * (1.0 - cl) * 1.9 * (1.0 - smoothstep(TOUCH + 0.6, TOUCH + 1.6, T));
+    // the ground up there splitting as they meet
+    float open_ = smoothstep(TOUCH - 0.4, TOUCH + 1.8, T);
+    if (open_ > 0.0) {
+        vec3 w = q * 27.0 + (fbm4(q * 31.0).xyz - 0.5) * 1.5;
+        float rg = ridge(w), c1 = pow(rg, 46.0) + 0.7 * pow(ridge(w * 2.7 + 5.0), 34.0) * smoothstep(0.55, 0.92, rg) + 0.10 * pow(rg, 7.0);
+        col += fire(min(c1 * open_ * 1.1, 0.95)) * 1.1;
+    }
+    // the air of both between: it goes to a glow where the two horizons close together
+    float deep = (1.0 - exp(-max(t - gap * 0.6, 0.0) * 2.4)) * near;
+    vec3 mist = mix(vec3(0.11, 0.11, 0.15), vec3(0.24, 0.085, 0.055), red) + vec3(1.0, 0.42, 0.12) * lit * 0.45;
+    col = mix(col, mist, deep * 0.80);
+    float slant = pow(1.0 - max(dot(transpose(M) * q, -r), 0.0), 3.0);
+    col += vec3(0.28, 0.55, 1.0) * slant * 0.22 * (1.0 - near) * smoothstep(-0.25, 0.4, dot(transpose(M) * q, L));
+    return vec4(col, 1.0);
 }
 
 // ---- the ground view: a field of grass at night, a city at the far end of it ----
@@ -256,7 +409,7 @@ void fromGround(vec3 eye, vec3 d, float px, float solid, inout vec3 col, inout f
     vec3 night = vec3(0.010, 0.018, 0.040), red = vec3(0.17, 0.035, 0.022), burn = vec3(1.0, 0.42, 0.12) * lit * (0.6 + 0.4 * toward);
     vec3 haze = mix(night, red, near) + burn * 0.30;
     // the air: thick over the horizon; the other world stands clear of it, a solid thing behind
-    float thick = exp(-max(e, 0.0) / mix(0.13, 0.035, solid)) * mix(0.75, 0.55, solid);
+    float thick = exp(-max(e, 0.0) / mix(0.13, 0.035, solid)) * mix(0.75, 0.55 - 0.40 * covered(), solid);
     col = mix(col, haze, thick) + haze * 0.06 * (1.0 - solid);
     sky *= 1.0 - thick;
     // the city's own glow
@@ -287,7 +440,7 @@ void fromGround(vec3 eye, vec3 d, float px, float solid, inout vec3 col, inout f
         sky *= 1.0 - a;
     } else {
         sky = 0.0;
-        float at = 1.0 / max(tan(-e), 1e-3), storm = smoothstep(CUT - 1.3, CUT - 0.2, T);
+        float at = 1.0 / max(tan(-e), 1e-3), storm = max(smoothstep(CUT - 1.3, CUT - 0.2, T), 0.22 * covered());
         // light on it: the other world's, brighter as it nears, the red sky's, then the fire's
         vec3 light = vec3(0.55, 0.70, 1.0) * (0.42 + 0.9 * near) + vec3(1.0, 0.25, 0.12) * near * 0.7 + burn * 1.5;
         vec2 p = vec2(az * at, at);
@@ -434,9 +587,9 @@ void main() {
 
         float tEnd = 1e9;
         vec3 halo = vec3(0.0);
-        if (T > TOUCH) {
+        if (T > TOUCH && vw != 1) {
             Body a, b = molten(eye, d, vec3(D, 0.0, 0.0), 41.0, px);
-            if (vw == 1) { a.col = vec3(0.0); a.t = 1e9; a.halo = vec3(0.0); } else a = molten(eye, d, vec3(0.0), 3.0, px);
+            a = molten(eye, d, vec3(0.0), 3.0, px);
             halo = a.halo + b.halo;
             tEnd = min(a.t, b.t);
             if (tEnd < 1e8) { col = a.t < b.t ? a.col : b.col; sky = 0.0; }
@@ -449,7 +602,7 @@ void main() {
 
         // the air round each while it still has any
         float air = 1.0 - smoothstep(TOUCH + 0.5, TOUCH + 6.0, T);
-        for (int i = vw == 1 ? 1 : 0; i < 2; i++) {
+        for (int i = vw == 1 ? 2 : 0; i < 2; i++) {
             vec3 e = eye - vec3(float(i) * D, 0.0, 0.0);
             float b = dot(e, d), h = length(cross(e, d)) - 1.0;
             if (b < 0.0 && h > -0.004 && -b < tEnd) {
@@ -458,10 +611,10 @@ void main() {
             }
         }
         // the air alight in the gap before the ground meets, and the first bright bite of it
-        float warm = (1.0 - smoothstep(2.0, 2.7, D)) * (1.0 - smoothstep(TOUCH + 0.3, TOUCH + 3.0, T));
+        float warm = (1.0 - smoothstep(2.0, 2.7, D)) * (1.0 - smoothstep(TOUCH + 0.3, TOUCH + 3.0, T)) * (vw == 1 ? 0.0 : 1.0);
         vec3 pc = o + d * dot(-o, d);
         col += vec3(1.0, 0.52, 0.22) * (exp(-dot(pc.yz, pc.yz) / 0.16 - pc.x * pc.x / 0.006) + 0.4 * exp(-dot(pc, pc) / 0.10)) * warm * warm * 1.3;
-        float bite = smoothstep(TOUCH - 0.2, TOUCH + 0.8, T) * (1.0 - smoothstep(TOUCH + 1.5, TOUCH + 5.0, T));
+        float bite = smoothstep(TOUCH - 0.2, TOUCH + 0.8, T) * (1.0 - smoothstep(TOUCH + 1.5, TOUCH + 5.0, T)) * (vw == 1 ? 0.0 : 1.0);
         col += vec3(1.0, 0.72, 0.42) * 0.006 / (dot(pc, pc) + 0.012) * bite * (0.6 + 0.5 * beat);
 
         if (T > TOUCH && vw != 1) {
@@ -513,6 +666,10 @@ void main() {
         vec2 at = vUv * 2.0 - 1.0 - vec2(q.x / (c.th * c.aspect), q.y / c.th) / q.z;
         at.x *= c.aspect;
         col += vec3(1.0, 0.80, 0.42) * spark * spark * (0.0008 / (dot(at, at) + 0.0005) + 0.5 * exp(-abs(at.y) / 0.004 - abs(at.x) / (0.35 * spark + 0.01)));
+    }
+    if (vw == 1) {
+        vec4 w = dot(d, standUp()) > -0.01 ? otherWorld(d, px) : vec4(0.0);
+        if (w.a > 0.5) { col = w.rgb; sky = 0.0; solid = 1.0; } else col += w.rgb;
     }
     if (vw == 1) fromGround(eye, d, px, solid, col, sky);
     if (vw == 2) fromMoon(eye, d, px, col, sky);

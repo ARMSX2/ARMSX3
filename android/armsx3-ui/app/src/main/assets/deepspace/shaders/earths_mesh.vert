@@ -37,7 +37,6 @@ void main() {
     vec3 gc = floor(mid * 2.9 + (noise4(mid * 2.3 + float(pl) * 7.0).xyz - 0.5) * 2.2);
     vec3 gh = rnd(ivec3(gc), 7 + pl), gn = normalize(gc + 0.5);
     float t1 = T - (TOUCH + 8.5 * pow(ang / PI, 1.1) + 1.3 * gh.x);
-    if (view() == 1) t1 -= 1.7; // cracked, still whole, until the blast is on us
     float t2 = t1 - 0.5 - 1.5 * h.x - 2.2 * gh.y * gh.y;
 
     // the corner this vertex is: two triangles on top, four down to the wedge's point
@@ -51,8 +50,8 @@ void main() {
         if (t1 <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     }
     if (swallowed()) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-    // standing on ours, the ground underfoot is the scene's own
-    if (pl == 0 && view() == 1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    // from the ground the scene draws both itself
+    if (view() == 1) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     vRest = normalize(p);
     vec3 n = vRest;
 
