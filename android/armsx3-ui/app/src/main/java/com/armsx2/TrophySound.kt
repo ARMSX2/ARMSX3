@@ -126,15 +126,12 @@ object TrophySound {
         val name = (if (uri.scheme == "file") uri.lastPathSegment else DocumentFile.fromSingleUri(context, uri)?.name) ?: "trophy.wav"
         val ext = name.substringAfterLast('.', "").lowercase().takeIf { it in ACCEPTED } ?: "wav"
 
-        val ok = runCatching {
-            dir.mkdirs()
-            // Any other spelling first, or two files would sit there and the core would take
-            // whichever it looked for rather than the one just chosen.
-            clearFiles()
-            context.contentResolver.openInputStream(uri)?.use { ins ->
-                File(dir, "$CORE_NAME.$ext").outputStream().use { ins.copyTo(it) }
-            } != null
-        }.getOrDefault(false)
+        runCatching { dir.mkdirs() }
+        // Once the new one is here, any other spelling goes first, or two files would sit there and
+        // the core would take whichever it looked for rather than the one just chosen.
+        val ok = SafeImport.copy(File(dir, "$CORE_NAME.$ext"), beforeReplace = ::clearFiles) {
+            context.contentResolver.openInputStream(uri)
+        }
 
         if (!ok) return false
 

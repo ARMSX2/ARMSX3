@@ -374,18 +374,10 @@ object LibraryMusic {
 
     /** Import a user-picked audio file as the library track, replacing the default. Copies it
      *  into app-private storage and restarts playback so the change is heard immediately.
-     *  Returns true on success. */
+     *  Returns true on success; otherwise the track in use stays. */
     fun setCustomTrack(context: Context, uri: android.net.Uri, displayName: String): Boolean {
+        if (!SafeImport.copy(customFile(context)) { context.contentResolver.openInputStream(uri) }) return false
         clearQueue()
-        val ok = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { ins ->
-                customFile(context).outputStream().use { ins.copyTo(it) }
-            } != null
-        }.getOrDefault(false)
-        if (!ok || customFile(context).length() == 0L) {
-            customFile(context).delete()
-            return false
-        }
         customName.value = displayName
         MainActivityRuntime.prefs.edit { putString(CustomNameKey, displayName) }
         restart(context)
