@@ -4309,12 +4309,11 @@ open class MainActivityRuntime : ComponentActivity() {
         android.widget.Toast.makeText(this, "Save slot $next", android.widget.Toast.LENGTH_SHORT).show()
     }
 
-    /** Step the internal resolution multiplier up/down (1x..5x), apply live, and
+    /** Step the internal resolution up/down ([com.armsx2.config.ResolutionSteps]), apply live, and
      *  persist to the running game's tier — per-game when it has a serial — so it
      *  survives a reboot without bleeding into other titles. */
     private fun stepResolution(dir: Int) {
-        val next = (upscale.value.toInt() + dir).coerceIn(1, 8)
-        val nf = next.toFloat()
+        val nf = com.armsx2.config.ResolutionSteps.next(upscale.value, dir)
         upscale.value = nf
         runCatching { NativeApp.renderUpscalemultiplier(nf) }
         runCatching {
@@ -4327,7 +4326,11 @@ open class MainActivityRuntime : ComponentActivity() {
                 resolved.copy(upscaleFloat = nf),
             )
         }
-        android.widget.Toast.makeText(this, "Resolution ${next}x", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(
+            this,
+            com.armsx2.i18n.I18n.get("renderer.upscale.label") + ": " + com.armsx2.config.ResolutionSteps.label(nf),
+            android.widget.Toast.LENGTH_SHORT,
+        ).show()
     }
 
     // Corrects the Samsung QHD on-screen-touch offset before the event is dispatched (a strict no-op
