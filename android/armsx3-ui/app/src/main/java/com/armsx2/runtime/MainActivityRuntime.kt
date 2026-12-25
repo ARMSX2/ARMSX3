@@ -3887,7 +3887,13 @@ open class MainActivityRuntime : ComponentActivity() {
             // re-add it for the match (FAST_FORWARD needs to recognise its own
             // release). heldKeys still carries the modifier either way.
             val matchKeys = if (down) heldKeys else heldKeys + kc
-            when (ControllerMappings.matchHotkey(kc, matchKeys)) {
+            val hotkey = ControllerMappings.matchHotkey(kc, matchKeys)
+            // One press, one action. Android repeats a held button's press many times a second, and
+            // Screenshot, the save slot, the resolution and others acted on every repeat.
+            if (hotkey != null && hotkey != ControllerMappings.SysHotkey.PRESSURE_MOD &&
+                down && event.repeatCount > 0
+            ) return true
+            when (hotkey) {
                 // Pressure modifier is a hold, handled (and consumed) earlier in
                 // dispatchKeyEvent; it never reaches this one-shot action switch.
                 ControllerMappings.SysHotkey.PRESSURE_MOD -> {}
