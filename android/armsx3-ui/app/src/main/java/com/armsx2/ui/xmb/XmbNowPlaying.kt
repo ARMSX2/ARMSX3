@@ -232,8 +232,7 @@ internal fun XmbNowPlaying(close: () -> Unit) {
         val threeD = when (kind) {
             XmbVisualizerKind.Valley -> valleyReady
             XmbVisualizerKind.Gaia -> gaiaReady
-            XmbVisualizerKind.DeepSpace, XmbVisualizerKind.SolarSystem -> true
-            else -> false
+            else -> kind.space
         }
         if (visualizerOnly && threeD) Box(Modifier.fillMaxSize().background(Color.Black))
         if (visualizerOnly && kind == XmbVisualizerKind.Waves) {
@@ -242,7 +241,7 @@ internal fun XmbNowPlaying(close: () -> Unit) {
             XmbValleyVisualizer(levels, positionMs = { clock.now() }, playing = { !paused && clock.playing }, modifier = Modifier.fillMaxSize())
         } else if (visualizerOnly && kind == XmbVisualizerKind.Gaia && gaiaReady) {
             XmbGaiaVisualizer(modifier = Modifier.fillMaxSize())
-        } else if (visualizerOnly && (kind == XmbVisualizerKind.DeepSpace || kind == XmbVisualizerKind.SolarSystem)) {
+        } else if (visualizerOnly && kind.space) {
             XmbDeepSpaceVisualizer(kind.id, levels, positionMs = { clock.now() }, playing = { !paused && clock.playing }, modifier = Modifier.fillMaxSize())
             XmbDeepSpaceCaption(font, u, Modifier.align(Alignment.TopStart).padding(start = d(28f), top = d(56f)))
         } else {
@@ -376,7 +375,7 @@ internal fun XmbNowPlaying(close: () -> Unit) {
                             when {
                                 !across && !upDown -> if (nameUp) visualizerOnly = false else kindChanged++
                                 kind == XmbVisualizerKind.Gaia -> XmbGaiaPresets.flick()
-                                kind == XmbVisualizerKind.DeepSpace || kind == XmbVisualizerKind.SolarSystem -> XmbDeepSpacePresets.flick(if ((if (across) dx else dy) > 0) -1 else 1)
+                                kind.space -> XmbDeepSpacePresets.flick(if ((if (across) dx else dy) > 0) -1 else 1)
                                 kind == XmbVisualizerKind.Valley && across -> XmbValleyPresets.flick(if (dx < 0) -1 else 1, 0)
                                 kind == XmbVisualizerKind.Valley -> XmbValleyPresets.flick(0, if (dy < 0) -1 else 1)
                             }

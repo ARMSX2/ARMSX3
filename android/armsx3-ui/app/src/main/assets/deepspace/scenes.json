@@ -81,5 +81,15 @@
     "fs": "planet.glsl", "scale": 0.8, "seconds": 45, "sky": "sky.bin", "skyGain": 0.6, "bloom": 0.3,
     "textures": {"uMap": "planets/neptune.webp"}, "floats": {"uTilt": 0.49, "uSpin": 0.035, "uBands": 0.5}, "vec4s": {"uAtmo": [0.35, 0.55, 1.0, 0.9]}}
   ]
+ },
+ "collision": {
+  "order": "sequence",
+  "scenes": [
+   {"name": "Collision", "credit": "Surface maps: Solar System Scope (CC BY 4.0), from NASA mission data",
+    "fs": "earths.glsl", "scale": 0.6, "seconds": 60, "sky": "sky.bin", "skyGain": 0.6, "bloom": 0.5,
+    "mesh": {"vs": "earths_mesh.vert", "fs": "earths_mesh.frag", "count": 279936},
+    "points": {"vs": "earths.vert", "count": 35680, "target": "scene"},
+    "textures": {"uMap": "planets/earth.webp", "uNight": "planets/earth_night.webp", "uClouds": "planets/earth_clouds.webp"}}
+  ]
  }
 }

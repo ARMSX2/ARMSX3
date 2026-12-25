@@ -529,8 +529,8 @@ internal fun xmbFovy(fovy: Float, aspect: Float): Float {
 }
 
 /**
- * The visualizers to choose between in Now Playing: the console's, ARMSX3's own Solar System and
- * Deep Space, then the PSP's lines.
+ * The visualizers to choose between in Now Playing: the console's, ARMSX3's own Solar System,
+ * Deep Space and Collision, then the PSP's lines.
  */
 internal enum class XmbVisualizerKind(val id: String, val title: String) {
     Waves("waves", "Waves"),
@@ -538,7 +538,11 @@ internal enum class XmbVisualizerKind(val id: String, val title: String) {
     Gaia("gaia", "Gaia"),
     SolarSystem("solarsystem", "Solar System"),
     DeepSpace("deepspace", "Deep Space"),
-    Lines("lines", "Lines"),
+    Collision("collision", "Collision"),
+    Lines("lines", "Lines");
+
+    /** Drawn by the Deep Space engine, which has a show of this name in scenes.json. */
+    val space: Boolean get() = this == SolarSystem || this == DeepSpace || this == Collision
 }
 
 /**

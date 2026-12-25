@@ -39,6 +39,8 @@ import kotlin.math.sqrt
  * and the northern lights. What each scene is lives in assets/deepspace: scenes.json lists them,
  * shaders/ holds their GLSL, and the data and maps sit beside it.
  *
+ * Collision, a visualizer of its own on the same engine: two Earths meet, crumble and are gone.
+ *
  * A scene plays for its own length, then fades to the next (Deep Space shuffled, Solar System in
  * order out from the Sun); the right stick or a swipe moves on at once. The music drives each scene
  * a little, never its speed, and nothing flashes.
@@ -111,6 +113,10 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         val pointsLines: Int,
         val pointsSim: Boolean,
         val pointsInScene: Boolean,
+        /** Solid shapes made from the vertex number, drawn first with depth; the scene reads both (uMesh, uMeshDepth) */
+        val meshVs: String?,
+        val meshFs: String?,
+        val meshCount: Int,
         val textures: Map<String, String>,
         val floats: Map<String, Float>,
         val vec4s: Map<String, FloatArray>,
@@ -172,6 +178,9 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         private var skyProg: Prog? = null
         private var ptsProg: Prog? = null
         private var linesProg: Prog? = null
+        private var meshProg: Prog? = null
+        private var meshTarget: Target? = null
+        private var meshDepth = 0
         private var linesVao = 0
         private var sky: Points? = null
         private var pts: Points? = null
@@ -191,6 +200,10 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         private var leaving = false
         private var leaveReason = ""
         private var level = 0f
+        /** When the last four strong beats came, in the scene's seconds, for the scenes that throw things on them */
+        private val beats = FloatArray(4) { -100f }
+        private var beatAt = 0
+        private var lastBeat = -100f
         private var hold = false
         private var lastSave = 0f
 
@@ -305,7 +318,13 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
 
         private fun tick(dt: Float) {
             totalTime += dt
-            level += (drive().coerceIn(0f, 1f) - level) * min(1f, dt * 6f)
+            val now = drive().coerceIn(0f, 1f)
+            if (now - level > 0.16f && totalTime - lastBeat > 0.35f) {
+                lastBeat = totalTime
+                beats[beatAt] = sceneTime
+                beatAt = (beatAt + 1) and 3
+            }
+            level += (now - level) * min(1f, dt * 6f)
             if (current < 0) { firstScene(); return }
             sceneTime += dt
             val s = scenes[current]
@@ -423,6 +442,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             this.variant = variant
             fade = 0f
             leaving = false
+            beats.fill(-100f)
             stage = -1
             dyn = learnedDyn[s.name] ?: 1f
             frameMs = 0f
@@ -436,7 +456,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             }
             // a program kept from an earlier scene keeps that scene's values: back to zero first,
             // or what one scene sets (the Sun's glow, say) carries into the next to use it
-            listOfNotNull(sceneProg, skyProg, ptsProg, linesProg).forEach { clearUniforms(it) }
+            listOfNotNull(sceneProg, skyProg, ptsProg, linesProg, meshProg).forEach { clearUniforms(it) }
             warm(s)
             justLoaded = true
             val title = s.variants.getOrNull(variant)
@@ -477,6 +497,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, t.fbo)
             GLES30.glViewport(0, 0, t.w, t.h)
             GLES30.glDisable(GLES30.GL_BLEND)
+            meshProg?.let { set(it, s, t.w, t.h); GLES30.glBindVertexArray(quadVao); GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 18) }
             set(prog, s, t.w, t.h)
             GLES30.glBindVertexArray(quadVao)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -497,6 +518,9 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             if (s.sky != null) {
                 skyProg = link(V + common + camPart + text("shaders/sky.vert"), pointsFs)
                 sky = pointsFromFile(s.sky, true)
+            }
+            if (s.meshVs != null && s.meshFs != null) {
+                meshProg = link(V + common + camPart + text("shaders/${s.meshVs}"), V + common + camPart + text("shaders/${s.meshFs}"))
             }
             if (s.pointsVs != null) {
                 ptsProg = link(V + common + camPart + text("shaders/${s.pointsVs}"), pointsFs)
@@ -527,7 +551,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
 
         private fun releaseScene() {
             // (the programs stay, in progCache)
-            sceneProg = null; skyProg = null; ptsProg = null; linesProg = null
+            sceneProg = null; skyProg = null; ptsProg = null; linesProg = null; meshProg = null
             for (p in listOfNotNull(sky, pts)) {
                 GLES30.glDeleteVertexArrays(1, intArrayOf(p.vao), 0)
                 if (p.buffers.isNotEmpty()) GLES30.glDeleteBuffers(p.buffers.size, p.buffers, 0)
@@ -547,11 +571,21 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             GLES30.glUniform1f(p.u("uSeed"), seed)
             GLES30.glUniform1f(p.u("uVariant"), variant.toFloat())
             GLES30.glUniform1f(p.u("uLevel"), level)
+            GLES30.glUniform4fv(p.u("uBeats"), 1, beats, 0)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, noiseTex)
             GLES30.glUniform1i(p.u("uNoise"), 0)
             for ((n, v) in s.floats) GLES30.glUniform1f(p.u(n), v)
             for ((n, v) in vec4s) GLES30.glUniform4fv(p.u(n), v.size / 4, v, 0)
+            // the solid shapes' picture and depth, for the passes drawn after them
+            val mesh = meshTarget
+            for ((n, unit, t) in listOf(Triple("uMesh", 13, mesh?.tex ?: blankTex), Triple("uMeshDepth", 14, if (mesh != null) meshDepth else blankTex))) {
+                val loc = p.u(n)
+                if (loc < 0) continue
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t)
+                GLES30.glUniform1i(loc, unit)
+            }
             var unit = 1
             for ((n, t) in textures) {
                 val loc = p.u(n)
@@ -620,6 +654,21 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             val cap = MAX_SIDE.toFloat() / max(w, h)
             val k = (min(s.scale, cap) * dyn).coerceAtLeast(0.15f)
             val tg = targets((w * k).roundToInt().coerceAtLeast(16), (h * k).roundToInt().coerceAtLeast(16))
+
+            val mp = meshProg
+            if (mp != null) {
+                val mt = meshTargets(tg.w, tg.h)
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, mt.fbo)
+                GLES30.glViewport(0, 0, mt.w, mt.h)
+                GLES30.glDisable(GLES30.GL_BLEND)
+                GLES30.glClearColor(0f, 0f, 0f, 0f)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+                GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+                set(mp, s, mt.w, mt.h)
+                GLES30.glBindVertexArray(quadVao)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, s.meshCount)
+                GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+            }
 
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, tg.fbo)
             GLES30.glViewport(0, 0, tg.w, tg.h)
@@ -713,6 +762,29 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             return t
         }
 
+        /** Where the solid shapes are drawn: their colour, and a depth the later passes read. */
+        private fun meshTargets(w: Int, h: Int): Target {
+            meshTarget?.let { if (it.w == w && it.h == h) return it }
+            meshTarget?.let {
+                GLES30.glDeleteFramebuffers(1, intArrayOf(it.fbo), 0)
+                GLES30.glDeleteTextures(2, intArrayOf(it.tex, meshDepth), 0)
+            }
+            val t = newTarget(w, h)
+            val d = IntArray(1)
+            GLES30.glGenTextures(1, d, 0)
+            meshDepth = d[0]
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, meshDepth)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_DEPTH_COMPONENT24, w, h, 0, GLES30.GL_DEPTH_COMPONENT, GLES30.GL_UNSIGNED_INT, null)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_TEXTURE_2D, meshDepth, 0)
+            meshTarget = t
+            return t
+        }
+
         private fun newTarget(w: Int, h: Int): Target {
             val t = IntArray(1)
             GLES30.glGenTextures(1, t, 0)
@@ -791,6 +863,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 val pts = o.optJSONObject("points")
+                val mesh = o.optJSONObject("mesh")
                 val tex = o.optJSONObject("textures")
                 val fl = o.optJSONObject("floats")
                 val v4 = o.optJSONObject("vec4s")
@@ -811,6 +884,9 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
                     pointsLines = pts?.optInt("lines", 0) ?: 0,
                     pointsSim = pts?.has("sim") == true,
                     pointsInScene = pts?.optString("target") == "scene",
+                    meshVs = mesh?.optString("vs")?.ifEmpty { null },
+                    meshFs = mesh?.optString("fs")?.ifEmpty { null },
+                    meshCount = mesh?.optInt("count", 0) ?: 0,
                     textures = tex?.keys()?.asSequence()?.associateWith { tex.getString(it) } ?: emptyMap(),
                     floats = fl?.keys()?.asSequence()?.associateWith { fl.getDouble(it).toFloat() } ?: emptyMap(),
                     vec4s = v4?.keys()?.asSequence()?.associateWith { k -> v4.getJSONArray(k).let { a -> FloatArray(a.length()) { a.getDouble(it).toFloat() } } } ?: emptyMap(),
@@ -1113,7 +1189,7 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
         private const val V = "#version 300 es\n"
         private const val TIME_ELAPSED = 0x88BF // GL_TIME_ELAPSED_EXT
         private const val GPU_DISJOINT = 0x8FBB // GL_GPU_DISJOINT_EXT
-        private val OWN_SAMPLERS = setOf("uScene", "uBloom", "uSrc")
+        private val OWN_SAMPLERS = setOf("uScene", "uBloom", "uSrc", "uMesh", "uMeshDepth")
         /** The camera the passes without one of their own are given. */
         private const val STUB = "void camera(out vec3 e, out vec3 t, out vec3 u, out float f) { e = vec3(0.0); t = vec3(0.0, 0.0, 1.0); u = vec3(0.0, 1.0, 0.0); f = 60.0; }\n"
 
