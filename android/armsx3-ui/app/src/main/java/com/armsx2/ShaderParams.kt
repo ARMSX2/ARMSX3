@@ -188,6 +188,41 @@ object ShaderParams {
      *  up as a real file, and a name is whatever the user typed. */
     private val UNSAFE_NAME = Regex("[^A-Za-z0-9 _.-]")
 
+    private fun safeName(name: String): String = name.trim().replace(UNSAFE_NAME, "_")
+
+    /** True when saving as [name] would write over a preset already saved. */
+    fun hasSavedPreset(context: Context, name: String): Boolean {
+        val safe = safeName(name)
+        return safe.isNotEmpty() && File(ShaderRepo.userPresetDir(context), "$safe.slangp").exists()
+    }
+
+    private val REFERENCE_LINE = Regex("#reference\\s+\"(.+)\"")
+    private val VALUE_LINE = Regex("([^\\s=]+)\\s*=\\s*\"([^\"]*)\"")
+
+    /**
+     * What a preset saved here stands on: the pack's preset, and the values saved over it on the way.
+     *
+     * A preset saved from another saved one takes that one's values in instead of referring to it.
+     * Saved under its own name, or under that of a preset it came from, it would otherwise refer
+     * to itself and no longer load. A file holding anything but a reference and values is a preset
+     * of its own, and the walk ends there.
+     */
+    internal fun resolveSaved(preset: File, dir: File): Pair<File, Map<String, String>> {
+        var at = preset
+        val values = LinkedHashMap<String, String>()
+        val seen = HashSet<File>()
+        while (at.absoluteFile.parentFile?.normalize() == dir.absoluteFile.normalize() && seen.add(at.absoluteFile.normalize())) {
+            val lines = runCatching { at.readLines() }.getOrNull()?.map { it.trim() }?.filter { it.isNotEmpty() } ?: break
+            val reference = lines.mapNotNull { REFERENCE_LINE.matchEntire(it)?.groupValues?.get(1) }.singleOrNull() ?: break
+            val own = lines.mapNotNull { VALUE_LINE.matchEntire(it)?.destructured?.let { (k, v) -> k to v } }
+            if (own.size + 1 != lines.size) break
+            // Nearer the saved preset wins, so what is already there stays.
+            own.forEach { (k, v) -> values.putIfAbsent(k, v) }
+            at = File(reference).takeIf { it.isAbsolute } ?: File(dir, reference).normalize()
+        }
+        return at to values
+    }
+
     /** Write [overrides] over [basePreset] as a new preset named [name], returning its
      *  path, or null if it couldn't be written.
      *
@@ -211,13 +246,15 @@ object ShaderParams {
         basePreset: String,
         overrides: Map<String, Float>,
     ): String? {
-        val safe = name.trim().replace(UNSAFE_NAME, "_")
+        val safe = safeName(name)
         if (safe.isEmpty() || basePreset.isBlank()) return null
 
         return try {
             val dir = ShaderRepo.userPresetDir(context)
             val out = File(dir, "$safe.slangp")
-            val base = File(basePreset)
+            val (base, saved) = resolveSaved(File(basePreset), dir)
+            // A whole preset dropped into the folder: there is nothing to refer to once it is gone.
+            if (base.absoluteFile.normalize() == out.absoluteFile.normalize()) return null
 
             // Relative where possible so the pair survives the data folder moving (a
             // real scenario — it's why input profiles are portable too). relativeTo
@@ -230,10 +267,9 @@ object ShaderParams {
                 append("#reference \"").append(reference).append("\"\n\n")
                 // Locale.US is not cosmetic: a locale with a comma decimal separator
                 // would emit `1,5` and the preset parser would read it as garbage.
-                overrides.forEach { (param, value) ->
-                    append(param).append(" = \"")
-                        .append(String.format(Locale.US, "%.6f", value)).append("\"\n")
-                }
+                val values = LinkedHashMap(saved)
+                overrides.forEach { (param, value) -> values[param] = String.format(Locale.US, "%.6f", value) }
+                values.forEach { (param, value) -> append(param).append(" = \"").append(value).append("\"\n") }
             }
             out.writeText(text)
             out.absolutePath

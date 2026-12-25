@@ -1,5 +1,6 @@
 package com.armsx2.ui.controls
 
+import com.armsx2.ui.common.askBeforeReplacing
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -288,7 +289,12 @@ private fun ProfilePanel(state: ControllerManagerUiState, viewModel: ControllerM
                 placeholder = { Text(str("pad.padProfiles.namePlaceholder")) },
                 modifier = Modifier.weight(1f),
             )
-            val save = { if (viewModel.saveProfile(newName.value)) newName.value = "" }
+            val save = {
+                val name = newName.value
+                askBeforeReplacing(name, ControllerMappings.hasProfile(name)) {
+                    if (viewModel.saveProfile(name)) newName.value = ""
+                }
+            }
             OutlinedButton(
                 onClick = save,
                 enabled = newName.value.isNotBlank(),

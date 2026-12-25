@@ -782,7 +782,9 @@ fun PadTab(state: MutableState<Settings>) {
                 val label = str("pad.padProfiles.namePlaceholder")
                 com.armsx2.ui.xmb.XmbCollected(c, com.armsx2.ui.xmb.XmbNode.Action("pad.profile.save", str("pad.padProfiles.saveAs"), c.icon, str("pad.padProfiles.saveNewLabel")) {
                     com.armsx2.ui.xmb.XmbKeyboard.ask(label) { typed ->
-                        if (typed.isNotBlank()) ControllerMappings.saveProfile(typed.trim(), editPlayer.intValue, liveEditSerial())
+                        if (typed.isNotBlank()) com.armsx2.ui.common.askBeforeReplacing(typed, ControllerMappings.hasProfile(typed)) {
+                            ControllerMappings.saveProfile(typed.trim(), editPlayer.intValue, liveEditSerial())
+                        }
                     }
                 })
                 return@CollapsibleSection
@@ -811,8 +813,10 @@ fun PadTab(state: MutableState<Settings>) {
                     modifier = Modifier.weight(1f),
                 )
                 val save: () -> Unit = {
-                    if (ControllerMappings.saveProfile(newName.value, editPlayer.intValue, liveEditSerial()))
-                        newName.value = ""
+                    val name = newName.value
+                    com.armsx2.ui.common.askBeforeReplacing(name, ControllerMappings.hasProfile(name)) {
+                        if (ControllerMappings.saveProfile(name, editPlayer.intValue, liveEditSerial())) newName.value = ""
+                    }
                 }
                 Box(
                     Modifier

@@ -906,6 +906,9 @@ object ControllerMappings {
         return store.keys().asSequence().toList().sortedBy { it.lowercase() }
     }
 
+    /** True when a profile called [name] is already saved, so saving under it would replace it. */
+    fun hasProfile(name: String): Boolean = name.trim() in listProfiles()
+
     /** Snapshot [player]'s mapping at [serial]'s tier under [name], overwriting a
      *  same-named profile. Returns false if the name is blank — the caller reports
      *  that rather than silently doing nothing. */

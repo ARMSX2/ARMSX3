@@ -111,6 +111,10 @@ object ShaderParamsEditor {
      *  button is highlighted (0 = Cancel, 1 = Reset). An in-layout card rather than an
      *  AlertDialog: a Dialog is its own focused window and would swallow the pad. */
     internal val confirmReset = mutableStateOf<Int?>(null)
+    /** The name of a saved preset the card is asking about replacing; null when it asks about the reset. */
+    internal val replacing = mutableStateOf<String?>(null)
+    /** A name settled on, for the host to save under. */
+    internal val saveAs = mutableStateOf<String?>(null)
     /** True while the keyboard is up FOR US, so its close means "save with this name". */
     internal val saving = mutableStateOf(false)
 
@@ -127,7 +131,8 @@ object ShaderParamsEditor {
         params.value = null
         lines.value = emptyList()
         selected.intValue = 0
-        confirmReset.value = null
+        dismissCard()
+        saveAs.value = null
         saving.value = false
         request.value = Request(preset, onChange, onPresetSaved)
     }
@@ -137,7 +142,8 @@ object ShaderParamsEditor {
         request.value = null
         params.value = null
         lines.value = emptyList()
-        confirmReset.value = null
+        dismissCard()
+        saveAs.value = null
         saving.value = false
     }
 
@@ -203,8 +209,7 @@ object ShaderParamsEditor {
 
     fun confirm() {
         confirmReset.value?.let { at ->
-            if (at == 1) resetAll()
-            confirmReset.value = null
+            if (at == 1) confirmCard() else dismissCard()
             return
         }
         when (val line = lines.value.getOrNull(selected.intValue)) {
@@ -219,12 +224,29 @@ object ShaderParamsEditor {
 
     /** B / Back: back out of the confirm card first, then the editor. */
     fun back(): Boolean {
-        if (confirmReset.value != null) { confirmReset.value = null; return true }
+        if (confirmReset.value != null) { dismissCard(); return true }
         close()
         return true
     }
 
     fun resetAll() = commit(emptyMap())
+
+    /** Asks before the preset already saved as [name] is replaced, on the card the reset uses. */
+    internal fun askReplace(name: String) {
+        replacing.value = name
+        confirmReset.value = 0
+    }
+
+    internal fun confirmCard() {
+        val name = replacing.value
+        dismissCard()
+        if (name != null) saveAs.value = name else resetAll()
+    }
+
+    internal fun dismissCard() {
+        confirmReset.value = null
+        replacing.value = null
+    }
 
     internal fun beginSave() {
         if (overrides.value.isEmpty()) return
@@ -265,16 +287,24 @@ fun ShaderParamsEditorHost() {
             ShaderParamsEditor.saving.value = false
             val name = LibraryKeyboard.text.value.trim()
             if (name.isNotEmpty()) {
-                val path = withContext(Dispatchers.IO) {
-                    ShaderParams.savePreset(context, name, req.preset, ShaderParamsEditor.overrides.value)
-                }
-                if (path != null) {
-                    // Select the saved preset and get out: the editor is now showing the
-                    // wrong preset's parameters, and the saved one's ARE these values.
-                    req.onPresetSaved(path)
-                    ShaderParamsEditor.close()
-                }
+                val taken = withContext(Dispatchers.IO) { ShaderParams.hasSavedPreset(context, name) }
+                if (taken) ShaderParamsEditor.askReplace(name) else ShaderParamsEditor.saveAs.value = name
             }
+        }
+    }
+
+    LaunchedEffect(ShaderParamsEditor.saveAs.value) {
+        val name = ShaderParamsEditor.saveAs.value ?: return@LaunchedEffect
+        val path = withContext(Dispatchers.IO) {
+            ShaderParams.savePreset(context, name, req.preset, ShaderParamsEditor.overrides.value)
+        }
+        if (path != null) {
+            // Select the saved preset and get out: the editor is now showing the
+            // wrong preset's parameters, and the saved one's ARE these values.
+            req.onPresetSaved(path)
+            ShaderParamsEditor.close()
+        } else {
+            ShaderParamsEditor.saveAs.value = null
         }
     }
 
@@ -516,11 +546,12 @@ private fun StepButton(label: String, onClick: () -> Unit) {
     }
 }
 
-/** In-layout confirm for the one destructive action. NOT an AlertDialog — that's its own
+/** In-layout confirm for the reset, and for saving over a preset already saved. NOT an AlertDialog — that's its own
  *  focused window and would swallow the pad this screen runs on. Nav is the editor's:
  *  ←→ picks a button, A activates, B cancels (see [ShaderParamsEditor.move]/[confirm]). */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.ResetConfirmCard(at: Int) {
+    val replacing = ShaderParamsEditor.replacing.value
     Box(
         Modifier
             .fillMaxSize()
@@ -538,7 +569,8 @@ private fun androidx.compose.foundation.layout.BoxScope.ResetConfirmCard(at: Int
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                str("renderer.shaderChain.params.resetAll.confirmTitle"),
+                if (replacing != null) str("save.replace.title").replace("%s", replacing)
+                else str("renderer.shaderChain.params.resetAll.confirmTitle"),
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -546,7 +578,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ResetConfirmCard(at: Int
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                str("renderer.shaderChain.params.resetAll.confirmBody"),
+                str(if (replacing != null) "save.replace.body" else "renderer.shaderChain.params.resetAll.confirmBody"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
@@ -557,15 +589,12 @@ private fun androidx.compose.foundation.layout.BoxScope.ResetConfirmCard(at: Int
                     label = str("action.cancel"),
                     highlighted = at == 0,
                     destructive = false,
-                ) { ShaderParamsEditor.confirmReset.value = null }
+                ) { ShaderParamsEditor.dismissCard() }
                 ConfirmButton(
-                    label = str("action.reset"),
+                    label = str(if (replacing != null) "action.replace" else "action.reset"),
                     highlighted = at == 1,
                     destructive = true,
-                ) {
-                    ShaderParamsEditor.resetAll()
-                    ShaderParamsEditor.confirmReset.value = null
-                }
+                ) { ShaderParamsEditor.confirmCard() }
             }
         }
     }

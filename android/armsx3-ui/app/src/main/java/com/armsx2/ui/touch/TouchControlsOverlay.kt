@@ -2952,8 +2952,11 @@ private fun ProfilePicker(onDismiss: () -> Unit) {
                         .clip(RoundedCornerShape(6.dp))
                         .background(Colors.pasx2_blue)
                         .clickable(enabled = newName.isNotBlank()) {
-                            TouchControls.saveAsNewProfile(newName)
-                            newName = ""
+                            val name = newName
+                            com.armsx2.ui.common.askBeforeReplacing(name, TouchControls.hasProfile(name)) {
+                                TouchControls.saveAsNewProfile(name)
+                                newName = ""
+                            }
                         }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {

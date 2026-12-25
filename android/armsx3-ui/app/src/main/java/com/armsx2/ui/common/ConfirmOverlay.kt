@@ -252,6 +252,21 @@ object GlobalConfirm {
     }
 }
 
+/**
+ * Runs [save] straight away, or after a question when something is [taken] under [name] already:
+ * saving a profile under a name in use replaces what it held.
+ */
+internal fun askBeforeReplacing(name: String, taken: Boolean, save: () -> Unit) {
+    if (!taken) return save()
+    GlobalConfirm.ask(
+        title = com.armsx2.i18n.I18n.get("save.replace.title").replace("%s", name.trim()),
+        message = com.armsx2.i18n.I18n.get("save.replace.body"),
+        confirmLabel = com.armsx2.i18n.I18n.get("action.replace"),
+        destructive = true,
+        onConfirm = save,
+    )
+}
+
 @Composable
 internal fun ConfirmButton(
     label: String,

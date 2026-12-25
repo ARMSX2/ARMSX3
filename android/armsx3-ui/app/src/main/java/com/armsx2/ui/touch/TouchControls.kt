@@ -1121,6 +1121,9 @@ object TouchControls {
         selectedButton.value = null
     }
 
+    /** True when a touch profile called [name] is already saved. */
+    fun hasProfile(name: String): Boolean = name.trim().let { n -> profiles.any { it.name == n } }
+
     /** Persist the live edit state under a new profile name. If the name
      *  collides, the existing profile is overwritten. Switches to the new
      *  profile. */

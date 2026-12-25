@@ -90,7 +90,11 @@ fun xmbControllerMappingNode(): XmbNode {
         }
         if (s.profiles.isEmpty()) add(XmbNode.Action("controls.profiles.none", none, icon) {})
         add(XmbNode.Action("controls.profile.save", saveAs, icon, saveNew) {
-            XmbKeyboard.ask(namePlaceholder) { typed -> if (typed.isNotBlank()) vm.saveProfile(typed.trim()) }
+            XmbKeyboard.ask(namePlaceholder) { typed ->
+                if (typed.isNotBlank()) com.armsx2.ui.common.askBeforeReplacing(typed, ControllerMappings.hasProfile(typed)) {
+                    vm.saveProfile(typed.trim())
+                }
+            }
         })
     }
 
