@@ -1072,6 +1072,11 @@ object ControllerMappings {
         // Turns Turbo off and on for every button marked with it, without opening Button Mapping.
         // The marks themselves are kept. Appended last for the persisted-by-ordinal reason above.
         TURBO_TOGGLE("pad.turbotoggle.keycode", "Turbo Buttons (toggle)", labelKey = "hotkeys.turbo.label"),
+        // Close Game and Close Game & Quit without their question, for players who want to leave at
+        // once. The two above keep asking: a stray press of a button bound to one would lose unsaved
+        // progress. Appended last for the persisted-by-ordinal reason above.
+        CLOSE_GAME_NOW("pad.closegamenow.keycode", "Close Game (no confirm)", labelKey = "hotkeys.closeNow.label"),
+        QUIT_APP_NOW("pad.quitappnow.keycode", "Close Game & Quit (no confirm)", labelKey = "hotkeys.quitNow.label"),
         ;
 
         val label: String get() = labelKey?.let { com.armsx2.i18n.I18n.get(it) } ?: englishLabel
@@ -1080,11 +1085,17 @@ object ControllerMappings {
     /**
      * The hotkeys in the order the screens list them. The enum's order is persisted (ordinals,
      * append only), so a later addition lands at the end even when it belongs beside an older
-     * one: the Pressure Modifier toggle sat far below the hold binding it pairs with.
+     * one: the Pressure Modifier toggle beside the hold binding, each no-confirm close beside the
+     * close that asks.
      */
     val hotkeysInDisplayOrder: List<SysHotkey> by lazy {
-        val out = SysHotkey.entries.filter { it != SysHotkey.PRESSURE_MOD_TOGGLE }.toMutableList()
-        out.add(out.indexOf(SysHotkey.PRESSURE_MOD) + 1, SysHotkey.PRESSURE_MOD_TOGGLE)
+        val placed = listOf(
+            SysHotkey.PRESSURE_MOD to SysHotkey.PRESSURE_MOD_TOGGLE,
+            SysHotkey.CLOSE_GAME to SysHotkey.CLOSE_GAME_NOW,
+            SysHotkey.QUIT_APP to SysHotkey.QUIT_APP_NOW,
+        )
+        val out = SysHotkey.entries.filter { hk -> placed.none { it.second == hk } }.toMutableList()
+        for ((after, hk) in placed) out.add(out.indexOf(after) + 1, hk)
         out
     }
 
@@ -1395,11 +1406,11 @@ object ControllerMappings {
         hotkeyBindTick.value++
     }
 
-    /** Bumped after a (re)bind so observing UI recomposes. */
-    val hotkeyBindTick = mutableStateOf(0)
-}
     /** Stop waiting for a button with nothing bound: the screen that asked for it is gone. */
     fun cancelHotkeyCapture() {
         if (captureHotkey.value != null) endHotkeyCapture()
     }
 
+    /** Bumped after a (re)bind so observing UI recomposes. */
+    val hotkeyBindTick = mutableStateOf(0)
+}

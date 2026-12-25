@@ -213,9 +213,14 @@ object GlobalConfirm {
          *  from, say. Anything focusable in it registers under the layer it is given. */
         val extra: (@Composable (layer: String) -> Unit)? = null,
         val alternative: Pair<String, () -> Unit>? = null,
+        val onDismiss: (() -> Unit)? = null,
+        val overGame: Boolean = false,
     )
 
     val pending = mutableStateOf<Request?>(null)
+
+    /** A question asked over the game itself, with no menu up: it has the pad to itself. */
+    val overGame: Boolean get() = pending.value?.overGame == true
 
     fun ask(
         title: String,
@@ -225,14 +230,30 @@ object GlobalConfirm {
         extra: (@Composable (layer: String) -> Unit)? = null,
         /** A second answer, as [ConfirmOverlay]'s. */
         alternative: Pair<String, () -> Unit>? = null,
+        /** Runs when it is answered no: Cancel, B, Back or a tap outside. */
+        onDismiss: (() -> Unit)? = null,
+        /** Asked over the running game, see [GlobalConfirm.overGame]. */
+        overGame: Boolean = false,
         onConfirm: () -> Unit,
     ) {
         val second = alternative?.let { (label, onPick) -> label to { pending.value = null; onPick() } }
-        pending.value = Request(title, message, confirmLabel, destructive, onConfirm, extra, second)
+        pending.value = Request(title, message, confirmLabel, destructive, onConfirm, extra, second, onDismiss, overGame)
     }
 
     fun dismiss() {
         pending.value = null
+    }
+
+    /** Answer it no. */
+    fun decline() {
+        val request = pending.value ?: return
+        pending.value = null
+        request.onDismiss?.invoke()
+    }
+
+    /** Take a question over the game away unanswered: a menu is taking its place, or the game ended. */
+    fun dropOverGame() {
+        if (overGame) pending.value = null
     }
 
     @Composable
@@ -250,7 +271,7 @@ object GlobalConfirm {
                         pending.value = null
                         request.onConfirm()
                     },
-                    onDismiss = { pending.value = null },
+                    onDismiss = ::decline,
                     alternative = request.alternative,
                 )
             }
@@ -268,7 +289,7 @@ object GlobalConfirm {
                 pending.value = null
                 request.onConfirm()
             },
-            onDismiss = { pending.value = null },
+            onDismiss = ::decline,
             extra = request.extra,
             alternative = request.alternative,
         )

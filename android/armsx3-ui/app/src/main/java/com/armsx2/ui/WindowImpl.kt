@@ -60,7 +60,8 @@ object WindowImpl {
             // The shader editor can be opened from the pause menu, which CLOSES as it
             // opens — without this the game would take focus back mid-edit and eat the
             // D-pad the editor runs on.
-            com.armsx2.ui.common.ShaderParamsEditor.visible
+            com.armsx2.ui.common.ShaderParamsEditor.visible ||
+            com.armsx2.ui.common.GlobalConfirm.overGame
 
     fun openInGameScreen(screen: InGameScreen) {
         overlayVisible.value = false

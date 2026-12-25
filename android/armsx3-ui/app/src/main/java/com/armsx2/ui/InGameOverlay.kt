@@ -176,8 +176,13 @@ object InGameOverlay {
 
     fun open() {
         if (WindowImpl.overlayVisible.value) return
+        // The app going to the background with a hotkey's question up: the menu takes its place, the
+        // game still paused.
+        com.armsx2.ui.common.GlobalConfirm.dropOverGame()
         // XMB mode opens on the XMB each time, even after Quick Menu showed this pause menu.
         com.armsx2.ui.xmb.XmbInGame.classic.value = false
+        // A question left on it when it last closed was about that visit.
+        com.armsx2.ui.xmb.XmbInGame.controller.dialog = null
         // getPauseGameSerial() formats as "SLUS-21621 (A422BB13)", but GameInfo.settingsKey — what
         // every other reader and writer keys on — is the BARE serial. Used raw, this stored
         // settings under "SLUS-21621 (A422BB13)" while boot looked up "SLUS-21621", so per-game
