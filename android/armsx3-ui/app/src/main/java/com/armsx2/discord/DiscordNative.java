@@ -95,9 +95,12 @@ public final class DiscordNative {
     /** Publish what is running. Empty title = back in the library. raPresence is
      *  RetroAchievements' own rich-presence line, or empty when RA is off. remotePlayParty is the
      *  party id of a remote play session with both players in, or empty outside one. With
-     *  showGameInStatus off, the status reads "Playing ARMSX3" instead of the game. */
+     *  showGameInStatus off, the status reads "Playing ARMSX3" instead of the game. players and
+     *  mostPlayers are the game's own session, with the party id for it; 0 when it has none. gameDetails
+     *  is the longer line a game says about itself, or empty. */
     public static native void setPlaying(String serial, String title, String coverUrl, String raPresence,
-            String remotePlayParty, boolean showGameInStatus);
+            String remotePlayParty, boolean showGameInStatus, int players, int mostPlayers,
+            String gameDetails);
 
     /** Friends in ARMSX2, as name/game/serial/avatar records. */
     public static native String friends();

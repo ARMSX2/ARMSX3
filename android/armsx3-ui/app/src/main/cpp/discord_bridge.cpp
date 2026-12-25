@@ -47,6 +47,9 @@ constexpr char kFS = '\x1F';
 /// Record separator between friends.
 constexpr char kRS = '\x1E';
 
+/// The title of the activity, unless a game that says something about itself takes it.
+constexpr const char* kAppName = "ARMSX3";
+
 /// DiscordPresence's BridgeStatus values. These are NOT the SDK's enum, and the
 /// two do not line up -- SDK Ready is 3, which is DiscordPresence.CONNECTING.
 /// Returning the raw SDK value made a fully connected client report "connecting"
@@ -105,12 +108,17 @@ struct State {
     std::string want_party;
     // Friends > Show the game in my status. Off, the status reads "Playing ARMSX3".
     bool want_show_game = true;
+    // The game's own session, where it says how many are in it; 0 otherwise.
+    int want_players = 0;
+    int want_most_players = 0;
+    std::string want_game_details;
     bool want_pending = false;
 };
 
 void applyPresence(const std::string& serial, const std::string& title,
                    const std::string& cover, const std::string& ra, const std::string& party,
-                   bool show_game);
+                   bool show_game, int players, int most_players,
+                   const std::string& game_details);
 
 State& state() {
     static State s;
@@ -178,8 +186,9 @@ Java_com_armsx2_discord_DiscordNative_start(JNIEnv* env, jclass, jstring jtoken)
 
                 // Replay presence that arrived before we were ready.
                 bool replay = false;
-                std::string serial, title, cover, ra, party;
+                std::string serial, title, cover, ra, party, game_details;
                 bool show_game = true;
+                int players = 0, most_players = 0;
                 {
                     std::lock_guard<std::mutex> lock(st.text_mutex);
                     if (st.want_pending) {
@@ -190,12 +199,16 @@ Java_com_armsx2_discord_DiscordNative_start(JNIEnv* env, jclass, jstring jtoken)
                         ra = st.want_ra;
                         party = st.want_party;
                         show_game = st.want_show_game;
+                        players = st.want_players;
+                        most_players = st.want_most_players;
+                        game_details = st.want_game_details;
                         st.want_pending = false;
                     }
                 }
                 if (replay) {
                     LOGI("replaying queued presence");
-                    applyPresence(serial, title, cover, ra, party, show_game);
+                    applyPresence(serial, title, cover, ra, party, show_game, players, most_players,
+                                  game_details);
                 }
             } else if (status == discordpp::Client::Status::Disconnected && code != 0) {
                 std::lock_guard<std::mutex> lock(st.text_mutex);
@@ -315,7 +328,8 @@ JNIEXPORT void JNICALL
 Java_com_armsx2_discord_DiscordNative_setPlaying(JNIEnv* env, jclass, jstring jserial,
                                                  jstring jtitle, jstring jcoverUrl,
                                                  jstring jraPresence, jstring jparty,
-                                                 jboolean jshowGame) {
+                                                 jboolean jshowGame, jint jplayers,
+                                                 jint jmostPlayers, jstring jgameDetails) {
     State& s = state();
     const std::string serial = jstr(env, jserial);
     const std::string title = jstr(env, jtitle);
@@ -323,6 +337,7 @@ Java_com_armsx2_discord_DiscordNative_setPlaying(JNIEnv* env, jclass, jstring js
     const std::string ra = jstr(env, jraPresence);
     const std::string party = jstr(env, jparty);
     const bool show_game = jshowGame == JNI_TRUE;
+    const std::string game_details = jstr(env, jgameDetails);
 
     if (!s.client || !s.ready.load()) {
         // Queue rather than drop: the app pushes on the CONNECTED edge, which can
@@ -334,12 +349,15 @@ Java_com_armsx2_discord_DiscordNative_setPlaying(JNIEnv* env, jclass, jstring js
         s.want_ra = ra;
         s.want_party = party;
         s.want_show_game = show_game;
+        s.want_players = jplayers;
+        s.want_most_players = jmostPlayers;
+        s.want_game_details = game_details;
         s.want_pending = true;
         LOGI("presence queued until ready");
         return;
     }
 
-    applyPresence(serial, title, cover, ra, party, show_game);
+    applyPresence(serial, title, cover, ra, party, show_game, jplayers, jmostPlayers, game_details);
 }
 
 }  // extern "C"
@@ -348,7 +366,8 @@ namespace {
 
 void applyPresence(const std::string& serial, const std::string& title,
                    const std::string& cover, const std::string& ra, const std::string& party,
-                   bool show_game) {
+                   bool show_game, int players, int most_players,
+                   const std::string& game_details) {
     // Read back from a friend's status by DiscordPresence.parseFriends, so they must match it.
     static constexpr const char* kLibraryDetails = "In the library";
     static constexpr const char* kRemotePlayState = "Playing remote play";
@@ -360,13 +379,19 @@ void applyPresence(const std::string& serial, const std::string& title,
 
     discordpp::Activity activity{};
     activity.SetType(discordpp::ActivityTypes::Playing);
-    activity.SetName("ARMSX3");
+    // A game with a line of its own takes the title, as it has it on a PC, and its line goes where Discord lets text
+    // run over several rows. The ARMSX3 picture stays in the corner of the cover.
+    const bool own_title = !title.empty() && !game_details.empty() && show_game;
+    activity.SetName(own_title ? title : std::string(kAppName));
 
     // Details is the line rendered UNDER the application name on the activity
     // card -- it is where the game name belongs. The title was only ever going
     // into LargeText, which is the hover tooltip on the cover, so the card read
     // "ARMSX3" with artwork and no idea what was being played.
-    if (!title.empty()) {
+    if (own_title) {
+        activity.SetDetails(game_details);
+        activity.SetStatusDisplayType(discordpp::StatusDisplayTypes::Name);
+    } else if (!title.empty()) {
         activity.SetDetails(title);
         // The member list then reads "Playing <game>" instead of "Playing ARMSX3", unless the player
         // turned that off. The library keeps the application name. Contributed by bshar1865
@@ -381,7 +406,15 @@ void applyPresence(const std::string& serial, const std::string& title,
         activity.SetDetails(std::string(kLibraryDetails));
     }
 
-    if (!title.empty() && !party.empty()) {
+    if (!title.empty() && !party.empty() && players > 0 && !ra.empty()) {
+        // A game that says what is going on in it: its own line, and Discord adds "(3 of 16)".
+        activity.SetState(ra);
+        discordpp::ActivityParty group;
+        group.SetId(party);
+        group.SetCurrentSize(players);
+        group.SetMaxSize(most_players);
+        activity.SetParty(std::move(group));
+    } else if (!title.empty() && !party.empty()) {
         // Remote play with both players in. The second line says so, and the party, the same id
         // on both devices, is what makes Discord add "(2 of 2)" after it.
         activity.SetState(std::string(kRemotePlayState));
@@ -480,7 +513,8 @@ Java_com_armsx2_discord_DiscordNative_friends(JNIEnv* env, jclass) {
         }
         out += user->DisplayName();
         out += kFS;
-        out += activity->Details().value_or("");
+        // A game that took the title: its name is there, and the details are its own line.
+        out += activity->Name().empty() || activity->Name() == kAppName ? activity->Details().value_or("") : activity->Name();
         out += kFS;
         out += activity->State().value_or("");
         out += kFS;

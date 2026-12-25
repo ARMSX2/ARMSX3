@@ -225,6 +225,47 @@ object DiscordPresence {
         }.onFailure { Log.w(TAG, "ipc send($what) failed: ${it.message}") }
     }
 
+    /** What a running game says about itself: a short line, a longer one, and how many of how many players. */
+    private data class GameStatus(val text: String, val details: String, val players: Int, val max: Int)
+
+    private var lastGameStatus: GameStatus? = null
+
+    /** Discord shows a player count only for a party, and a party needs an id. It says nothing. */
+    private val gameParty = "game-" + java.util.UUID.randomUUID()
+
+    /**
+     * The status a game wrote for itself, or null. Any game can: it writes presence.txt next to its
+     * EBOOT.BIN, as UTF-8 lines, whenever something changes, and once when it starts:
+     *
+     *     text=Playing!
+     *     details=v1.5.1 - Character Select, Day Night Cycle
+     *     players=3
+     *     max=16
+     *
+     * Discord gives text one row, with "(3 of 16)" behind it, and lets details run over several.
+     * All but text may be left out. A file from before this app was started is a leftover.
+     */
+    private fun gameStatus(): GameStatus? {
+        val serial = MainActivityRuntime.currentGame.value?.serial?.takeIf { GAME_ID.matches(it) } ?: return null
+        return runCatching {
+            val file = java.io.File(com.armsx3.core.ARMSX3.rootDirectory, "config/dev_hdd0/game/$serial/USRDIR/presence.txt")
+            val started = System.currentTimeMillis() -
+                (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime())
+            // Cards keep times in steps of two seconds.
+            if (!file.isFile || file.length() !in 1..4096 || file.lastModified() < started - 2000) return null
+            val lines = file.readLines().associate { it.substringBefore('=').trim() to it.substringAfter('=', "").trim() }
+            fun line(key: String) = lines[key].orEmpty().filter { !it.isISOControl() }.take(RA_STATE_MAX)
+            // Discord turns down the whole status for a line of one character.
+            val text = line("text").takeIf { it.length >= 2 } ?: return null
+            val details = line("details").takeIf { it.length >= 2 }.orEmpty()
+            val players = lines["players"]?.toIntOrNull() ?: 0
+            val max = lines["max"]?.toIntOrNull() ?: 0
+            if (players in 1..max && max <= 1000) GameStatus(text, details, players, max) else GameStatus(text, details, 0, 0)
+        }.getOrNull()
+    }
+
+    private val GAME_ID = Regex("[A-Z0-9]{9}")
+
     // Last RA line published, so the poll below only re-pushes when it actually changes.
     private var lastRaPresence = ""
 
@@ -388,6 +429,8 @@ object DiscordPresence {
     private fun pushPresence() {
         val game = MainActivityRuntime.currentGame.value
         lastRaPresence = raPresence()
+        val own = gameStatus()
+        lastGameStatus = own
         val party = remotePlay.value
         val hostGame = party?.hostGame
         if (party != null && hostGame != null) {
@@ -407,8 +450,14 @@ object DiscordPresence {
             putString(DiscordIpc.DATA_SERIAL, game?.serial.orEmpty())
             putString(DiscordIpc.DATA_TITLE, game?.let { it.displayTitle(false) }.orEmpty())
             putString(DiscordIpc.DATA_COVER, coverOrLogo(game?.let { g -> g.serial?.let { HOMEBREW_PICTURES[it] } ?: g.coverUrl }))
-            putString(DiscordIpc.DATA_RA, lastRaPresence)
-            putString(DiscordIpc.DATA_PARTY, party?.id.orEmpty())
+            // The game's own line where it leaves one, else the RetroAchievements one.
+            putString(DiscordIpc.DATA_RA, own?.text ?: lastRaPresence)
+            putString(DiscordIpc.DATA_PARTY, party?.id ?: own?.takeIf { it.max > 0 }?.let { gameParty }.orEmpty())
+            if (party == null && own != null) {
+                putString(DiscordIpc.DATA_DETAILS, own.details)
+                putInt(DiscordIpc.DATA_PLAYERS, own.players)
+                putInt(DiscordIpc.DATA_MOST_PLAYERS, own.max)
+            }
             putBoolean(DiscordIpc.DATA_SHOW_GAME, showGameInStatus)
         })
     }
@@ -694,7 +743,7 @@ object DiscordPresence {
 
                 if (s == CONNECTED && ++sinceRaCheck >= RA_REPUSH_SECONDS) {
                     sinceRaCheck = 0
-                    if (raPresence() != lastRaPresence) pushPresence()
+                    if (raPresence() != lastRaPresence || gameStatus() != lastGameStatus) pushPresence()
                 }
 
                 error.value = if (s == FAILED) snap.getString(DiscordIpc.DATA_ERROR) else null

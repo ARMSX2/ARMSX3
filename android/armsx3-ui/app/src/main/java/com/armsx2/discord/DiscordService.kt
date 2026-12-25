@@ -132,6 +132,9 @@ class DiscordService : Service() {
                         d.getString(DiscordIpc.DATA_RA).orEmpty(),
                         d.getString(DiscordIpc.DATA_PARTY).orEmpty(),
                         d.getBoolean(DiscordIpc.DATA_SHOW_GAME, true),
+                        d.getInt(DiscordIpc.DATA_PLAYERS, 0),
+                        d.getInt(DiscordIpc.DATA_MOST_PLAYERS, 0),
+                        d.getString(DiscordIpc.DATA_DETAILS).orEmpty(),
                     )
                 }
             }
