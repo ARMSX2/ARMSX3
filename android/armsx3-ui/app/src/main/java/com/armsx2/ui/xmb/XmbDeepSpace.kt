@@ -321,14 +321,17 @@ internal class XmbDeepSpaceView(context: Context, private val show: String, priv
             if (sceneTime < 0.3f) return
             val s = scenes.getOrNull(current)
             if (s != null && s.fast && timer) {
-                if (fast && frameMs > 11.5f) { fast = false; slow += s.name }
+                // held at 60 by drawing its heavy moments at fewer pixels; 30 only when that is not enough
+                if (fast && frameMs > 9.5f && dyn > 0.7f && totalTime - lastDynChange > 0.15f) {
+                    dyn = max(0.7f, dyn * max(0.8f, min(0.94f, sqrt(8f / frameMs)))); lastDynChange = totalTime
+                } else if (fast && frameMs > 13f && dyn <= 0.7f && totalTime - lastDynChange > 0.5f) { fast = false; slow += s.name }
                 else if (!fast && frameMs < 6f && dyn >= 1f && s.name !in slow) fast = true
             } else fast = false
             // budget: under half the 33 ms frame, so the GPU idles between frames, its clock can drop
             // and the fan stays quiet; the heavy scenes are soft glows that lose little drawn smaller
             if (frameMs > 16f && dyn > 0.5f && totalTime - lastDynChange > 0.4f) {
                 dyn = max(0.5f, dyn * min(0.92f, sqrt(13f / frameMs))); lastDynChange = totalTime; frameMs = 0f
-            } else if (frameMs < 9f && dyn < 1f && totalTime - lastDynChange > 2f) {
+            } else if (frameMs < (if (fast) 5.5f else 9f) && dyn < 1f && totalTime - lastDynChange > 2f) {
                 dyn = min(1f, dyn * 1.1f); lastDynChange = totalTime
             }
             scenes.getOrNull(current)?.let { learnedDyn[it.name] = dyn }

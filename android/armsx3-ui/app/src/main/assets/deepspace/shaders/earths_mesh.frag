@@ -62,7 +62,7 @@ void main() {
         cl *= 1.0 - hurt * 0.65;
         vec3 light = vec3(1.0, 0.96, 0.9) * lit + vec3(0.42, 0.34, 0.28) * smoothstep(TOUCH - 3.0, TOUCH + 2.5, T) * (0.35 + 0.65 * max(dot(n, -d), 0.0)) + fl * max(dot(n, normalize(toF)) * 0.7 + 0.45, 0.0);
         vec3 surf = ground * light * 0.85;
-        surf += vec3(1.0, 0.92, 0.8) * water * (1.0 - hurt) * pow(max(dot(n, normalize(L - d)), 0.0), 60.0) * 1.3 * day;
+        surf += vec3(1.0, 0.92, 0.8) * water * (1.0 - hurt) * pow(max(dot(n, normalize(L - d)), 0.0), 60.0) * 0.45 * day;
         surf = mix(surf * (1.0 - 0.35 * cl), vec3(0.85, 0.87, 0.92) * light * 0.95, cl * 0.88);
 
         // the cities, going dark in patches as the wave from the contact reaches them
@@ -76,6 +76,7 @@ void main() {
         col = surf;
     }
     // seen from over the day side: exposed for the clouds
+    if (view() == 1) col *= 0.55;
     if (view() == 3) col *= mix(0.5, 1.0, smoothstep(TOUCH + 1.0, TOUCH + 5.0, T));
     frag = vec4(sqrt(clamp(col * 0.25, 0.0, 1.0)), 1.0);
 }
