@@ -1154,8 +1154,8 @@ private fun DiscreteSlider(
                 //          the parent verticalScroll takes over and scrolls the list.
                 //        - horizontal wins -> claim the pointer (consume) and drive the
                 //          value, following the finger live until lift.
-                //   3. Stay ONE awaitEachGesture so tap + drag share the same pointer and
-                //      a drag doesn't stall after its first jump (the OTHER old bug).
+                //   3. Stay ONE awaitEachGesture, so a drag doesn't stall after its first jump
+                //      (the OTHER old bug).
                 //   4. Route every value write through latestOnChange (never the captured
                 //      onChange), so editing this slider can't revert a sibling.
                 val edgePx = 6.dp.toPx()
@@ -1192,7 +1192,7 @@ private fun DiscreteSlider(
                     while (mode == 0) {
                         val event = awaitPointerEvent(PointerEventPass.Main)
                         val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                        if (!change.pressed) break // lifted before slop -> treat as tap below
+                        if (!change.pressed) break // lifted before slop: a tap, which changes nothing
 
                         // If an ancestor already consumed this change (e.g. the parent's
                         // vertical-scroll handler locked the drag), concede: vertical wins,
@@ -1233,14 +1233,9 @@ private fun DiscreteSlider(
                             // the list. The slider value is never modified.
                         }
                         else -> {
-                            // mode == 0: the arbitration loop exited via the !change.pressed
-                            // break (the pointer lifted) before either axis crossed slop. That
-                            // is exactly a clean tap. Because total motion stayed under
-                            // touch-slop it cannot have been the start of a scroll, so it is
-                            // safe to set the value to the tapped position (spec nice-to-have).
-                            if (abs(totalDx) < slop && abs(totalDy) < slop) {
-                                commit(down.position.x + totalDx)
-                            }
+                            // Lifted before either axis crossed slop: a tap. It leaves the value alone,
+                            // since a tap here is as often a finger stopping the list as it scrolls.
+                            // Exact values have the arrows and the typed number beside the slider.
                         }
                     }
                 }
