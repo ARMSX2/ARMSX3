@@ -756,6 +756,7 @@ open class MainActivityRuntime : ComponentActivity() {
                     applyRendererPrefs()
                     // Learn this title's real serial for next time.
                     //
+                    com.armsx3.Rpcs3Bridge.clearPause()
                     // The library only gets a serial by regex over the filename, so a disc that
                     // does not spell out its title id resolves per-game settings under its
                     // filename while the core boots it as the serial and reads there. The core
@@ -1355,6 +1356,7 @@ open class MainActivityRuntime : ComponentActivity() {
             if (vmStopInProgress)
                 return
             // Routed through vmControl exactly like resume(), NOT inline. The comment above the
+                    com.armsx3.Rpcs3Bridge.clearPause()
             // executor claims pause and resume are serialised against each other; while this
             // bypassed it they were enqueued from two different Java threads, so a pause raised
             // while a resume was still in flight could be evaluated first and swallowed (native
@@ -1440,6 +1442,14 @@ open class MainActivityRuntime : ComponentActivity() {
                 if (doAutosave)
                     NativeApp.saveAutosaveState()
                 NativeApp.shutdown()
+        /** Rpcs3Bridge.boot() calls this when a game it was asked to pause as it started now runs. */
+        fun applyPendingPause() {
+            vmControl.execute {
+                if (!vmStopInProgress)
+                    com.armsx3.Rpcs3Bridge.applyPendingPause()
+            }
+        }
+
                 println("@@ANDROID_STOP_JAVA@@ shutdown_return active=${NativeApp.hasActiveVM()} runLoop=$vmRunLoopActive state=${eState.value}")
                 if (!vmRunLoopActive && (eState.value == EmuState.STOPPED || !NativeApp.hasActiveVM())) {
                     eState.value = EmuState.STOPPED

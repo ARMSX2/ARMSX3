@@ -473,10 +473,6 @@ object Rpcs3Bridge {
         // stopped-notification to the JNI layer; at 100 ms it costs nothing next
         // to a running PS3 emulator.
         stopRequested = false
-        // A fresh boot is never paused. Quitting from the pause menu goes through shutdown()
-        // without resume(), which left this set and kept rumble off for every game booted after
-        // it in the same app session. (Found in cAmSX3 by Psy3d.)
-        paused = false
 
         var settleMs = 0L
         while (!stopRequested && ARMSX3.getState() == EmulatorState.Stopped &&
@@ -503,9 +499,15 @@ object Rpcs3Bridge {
 
         try {
             while (!stopRequested) {
-                if (ARMSX3.getState() != EmulatorState.Stopped) {
+                val state = ARMSX3.getState()
+                if (state != EmulatorState.Stopped) {
+                    // The pause asked for while the game was starting, now that it runs. On the
+                    // app's own pause thread, so it cannot cross a resume on its way.
+                    if (pausePending && state == EmulatorState.Running) {
+                        com.armsx2.runtime.MainActivityRuntime.applyPendingPause()
+                    }
                     // Once a second out of sight: ten checks a second ran on in a locked device.
-                    Thread.sleep(if (appBackgrounded) 1000L else POLL_INTERVAL_MS)
+                    Thread.sleep(if (appBackgrounded && !pausePending) 1000L else POLL_INTERVAL_MS)
                     continue
                 }
 
@@ -612,16 +614,39 @@ object Rpcs3Bridge {
         // in-game pause menu left the game running underneath it. resume() reached the core and
         // pause() did not, so the pair was asymmetric and "Pause" was decorative.
         paused = true
+        // The core pauses only a running game. One still starting (compiling, loading) keeps the
+        // request, and boot() applies it once the game runs; it used to be lost, and the game
+        // started playing behind the menu or with the app in the background.
+        pausePending = true
         ARMSX3.instance.pause()
+        val state = ARMSX3.getState()
+        pausePending = state != EmulatorState.Paused && state != EmulatorState.Frozen
         // Motion goes off with the game. A paused game reads none, and the phone's accelerometer
         // and gyro otherwise kept streaming fifty samples a second each into an app that had been
         // put in the background or locked (#196).
         sixaxis?.stop()
     }
 
+    /** The pause still owed to a game that was starting when it was asked for, if one is. */
+    fun applyPendingPause() {
+        if (pausePending) pause()
+    }
+
+    /**
+     * A new game is never paused. Quitting from the pause menu goes through shutdown() without
+     * resume(), which left this set and kept rumble off for every game booted after it in the same
+     * app session (found in cAmSX3 by Psy3d). Called before the boot begins, so a pause asked for
+     * during it is kept.
+     */
+    fun clearPause() {
+        paused = false
+        pausePending = false
+    }
+
     @JvmStatic
     fun resume() {
         paused = false
+        pausePending = false
         ARMSX3.instance.resume()
         sixaxis?.start()
     }
@@ -686,6 +711,10 @@ object Rpcs3Bridge {
 
     @Volatile
     private var paused = false
+
+    /** A pause was asked for that the core has not taken yet (see [pause]). */
+    @Volatile
+    private var pausePending = false
 
     // ---------------------------------------------------------------
     // Surface
@@ -1964,6 +1993,17 @@ object Rpcs3Bridge {
 
     private fun resetPadState() {
         pads.forEach { it.reset() }
+    }
+
+    /** Let go of everything held in the game: a question over it takes the pad, releases included. */
+    fun releaseAllButtons() {
+        pads.forEachIndexed { port, pad ->
+            val held = pad.digital1 != 0 || pad.digital2 != 0 || pad.dir.any { it != 0f } || pad.pressure.any { it != 0 }
+            if (held) {
+                pad.reset()
+                push(port)
+            }
+        }
     }
 
     // ---------------------------------------------------------------
