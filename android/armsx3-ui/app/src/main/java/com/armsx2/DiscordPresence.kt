@@ -85,6 +85,8 @@ object DiscordPresence {
         "SM3LPS301" to "https://raw.githubusercontent.com/jpolo1224/3dland-ps3/main/art/discord.png",
         // Super Mario Galaxy 2, the PS3 port
         "SMG2PS301" to "https://raw.githubusercontent.com/jpolo1224/smg2-ps3/main/art/discord.png",
+        // Sonic and the Black Knight, the PS3 port
+        "SBKPS3001" to "https://raw.githubusercontent.com/jpolo1224/sbk-ps3/main/art/discord.png",
     )
 
     /** The picture for a game on Discord and in the friends list: its own, or the Cover Source's. */
