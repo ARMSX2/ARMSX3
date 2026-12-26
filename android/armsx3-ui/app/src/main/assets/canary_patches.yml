@@ -1285,3 +1285,28 @@ PPU-5af0f0d7824157a0aace48f5d0b06f6efe02fe4e:
     Patch Version: 1.0
     Patch:
       - [ be32, 0x0032897c, 0x4e800020 ]
+
+# THE ELDER SCROLLS V: SKYRIM LEGENDARY EDITION (BLUS31202) -- freeze in busy interiors.
+#
+# The BSSPU*ShaderBatch tasks share a ring of five shader states. When a state fills up the PPU
+# chains a child to it: it adds one to the parent's child count (+0x24) and gives the child that
+# number as a ticket (+0x1cc). The child waits for the parent's shader, copies it, then stores its
+# ticket in the parent (+0x10). Before a reused state loads another shader, its task spins until the
+# stored ticket equals the child count (+0x20, 0x0909c in the effect batch).
+#
+# The ticket is a plain store, and the ring (0x010b1d94) skips states that are still busy. A child
+# that starts late can then be overtaken: the state is reused, its next child stores ticket 2, the
+# late one stores ticket 1 over it, and the wait for 2 never ends.
+#
+# This makes the ring wait for the next state in order, with the short sleep the game already uses
+# when all five are busy, so a state's next child cannot exist before the previous one is done.
+PPU-ce80647b91654477032788d990641cde6412a74f:
+  "ARMSX3 interior freeze fix":
+    Games:
+      "Skyrim":
+        BLUS31202: [ 01.00 ]
+    Author: "ARMSX3"
+    Notes: "For freezes when entering busy interiors, such as The Bee and Barb in Riften."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x010b1e2c, 0x4182ffdc ] # beq 0x010b1e08 (was 0x010b1dc4: skip to the next state)

@@ -993,6 +993,16 @@ object Ps3PatchRepo {
             appVersion = "All",
             sinceRevision = 35,
         ),
+        // SKYRIM LEGENDARY EDITION, BLUS31202 -- ours. Rooms with a lot of effects (The Bee and Barb,
+        // Northwatch Keep) could freeze when two SPU tasks reported back in the wrong order; the game
+        // now reuses its shader states in order. See canary_patches.yml.
+        Bundled(
+            hash = "PPU-ce80647b91654477032788d990641cde6412a74f",
+            name = "ARMSX3 interior freeze fix",
+            serial = "BLUS31202",
+            appVersion = "01.00",
+            sinceRevision = 37,
+        ),
     ) + tlouBundled() + unchartedBundled()
 
     /**
@@ -1085,7 +1095,7 @@ object Ps3PatchRepo {
      * install re-imports and enables the new ones. Not a timestamp: it has to be
      * something a diff of this file makes obvious.
      */
-    private const val BUNDLED_REVISION = 36
+    private const val BUNDLED_REVISION = 37
 
     private const val PREFS_NAME = "ARMSX2"
     private const val KEY_BUNDLED_REVISION = "ps3_bundled_patch_revision"
