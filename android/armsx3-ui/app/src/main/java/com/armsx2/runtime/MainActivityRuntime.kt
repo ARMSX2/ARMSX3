@@ -4434,7 +4434,7 @@ open class MainActivityRuntime : ComponentActivity() {
         com.armsx2.ui.common.PadInput.onTouch(ev)
         if (com.armsx2.ui.home.LibraryScreensaver.onTouch(ev)) return true
         maybeCorrectTouchScale(ev)
-        return super.dispatchTouchEvent(ev)
+        return com.armsx2.input.FingerSpacing.dispatch(ev) { super.dispatchTouchEvent(it) }
     }
 
     // Empirically-learned touch-coordinate extent (largest x/y ever delivered), plus the last window

@@ -786,6 +786,10 @@ class RemotePlayViewerActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /** Keeps the second and later fingers on their controls when the phone scales the app down. */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
+        com.armsx2.input.FingerSpacing.dispatch(ev) { super.dispatchTouchEvent(it) }
+
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (event !== sonyMotionInFlight) {
             val fixed = com.armsx2.input.SonyPadLayout.fixMotion(event)
