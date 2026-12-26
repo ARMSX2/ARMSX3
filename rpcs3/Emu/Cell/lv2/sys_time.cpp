@@ -146,7 +146,8 @@ static constexpr u64 g_timebase_freq = /*79800000*/ 80000000ull; // 80 Mhz
 u64 convert_to_timebased_time(u64 time)
 {
 	const u64 result = time * (g_timebase_freq / 1000000ull) * g_cfg.core.clocks_scale / 100u;
-	ensure(result >= g_timebase_offs);
+	// As a difference: the offset wraps for a savestate from before a restart (initialize_timebased_time)
+	ensure(static_cast<s64>(result - g_timebase_offs) >= 0);
 	return result - g_timebase_offs;
 }
 
@@ -206,7 +207,11 @@ void initialize_timebased_time(u64 timebased_init, bool reset)
 	timebased_init = current - timebased_init;
 
 	g_timebase_offs = timebased_init;
-	systemtime_offset = timebased_init / (g_timebase_freq / 1000000);
+
+	// Negative when the savestate is from a longer uptime than this one, i.e. the device was restarted
+	// in between. The timebase offset may wrap, but dividing the wrapped value put the guest clock far
+	// in the future, where every periodic sys_timer kept sending the events it had "missed".
+	systemtime_offset = static_cast<u64>(static_cast<s64>(timebased_init) / static_cast<s64>(g_timebase_freq / 1000000));
 }
 
 // Returns some relative time in microseconds, don't change this fact
