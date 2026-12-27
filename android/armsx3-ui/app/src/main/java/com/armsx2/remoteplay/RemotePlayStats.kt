@@ -121,7 +121,7 @@ internal class RemotePlayStats(private val sending: Boolean) {
  * low estimate that holds the encoder back, show up here and nowhere else.
  */
 internal class HostRtcSampler {
-    class Sample(val sentFps: Int, val bweKbps: Int, val targetKbps: Int, val nacks: Int, val plis: Int, val pacerMs: Int, val local: Boolean)
+    class Sample(val sentFps: Int, val bweKbps: Int, val targetKbps: Int, val nacks: Int, val plis: Int, val pacerMs: Int, val local: Boolean, val rttMs: Double)
 
     private var last: Map<String, Double> = emptyMap()
     private var lastTimeUs = 0.0
@@ -158,6 +158,7 @@ internal class HostRtcSampler {
                 // Seconds summed over packets: the average wait of a packet in the last second.
                 pacerMs = delta("packetsSent").takeIf { it > 0 }?.let { (delta("totalPacketSendDelay") * 1000 / it).roundToInt() } ?: 0,
                 local = isPrivate(report.statsMap[pair?.members?.get("remoteCandidateId")?.toString()]?.members?.get("address")?.toString()),
+                rttMs = (pair?.members?.get("currentRoundTripTime") as? Number)?.toDouble()?.times(1000) ?: Double.MAX_VALUE,
             )
         }
         last = totals
@@ -169,6 +170,17 @@ internal class HostRtcSampler {
 
         /** A home network's own address: the stream reaches the friend without leaving it. */
         fun isPrivate(address: String?): Boolean = address != null && PRIVATE.matches(address)
+
+        /** The IPv4 addresses the internet sees [sdp]'s sender at (its server-reflexive candidates). */
+        private fun publicAddresses(sdp: String): Set<String> = sdp.lineSequence()
+            .filter { it.startsWith("a=candidate:") }
+            .map { it.trim().split(' ') }
+            .filter { it.size > 7 && it[7] == "srflx" && ':' !in it[4] && it[4] != "0.0.0.0" }
+            .map { it[4] }.toSet()
+
+        /** Both ends are behind one public address: the same home, or neighbours whose provider shares it. */
+        fun samePublicAddress(offer: String, answer: String): Boolean =
+            publicAddresses(offer).any { it in publicAddresses(answer) }
     }
 }
 

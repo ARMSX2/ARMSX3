@@ -52,6 +52,9 @@ private const val WIFI_ANSWER_TIMEOUT_MS = 30_000L
  */
 private const val ASK_TIMEOUT_MS = 2 * 60_000L
 
+/** A round trip this short stays in the house: measured 5 to 9 ms over Wi-Fi. */
+private const val HOME_RTT_MS = 9.0
+
 /** While the host decides, how often the friend's screen is told it is waiting for them. */
 private const val ASK_TELL_MS = 500L
 
@@ -707,7 +710,9 @@ internal class HostSession(
         val rtc = rtcSampler.latest
         // Joined with a code from the same network, a friend on a computer at home say: it has the
         // room for the bitrate this Wi-Fi hosting uses, without WebRTC's caution about the internet.
-        if (rtc?.local == true && bitrate !== RemotePlayProtocol.WIFI_BITRATE) {
+        // A browser hides its home address, so there it is one public address for both and an answer
+        // quicker than a provider's network gives.
+        if (rtc != null && (rtc.local || (sameRouter && rtc.rttMs <= HOME_RTT_MS)) && bitrate !== RemotePlayProtocol.WIFI_BITRATE) {
             Log.i(TAG, "remote play: the friend is on this network, streaming at its bitrate")
             bitrate = RemotePlayProtocol.WIFI_BITRATE
             share(sharing)
@@ -737,6 +742,9 @@ internal class HostSession(
     }
 
     private var sharing = 0
+
+    // The friend's answer came from this home's public address.
+    private var sameRouter = false
 
     /** [friends] streams leave this device now: each gets its part of the connection. */
     fun share(friends: Int) {
@@ -793,6 +801,7 @@ internal class HostSession(
                 opusAudio = online && message.optString("audio") == "opus"
                 if (phase == Phase.NEW) phase = Phase.CONNECTING
                 RemotePlayHost.refresh()
+                sameRouter = HostRtcSampler.samePublicAddress(pc.localDescription?.description.orEmpty(), message.optString("sdp"))
                 pc.setRemoteDescription(
                     SdpAdapter { error -> fail("answer: $error") },
                     SessionDescription(SessionDescription.Type.ANSWER, message.optString("sdp")),
