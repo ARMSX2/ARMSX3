@@ -2284,6 +2284,7 @@ namespace rsx
 	void thread::pause()
 	{
 		external_interrupt_lock++;
+		external_interrupt_lock.notify_one(); // it may be asleep in the frame limiter
 
 		while (!external_interrupt_ack && !is_stopped())
 		{

@@ -170,7 +170,36 @@ namespace rsx
 					const auto delay_us = target_rsx_flip_time - time;
 					{
 						RSX_PROF_SCOPE(idle);
-						lv2_obj::wait_timeout(delay_us, nullptr, false);
+
+						// Whoever unmaps memory pauses this thread while it holds the memory lock, and every SPU and
+						// PPU that needs the lock waits behind it. Sleeping through that froze them for up to a whole
+						// frame, which made the sound of Sonic Unleashed crackle: answer at once, then sleep on.
+						constexpr u64 tail_us = 500;
+						const u64 deadline = get_system_time() + delay_us;
+
+						while (!m_pump->is_stopped())
+						{
+							if (m_pump->external_interrupt_lock)
+							{
+								m_pump->wait_pause();
+							}
+
+							const u64 now = get_system_time();
+
+							if (now >= deadline)
+							{
+								break;
+							}
+
+							if (deadline - now <= tail_us)
+							{
+								// The exact end
+								lv2_obj::wait_timeout(deadline - now, nullptr, false);
+								break;
+							}
+
+							thread_ctrl::wait_on(m_pump->external_interrupt_lock, 0u, deadline - now - tail_us);
+						}
 					}
 					m_pump->performance_counters.idle_time += delay_us;
 				}
