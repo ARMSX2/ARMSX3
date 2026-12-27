@@ -1012,6 +1012,15 @@ object Ps3PatchRepo {
             appVersion = "01.00",
             sinceRevision = 38,
         ),
+        // Same game -- ours. The main menu used a record's number as its address when it came up before the
+        // game's data was loaded, and its picture was red or dark.
+        Bundled(
+            hash = "PPU-ce80647b91654477032788d990641cde6412a74f",
+            name = "ARMSX3 red main menu fix",
+            serial = "BLUS31202",
+            appVersion = "01.00",
+            sinceRevision = 38,
+        ),
     ) + tlouBundled() + unchartedBundled()
 
     /**

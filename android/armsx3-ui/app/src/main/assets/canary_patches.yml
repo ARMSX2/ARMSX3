@@ -1352,3 +1352,29 @@ PPU-ce80647b91654477032788d990641cde6412a74f:
       - [ be32, 0x0075c1b0, 0x63640000 ] # mr r4,r27
       - [ be32, 0x0075c3d4, 0x3c800003 ] # lis r4,3: room for all six buffers (0x31800, was 0x29800)
       - [ be32, 0x0075c3dc, 0x60841800 ] # ori r4,r4,0x1800
+  "ARMSX3 red main menu fix":
+    Games:
+      "Skyrim":
+        BLUS31202: [ 01.00 ]
+    Author: "ARMSX3"
+    Notes: "The main menu keeps its real colours instead of turning red or dark."
+    Patch Version: 1.0
+    Patch:
+      # The menu can start before the game's data is loaded. The default colours (0x0183aacc) are then still the
+      # record's number, 0x000ff9db, and the menu used it as an address: that is program code, so the picture was
+      # tinted with garbage. Every frame copies the colours here; now they are looked up again until they are real.
+      - [ calloc, 0x0067d010, 0x0000000e ]
+      - [ be32, 0x00000000, 0x807f0090 ] # lwz r3,0x90(r31): the colours to use (was here)
+      - [ be32, 0x00000000, 0x5464463e ] # srwi r4,r3,24
+      - [ be32, 0x00000000, 0x2c040000 ] # cmpwi r4,0
+      - [ be32, 0x00000000, 0x4082002c ] # bne return: an address, all is well
+      - [ be32, 0x00000000, 0x2c030000 ] # cmpwi r3,0
+      - [ be32, 0x00000000, 0x41820024 ] # beq return: none set
+      - [ be32, 0x00000000, 0x3c800184 ] # lis r4,0x184
+      - [ be32, 0x00000000, 0x8084aacc ] # lwz r4,-0x5534(r4): the default colours, looked up again
+      - [ be32, 0x00000000, 0x38600000 ] # li r3,0: neutral colours for now
+      - [ be32, 0x00000000, 0x5485463e ] # srwi r5,r4,24
+      - [ be32, 0x00000000, 0x2c050000 ] # cmpwi r5,0
+      - [ be32, 0x00000000, 0x4182000c ] # beq return: still a record number
+      - [ be32, 0x00000000, 0x38640010 ] # addi r3,r4,0x10
+      - [ be32, 0x00000000, 0x907f0090 ] # stw r3,0x90(r31): the real ones, kept
