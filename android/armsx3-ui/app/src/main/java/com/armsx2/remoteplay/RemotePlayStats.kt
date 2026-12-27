@@ -178,9 +178,14 @@ internal class HostRtcSampler {
             .filter { it.size > 7 && it[7] == "srflx" && ':' !in it[4] && it[4] != "0.0.0.0" }
             .map { it[4] }.toSet()
 
-        /** Both ends are behind one public address: the same home, or neighbours whose provider shares it. */
-        fun samePublicAddress(offer: String, answer: String): Boolean =
-            publicAddresses(offer).any { it in publicAddresses(answer) }
+        /**
+         * Nothing in the answer says the friend is elsewhere: it has this home's public address, or
+         * none, as a browser that reached this device over the Wi-Fi before STUN told it one.
+         */
+        fun maybeSameHome(offer: String, answer: String): Boolean {
+            val theirs = publicAddresses(answer)
+            return theirs.isEmpty() || publicAddresses(offer).any { it in theirs }
+        }
     }
 }
 

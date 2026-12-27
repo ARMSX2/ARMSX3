@@ -43,9 +43,9 @@ class RemotePlaySeatTest {
     fun oneHome() {
         fun sdp(vararg candidates: String) = "v=0\r\n" + candidates.joinToString("") { "a=candidate:1 1 udp 1 $it\r\n" }
         val host = sdp("192.168.1.2 50000 typ host", "203.0.113.5 50000 typ srflx raddr 192.168.1.2 rport 50000")
-        assertEquals(true, HostRtcSampler.samePublicAddress(host, sdp("ab-cd.local 6000 typ host", "203.0.113.5 6000 typ srflx raddr 0.0.0.0 rport 0")))
-        assertEquals(false, HostRtcSampler.samePublicAddress(host, sdp("192.168.1.2 6000 typ host", "203.0.113.9 6000 typ srflx raddr 0.0.0.0 rport 0")))
-        assertEquals(false, HostRtcSampler.samePublicAddress(sdp("2001:db8::1 5 typ srflx"), sdp("2001:db8::1 6 typ srflx")))
-        assertEquals(false, HostRtcSampler.samePublicAddress("", ""))
+        assertEquals(true, HostRtcSampler.maybeSameHome(host, sdp("ab-cd.local 6000 typ host", "203.0.113.5 6000 typ srflx raddr 0.0.0.0 rport 0")))
+        assertEquals(false, HostRtcSampler.maybeSameHome(host, sdp("192.168.1.2 6000 typ host", "203.0.113.9 6000 typ srflx raddr 0.0.0.0 rport 0")))
+        assertEquals(true, HostRtcSampler.maybeSameHome(host, sdp("ab-cd.local 6000 typ host")))
+        assertEquals(false, HostRtcSampler.maybeSameHome("", sdp("203.0.113.9 6000 typ srflx raddr 0.0.0.0 rport 0")))
     }
 }
