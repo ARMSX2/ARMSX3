@@ -11,6 +11,11 @@
 
 LOG_CHANNEL(usio_log, "USIO");
 
+// cAmSX3: set once the running game reads its controls from this board, cleared with the device.
+// The Android input layer paces button changes by cellPad reads; an arcade game may poll cellPad too
+// without ever using it, which would release a tap before the board has been read.
+atomic_t<bool> g_usio_input_active = false;
+
 template <>
 void fmt_class_string<usio_btn>::format(std::string& out, u64 arg)
 {
@@ -130,6 +135,7 @@ usb_device_usio::usb_device_usio(const std::array<u8, 7>& location)
 
 usb_device_usio::~usb_device_usio()
 {
+	g_usio_input_active = false;
 	save_backup();
 }
 
@@ -227,6 +233,7 @@ void usb_device_usio::save_backup()
 
 void usb_device_usio::translate_input_taiko()
 {
+	g_usio_input_active = true;
 	std::lock_guard lock(pad::g_pad_mutex);
 	const auto handler = pad::get_pad_thread();
 
@@ -328,6 +335,7 @@ bool arcade_second_gun_controller(pad_thread* handler)
 
 void usb_device_usio::translate_input_tekken()
 {
+	g_usio_input_active = true;
 	std::lock_guard lock(pad::g_pad_mutex);
 	const auto handler = pad::get_pad_thread();
 
