@@ -95,6 +95,10 @@ private const val INVITE_CONNECT_TIMEOUT_MS = 5 * 60_000L
 /** With a lobby code the host collects the answer within a couple of seconds. */
 private const val LOBBY_CONNECT_TIMEOUT_MS = 60_000L
 
+/** A code shared with other friends: how often, and how many times, to ask for a turn. */
+private const val LOBBY_RETRY_MS = 2_500L
+private const val LOBBY_TRIES = 8
+
 /** Tap to reveal: how long the exit button stays, and how long the touch controls stay untouched. */
 private const val EXIT_SHOWN_MS = 4_000L
 private const val TOUCH_HIDE_MS = 15_000L
@@ -170,6 +174,10 @@ class RemotePlayViewerActivity : ComponentActivity() {
     private val status = mutableStateOf("")
     private val playing = mutableStateOf(false)
     private val hintVisible = mutableStateOf(false)
+
+    // Which player this device is, once the host says so. A host with room for one friend does not,
+    // and there it is player 2.
+    private val seat = mutableStateOf<RemotePlayProtocol.Seat?>(null)
     private val leaveAsked = mutableStateOf(false)
 
     // Said over the picture, so a stalled or still picture is not a mystery: the connection is
@@ -402,7 +410,7 @@ class RemotePlayViewerActivity : ComponentActivity() {
 
                         if (playing.value && hintVisible.value && !leaveAsked.value && !touchShown.value) {
                             val hint = buildList {
-                                add(str("remoteplay.viewer.hint"))
+                                add(str("remoteplay.viewer.hint").format(seat.value?.player ?: 2))
                                 if (exitMode == RevealMode.TAP) add(str("remoteplay.viewer.hintExit"))
                                 if (touchMode == RevealMode.TAP) {
                                     add(str(if (exitMode == RevealMode.TAP) "remoteplay.viewer.hintTouchElsewhere" else "remoteplay.viewer.hintTouch"))
@@ -473,6 +481,7 @@ class RemotePlayViewerActivity : ComponentActivity() {
                 connected.value = true
                 status.value = I18n.get("remoteplay.viewer.waitingVideo")
             },
+            onSeat = ::onSeat,
             onWaitingForHost = {
                 if (!playing.value) status.value = I18n.get("remoteplay.viewer.waitingAccept")
             },
@@ -486,10 +495,25 @@ class RemotePlayViewerActivity : ComponentActivity() {
         }
     }
 
+    private fun onSeat(told: RemotePlayProtocol.Seat) {
+        if (seat.value?.player == told.player && seat.value?.players == told.players) return
+        seat.value = told
+        if (playing.value) showParty()
+    }
+
+    // Discord: in the host's game, with as many players as the host says are in.
+    private fun showParty() {
+        val party = session?.hostParty ?: return
+        val told = seat.value
+        com.armsx2.DiscordPresence.joinRemotePlay(
+            if (told == null) party else party.copy(players = told.players, most = RemotePlayProtocol.MAX_PLAYERS),
+        )
+    }
+
     private fun firstFrame() {
         if (playing.value || isDestroyed) return
         playing.value = true
-        session?.hostParty?.let(com.armsx2.DiscordPresence::joinRemotePlay)
+        showParty()
         hintVisible.value = true
         main.postDelayed({ hintVisible.value = false }, 6_000)
         touchActivity()
@@ -961,6 +985,7 @@ internal class ViewerSession(
     private val onHostPaused: (Boolean) -> Unit,
     private val onReply: (String) -> Unit,
     private val onConnected: () -> Unit,
+    private val onSeat: (RemotePlayProtocol.Seat) -> Unit,
     private val onWaitingForHost: () -> Unit,
     private val onEnded: (String?) -> Unit,
 ) {
@@ -1059,10 +1084,15 @@ internal class ViewerSession(
         }
     }
 
-    private fun joinLobby(code: String) {
+    private fun joinLobby(code: String, tries: Int = LOBBY_TRIES) {
         thread(name = "rp-lobby", isDaemon = true) {
             val result = RemotePlayLobby.offer(code)
             main.post {
+                // Another friend took this turn: the host puts up the next one within seconds.
+                if (result == RemotePlayLobby.Result.Busy && tries > 1) {
+                    main.postDelayed({ if (!ended) joinLobby(code, tries - 1) }, LOBBY_RETRY_MS)
+                    return@post
+                }
                 if (ended) return@post
                 val offer = (result as? RemotePlayLobby.Result.Ok)?.value?.let { runCatching { JSONObject(it) }.getOrNull() }
                 when {
@@ -1083,7 +1113,7 @@ internal class ViewerSession(
     }
 
     private fun lobbyMessage(result: RemotePlayLobby.Result): String = when (result) {
-        RemotePlayLobby.Result.Busy -> I18n.get("remoteplay.bye.busy")
+        RemotePlayLobby.Result.Busy, RemotePlayLobby.Result.Full -> I18n.get("remoteplay.bye.busy")
         RemotePlayLobby.Result.NotFound -> I18n.get("remoteplay.join.notFound")
         else -> I18n.get("remoteplay.error.lobby")
     }
@@ -1277,6 +1307,10 @@ internal class ViewerSession(
                             }
                             RemotePlayProtocol.decodeHostStats(data)?.let {
                                 hostStats = it
+                                return@MessageObserver
+                            }
+                            RemotePlayProtocol.decodeSeat(data)?.let { told ->
+                                main.post { if (!ended) onSeat(told) }
                                 return@MessageObserver
                             }
                             RemotePlayProtocol.decodeRumble(data)?.let { rumble ->

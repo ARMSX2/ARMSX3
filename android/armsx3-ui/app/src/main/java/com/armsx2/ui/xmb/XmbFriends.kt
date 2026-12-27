@@ -525,7 +525,8 @@ private fun xmbRemotePlayNode(controller: XmbController): XmbNode {
     val preparing = str("remoteplay.invite.preparing")
     val step1 = str("remoteplay.invite.step1")
     val lobbyCode = str("remoteplay.invite.lobbyCode")
-    val lobbyShare = str("remoteplay.invite.lobbyShare")
+    val computer = str("remoteplay.invite.computer")
+    val more = str("remoteplay.host.more")
     val longShare = str("remoteplay.invite.share")
     val share = str("remoteplay.code.share")
     val copy = str("remoteplay.code.copy")
@@ -537,6 +538,7 @@ private fun xmbRemotePlayNode(controller: XmbController): XmbNode {
     val decline = str("remoteplay.request.decline")
     val explain = str("remoteplay.host.explain")
     val host = com.armsx2.remoteplay.RemotePlayHost
+    val problem = host.problem.value
 
     // A failure from a press here is said in a dialog: the folder's own line is out of sight while
     // its list is open.
@@ -545,6 +547,8 @@ private fun xmbRemotePlayNode(controller: XmbController): XmbNode {
         if (status is com.armsx2.remoteplay.RemotePlayHost.Status.Failed && asked[0]) controller.tell(status.message, ok)
         if (status !is com.armsx2.remoteplay.RemotePlayHost.Status.Off) asked[0] = false
     }
+    // A friend lost or not reached while others are still being hosted.
+    androidx.compose.runtime.LaunchedEffect(problem) { problem?.let { controller.tell(it, ok) } }
     fun hostWifi() {
         asked[0] = true
         localNetwork { allowed -> if (allowed) host.startWifi(context) else host.refuseLocalNetwork() }
@@ -561,26 +565,30 @@ private fun xmbRemotePlayNode(controller: XmbController): XmbNode {
     val startOnline = XmbNode.Action("remote.invite", invite, icon) { hostOnline() }
     val stopNode = XmbNode.Action("remote.stop", stop, icon) { host.stop() }
     // Where hosting stands, at the top of the list: the address to give, the code, or what went wrong.
-    fun line(text: String) = XmbNode.Action("remote.state", text.lineSequence().first(), icon, text.lines().drop(1).joinToString(" ").ifBlank { null }) {
+    fun line(text: String, player: Int = 0) = XmbNode.Action("remote.state$player", text.lineSequence().first(), icon, text.lines().drop(1).joinToString(" ").ifBlank { null }) {
         controller.tell(text, ok)
     }
 
+    fun inLine(player: com.armsx2.remoteplay.RemotePlayHost.Player) = playing.format(player.name, player.number.toString())
+
     // One list that reads where hosting stands each time it is drawn, so it follows a press made in it
     // (an open list keeps the folder it was opened from).
-    fun items(st: com.armsx2.remoteplay.RemotePlayHost.Status): List<XmbNode> = when (st) {
+    fun items(st: com.armsx2.remoteplay.RemotePlayHost.Status): List<XmbNode> = host.players.value.map { line(inLine(it), it.number) } + when (st) {
         com.armsx2.remoteplay.RemotePlayHost.Status.Off -> listOf(startWifi, startOnline)
         is com.armsx2.remoteplay.RemotePlayHost.Status.Failed -> listOf(line(st.message), startWifi, startOnline)
         is com.armsx2.remoteplay.RemotePlayHost.Status.Waiting ->
-            listOf(line(listOfNotNull(waiting, st.address?.let { address.format(it) }).joinToString("   ")), startOnline, stopNode)
+            listOf(line(listOfNotNull(if (host.players.value.isEmpty()) waiting else more, st.address?.let { address.format(it) }).joinToString("   ")), startOnline, stopNode)
         is com.armsx2.remoteplay.RemotePlayHost.Status.Inviting -> {
             val code = st.lobbyCode
             val long = st.code
             when {
                 code != null -> listOf(
-                    XmbNode.Action("remote.code", code, icon, lobbyCode) { controller.tell("$lobbyCode\n$code", ok) },
-                    XmbNode.Action("remote.share", share, icon) { com.armsx2.remoteplay.shareText(context, lobbyShare.format(code)) },
+                    XmbNode.Action("remote.code", code, icon, lobbyCode) { 
+                        controller.tell("$lobbyCode\n${com.armsx2.remoteplay.RemotePlayLobby.display(code)}\n\n$computer\n" + com.armsx2.remoteplay.RemotePlayLobby.page(code).removePrefix("https://"), ok)
+                    },
+                    XmbNode.Action("remote.share", share, icon) { com.armsx2.remoteplay.shareText(context, com.armsx2.remoteplay.lobbyShareText(code)) },
                     XmbNode.Action("remote.copy", copy, icon) { copy(code) },
-                    XmbNode.Action("remote.cancel", cancel, icon) { host.stop() },
+                    if (host.players.value.isEmpty()) XmbNode.Action("remote.cancel", cancel, icon) { host.stop() } else stopNode,
                 )
                 long != null -> listOf(
                     line(step1),
@@ -595,21 +603,21 @@ private fun xmbRemotePlayNode(controller: XmbController): XmbNode {
             }
         }
         is com.armsx2.remoteplay.RemotePlayHost.Status.Asking -> listOf(
-            line(asking.format(st.viewer)),
+            line(asking.format(st.viewer, st.player.toString())),
             XmbNode.Action("remote.accept", accept, icon) { host.accept() },
             XmbNode.Action("remote.decline", decline, icon) { host.decline() },
         )
         is com.armsx2.remoteplay.RemotePlayHost.Status.Connecting -> listOf(line(connecting.format(st.viewer)), stopNode)
-        is com.armsx2.remoteplay.RemotePlayHost.Status.Playing -> listOf(line(playing.format(st.viewer)), stopNode)
+        com.armsx2.remoteplay.RemotePlayHost.Status.Playing -> if (host.hasRoom()) listOf(startOnline, stopNode) else listOf(stopNode)
     }
     val summary = when (status) {
         com.armsx2.remoteplay.RemotePlayHost.Status.Off -> explain.substringBefore(". ") + "."
         is com.armsx2.remoteplay.RemotePlayHost.Status.Failed -> status.message
-        is com.armsx2.remoteplay.RemotePlayHost.Status.Waiting -> listOfNotNull(waiting, status.address?.let { address.format(it) }).joinToString("   ")
+        is com.armsx2.remoteplay.RemotePlayHost.Status.Waiting -> listOfNotNull(if (host.players.value.isEmpty()) waiting else more, status.address?.let { address.format(it) }).joinToString("   ")
         is com.armsx2.remoteplay.RemotePlayHost.Status.Inviting -> status.lobbyCode?.let { "$lobbyCode $it" } ?: if (status.code != null) step1 else preparing
-        is com.armsx2.remoteplay.RemotePlayHost.Status.Asking -> asking.format(status.viewer)
+        is com.armsx2.remoteplay.RemotePlayHost.Status.Asking -> asking.format(status.viewer, status.player.toString())
         is com.armsx2.remoteplay.RemotePlayHost.Status.Connecting -> connecting.format(status.viewer)
-        is com.armsx2.remoteplay.RemotePlayHost.Status.Playing -> playing.format(status.viewer)
+        com.armsx2.remoteplay.RemotePlayHost.Status.Playing -> host.players.value.joinToString("   ") { inLine(it) }
     }
     return XmbNode.Folder("remote", title, icon, summary, live = true) { items(host.status.value) }
 }

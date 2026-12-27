@@ -12,11 +12,11 @@ import android.view.KeyEvent
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import com.armsx2.i18n.I18n
+import com.armsx2.input.PadRouter
 import com.armsx2.runtime.MainActivityRuntime
 import com.armsx3.Rpcs3Bridge
 import com.armsx3.core.ARMSX3
 import org.json.JSONObject
-import org.webrtc.ArmsxVideoEncoderFactory
 import org.webrtc.CapturerObserver
 import org.webrtc.DataChannel
 import org.webrtc.MediaConstraints
@@ -29,13 +29,9 @@ import org.webrtc.VideoTrack
 import java.io.IOException
 import java.net.Socket
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.concurrent.thread
 
 private const val TAG = "RemotePlay"
-
-/** Player 2 is pad port 1. Pushing data to it is what plugs the controller in (see overlayPadData). */
-private const val PLAYER_2_PORT = 1
 
 /** After the friend's answer arrives, how long the connection gets to come up. */
 private const val CONNECT_TIMEOUT_MS = 60_000L
@@ -57,11 +53,11 @@ private const val ASK_TIMEOUT_MS = 60_000L
 private const val ASK_TELL_MS = 500L
 
 /**
- * The hosting side. Takes one viewer at a time, streams the running game to it and feeds the
- * viewer's pad in as player 2. A viewer arrives one of two ways: on the same Wi-Fi it finds this
- * device by itself ([startWifi]); online, it joins with an invite ([createInvite]): a six-character
- * code through the lobby service, or, when that cannot be reached, a pasted code with a pasted
- * reply ([acceptReply]).
+ * The hosting side. Streams the running game to up to three friends and feeds each one's pad in as
+ * a player of their own. A friend arrives one of two ways: on the same Wi-Fi they find this device
+ * by themselves ([startWifi]); online, they join with an invite ([createInvite]): a six-character
+ * code through the lobby service, the same one for every friend, or, when the service cannot be
+ * reached, a pasted code with a pasted reply ([acceptReply]).
  *
  * Process-wide rather than tied to a screen, so closing the in-game menu, or leaving for a chat
  * app to send an invite, does not end anything. Hosting ends when it is stopped or the game
@@ -73,29 +69,47 @@ object RemotePlayHost {
         /** Hosting on this Wi-Fi. [address] is what a viewer can type if this device is not listed. */
         data class Waiting(val address: String?) : Status
         /**
-         * An online invite: [lobbyCode] is the short code to give the friend; [code] is the long
+         * An online invite: [lobbyCode] is the short code to give friends; [code] is the long
          * pasted one used when the lobby service cannot be reached. Both null while preparing.
          */
         data class Inviting(val code: String? = null, val lobbyCode: String? = null) : Status
         data class Connecting(val viewer: String) : Status
         /**
-         * [viewer] is connected and waits for the host to let them in ([accept]) or not
-         * ([decline]). Nothing streams and their pad does nothing until then.
+         * [viewer] is connected and waits for the host to let them in ([accept]) as player [player]
+         * or not ([decline]). Nothing streams to them and their pad does nothing until then. [id]
+         * tells one request from the next, which may come from a device of the same name.
          */
-        data class Asking(val viewer: String) : Status
-        data class Playing(val viewer: String) : Status
+        data class Asking(val viewer: String, val player: Int, val id: Int) : Status
+        /** Friends are in ([players]) and nobody else can join until the host invites again. */
+        data object Playing : Status
         data class Failed(val message: String) : Status
     }
 
     private val _status = mutableStateOf<Status>(Status.Off)
     val status: State<Status> get() = _status
 
+    /** A friend who is in. [number] is the player they are, 2 to 4. */
+    data class Player(val name: String, val number: Int)
+
+    private val _players = mutableStateOf<List<Player>>(emptyList())
+
+    /** The friends playing now, by player number, whatever [status] says besides. */
+    val players: State<List<Player>> get() = _players
+
+    private val _problem = mutableStateOf<String?>(null)
+
+    /** Why the last friend could not join or was lost, while hosting carries on for the others. */
+    val problem: State<String?> get() = _problem
+
+    /** Whether there is a seat for another friend. */
+    fun hasRoom(): Boolean = sessions.size - (if (pending != null) 1 else 0) < RemotePlayProtocol.MAX_FRIENDS
+
     /**
-     * A friend joining or leaving as player 2, for the banner over the game (RemotePlayNoticeBanner):
-     * the host is playing, with the in-game menu's hosting status out of sight. A new object each
-     * time, so the same friend joining again still shows.
+     * A friend joining or leaving as player [player], for the banner over the game
+     * (RemotePlayNoticeBanner): the host is playing, with the in-game menu's hosting status out of
+     * sight. A new object each time, so the same friend joining again still shows.
      */
-    class Notice(val name: String, val joined: Boolean)
+    class Notice(val name: String, val player: Int, val joined: Boolean)
 
     private val _notice = mutableStateOf<Notice?>(null)
     val notice: State<Notice?> get() = _notice
@@ -109,11 +123,29 @@ object RemotePlayHost {
     private var appContext: Context? = null
     private var server: SignalingServer? = null
     private var advertiser: HostAdvertiser? = null
-    private var session: HostSession? = null
 
-    // Same Wi-Fi: the address the current viewer connected from, and the addresses the host turned
-    // away while hosting, which are turned away again at once instead of asking each time.
-    private var sessionAddress: String? = null
+    // Everyone connecting, asking or playing, and the session whose offer is up with the invite.
+    private val sessions = ArrayList<HostSession>()
+    private var pending: HostSession? = null
+
+    // The online invite, with what the host gives out for it.
+    private var invite: LobbyInvite? = null
+    private var inviteStatus = Status.Inviting()
+    private var inviteFull = false
+    private var inviteUsed = false
+
+    // The running game's picture and sound, shared by everyone who is in.
+    private var stage: RemotePlayStage? = null
+
+    // Hosting stopped on a problem with nobody left: said until hosting starts again.
+    private var failure: String? = null
+
+    // Sent to every friend with the offer, so all devices' Discord status carry the same party and
+    // Discord shows them as one remote play session.
+    private var partyId = ""
+
+    // Same Wi-Fi: the addresses the host turned away while hosting, which are turned away again at
+    // once instead of asking each time.
     private val declined = HashSet<String>()
 
     // The in-game menu was opened to ask the host, so it closes again once they have answered.
@@ -139,37 +171,85 @@ object RemotePlayHost {
 
         val listener = SignalingServer { socket -> main.post { onWifiViewer(socket) } }
         if (!listener.start()) {
-            _status.value = Status.Failed(I18n.get("remoteplay.host.noNetwork"))
+            failed(I18n.get("remoteplay.host.noNetwork"))
             return
         }
         server = listener
         advertiser = HostAdvertiser(app).also { it.register(Build.MODEL, listener.port, game) }
-        if (session == null) _status.value = Status.Waiting(address(app, listener.port))
-        watchGame()
+        begin()
+        refresh()
     }
 
-    /** Online: prepare an offer and put it up under a short code for the friend to type. */
+    /** Online: prepare an offer and put it up under a short code for friends to type. */
     fun createInvite(context: Context) {
-        if (session != null) return
-        val game = runningGame() ?: return
-        val app = context.applicationContext
-        appContext = app
+        if (invite != null || pending != null || !hasRoom()) return
+        runningGame() ?: return
+        appContext = context.applicationContext
 
-        lateinit var created: HostSession
-        val link = LobbyHostLink(
-            onCode = { code -> main.post { if (session === created) _status.value = Status.Inviting(lobbyCode = code) } },
-            onFallback = { pasted -> main.post { if (session === created) _status.value = Status.Inviting(code = pasted) } },
-            onAnswer = { answer -> main.post { if (session === created) acceptAnswer(created, answer) } },
-            onExpired = { main.post { if (session === created) sessionEnded(created, I18n.get("remoteplay.invite.expired")) } },
+        lateinit var created: LobbyInvite
+        fun current(block: () -> Unit) {
+            main.post { if (invite === created) block() }
+        }
+        created = LobbyInvite(
+            onCode = { code ->
+                current {
+                    inviteStatus = Status.Inviting(lobbyCode = code)
+                    refresh()
+                }
+            },
+            onFallback = { pasted ->
+                current {
+                    inviteStatus = Status.Inviting(code = pasted)
+                    refresh()
+                }
+            },
+            onAnswer = { answer -> current { pending?.let { acceptAnswer(it, answer) } } },
+            onExpired = {
+                current {
+                    closeInvite()
+                    // Once friends have used it, or while others are hosted, a code simply runs out.
+                    if (!inviteUsed && sessions.isEmpty() && server == null) failed(I18n.get("remoteplay.invite.expired")) else refresh()
+                }
+            },
         )
-        created = HostSession(
-            app, link, game, online = true,
-            onFinished = { ended, message -> main.post { if (session === ended) sessionEnded(ended, message) } },
-        )
-        session = created
-        _status.value = Status.Inviting()
-        watchGame()
+        invite = created
+        inviteStatus = Status.Inviting()
+        inviteFull = false
+        inviteUsed = false
+        begin()
+        nextOffer()
+        refresh()
+    }
+
+    // The next friend's session, whose offer goes up under the invite's code.
+    private fun nextOffer() {
+        val open = invite ?: return
+        val app = appContext ?: return
+        val game = MainActivityRuntime.currentGame.value?.title ?: return
+        if (pending != null) return
+        if (!hasRoom()) {
+            if (!inviteFull) open.full()
+            inviteFull = true
+            return
+        }
+        // A pasted code is for one friend only: another needs an invite of their own.
+        if (inviteStatus.code != null) {
+            closeInvite()
+            return
+        }
+        inviteFull = false
+        val created = newSession(app, open.link(), game, online = true, address = null)
+        pending = created
         created.offer()
+    }
+
+    private fun newSession(app: Context, link: SignalLink, game: String, online: Boolean, address: String?): HostSession {
+        val created = HostSession(
+            app, link, game, partyId, online, address,
+            onFinished = { ended, message -> main.post { if (ended in sessions) sessionEnded(ended, message) } },
+        )
+        sessions += created
+        return created
     }
 
     /**
@@ -177,35 +257,45 @@ object RemotePlayHost {
      * holds no reply code; the invite stays open so the player can try again.
      */
     fun acceptReply(text: String): Boolean {
-        val pending = session ?: return false
+        val waiting = pending ?: return false
         val message = RemotePlayProtocol.decodeCode(text) ?: return false
         if (message.optString("t") != "answer") return false
-        acceptAnswer(pending, message)
+        acceptAnswer(waiting, message)
         return true
     }
 
-    private fun acceptAnswer(pending: HostSession, message: JSONObject) {
+    private fun acceptAnswer(waiting: HostSession, message: JSONObject) {
+        // Taken: the code's next offer is another friend's.
+        pending = null
+        inviteUsed = true
         if (message.optInt("v") != RemotePlayProtocol.VERSION) {
-            sessionEnded(pending, I18n.get("remoteplay.bye.version"))
+            sessionEnded(waiting, I18n.get("remoteplay.bye.version"))
             return
         }
-        pending.onSignal(message)
+        waiting.onSignal(message)
+        nextOffer()
+        refresh()
     }
 
     /** Hosting on this Wi-Fi was asked for, and the local network permission refused (Android 17). */
     fun refuseLocalNetwork() {
-        if (server != null || session != null) return
-        _status.value = Status.Failed(I18n.get("remoteplay.permission.host"))
+        if (server != null || sessions.isNotEmpty()) return
+        failed(I18n.get("remoteplay.permission.host"))
     }
 
     fun stop() {
         main.removeCallbacks(gameWatch)
-        session?.end("stopped")
-        session = null
-        sessionAddress = null
+        val leaving = sessions.toList()
+        sessions.clear()
+        pending = null
+        invite?.close()
+        invite = null
+        leaving.forEach { it.end("stopped") }
         openedToAsk = false
+        failure = null
+        _problem.value = null
         stopWifi()
-        _status.value = Status.Off
+        refresh()
     }
 
     private fun stopWifi() {
@@ -216,10 +306,26 @@ object RemotePlayHost {
         declined.clear()
     }
 
+    private fun closeInvite() {
+        invite?.close()
+        invite = null
+        val unused = pending ?: return
+        pending = null
+        sessions -= unused
+        unused.end("ended")
+    }
+
+    // The session the host is being asked about, when it is still the one the question named.
+    private fun asked(): HostSession? {
+        val asking = _status.value as? Status.Asking ?: return null
+        return sessions.firstOrNull { it.id == asking.id && it.phase == HostSession.Phase.ASKING }
+    }
+
     /** Lets in the friend the host is being asked about ([Status.Asking]). */
     fun accept() {
-        if (_status.value !is Status.Asking) return
-        session?.approve()
+        val session = asked() ?: return
+        session.approve(freeSeat())
+        refresh()
         closeAskMenu()
     }
 
@@ -228,47 +334,70 @@ object RemotePlayHost {
      * turned away at once for as long as this hosting lasts, so it cannot keep asking.
      */
     fun decline() {
-        if (_status.value !is Status.Asking) return
-        sessionAddress?.let(declined::add)
-        session?.decline()
+        val session = asked() ?: return
+        session.address?.let(declined::add)
+        session.decline()
+        refresh()
         closeAskMenu()
     }
 
     // A viewer is connected and waits to be let in. The host answers in the in-game menu, which is
     // opened for it (pausing the game) unless it is open already.
-    internal fun ask(viewer: String) {
-        _status.value = Status.Asking(viewer)
+    internal fun ask() {
+        refresh()
         if (!com.armsx2.ui.WindowImpl.overlayVisible.value) {
             com.armsx2.ui.InGameOverlay.open()
             openedToAsk = true
         }
     }
 
-    // Back to the game once the host has answered, if the menu was opened only to ask them.
+    // Back to the game once the host has answered, if the menu was opened only to ask them and
+    // nobody else is asking.
     private fun closeAskMenu() {
-        if (!openedToAsk) return
+        if (!openedToAsk || _status.value is Status.Asking) return
         openedToAsk = false
         if (com.armsx2.ui.WindowImpl.overlayVisible.value) com.armsx2.ui.InGameOverlay.toggle()
+    }
+
+    /**
+     * The pad port for the next friend in: the first of players 2 to 4 that no friend has and no
+     * controller connected here plays on, so somebody on the same sofa keeps their place. With all
+     * of them taken by controllers, the first no friend has.
+     */
+    private fun freeSeat(): Int {
+        val taken = sessions.mapNotNull { it.port }
+        val open = (1..RemotePlayProtocol.MAX_FRIENDS).filter { it !in taken }
+        return open.firstOrNull { !PadRouter.hasDirectUsbPad(it) && PadRouter.deviceIdForPort(it) < 0 } ?: open.first()
     }
 
     private fun runningGame(): String? {
         val game = MainActivityRuntime.currentGame.value
         if (game == null) {
-            _status.value = Status.Failed(I18n.get("remoteplay.host.noGame"))
+            failed(I18n.get("remoteplay.host.noGame"))
             return null
         }
         // Only the Vulkan renderer captures frames: on OpenGL the friend would hear the game and
         // never see it.
         if (!runCatching { ARMSX3.instance.remotePlayCanCapture() }.getOrDefault(true)) {
-            _status.value = Status.Failed(I18n.get("remoteplay.host.needsVulkan"))
+            failed(I18n.get("remoteplay.host.needsVulkan"))
             return null
         }
         return game.title
     }
 
-    private fun watchGame() {
+    // Hosting is on, one way or the other.
+    private fun begin() {
+        if (sessions.isEmpty()) partyId = "rp-" + java.util.UUID.randomUUID()
+        failure = null
+        _problem.value = null
         main.removeCallbacks(gameWatch)
         main.postDelayed(gameWatch, 1_000)
+    }
+
+    // Said in place of the hosting status, or beside it while others are still being hosted.
+    private fun failed(message: String) {
+        if (sessions.isEmpty() && server == null && invite == null) failure = message else _problem.value = message
+        refresh()
     }
 
     private fun address(context: Context, port: Int): String? {
@@ -284,8 +413,10 @@ object RemotePlayHost {
         // that says so, uncaught here on the main thread, took the app down with the host's game in
         // it, so every SignalingConnection made here is guarded.
         val turnedAway = address != null && address in declined
-        if (session != null || server == null || app == null || game == null || turnedAway) {
-            // One player 2 at a time; and a device the host turned away stays turned away.
+        // One device takes one seat while it is still joining, so nothing on the Wi-Fi can hold
+        // them all by connecting and saying nothing.
+        val joining = address != null && sessions.any { it.address == address && it.port == null }
+        if (!hasRoom() || server == null || app == null || game == null || turnedAway || joining) {
             val reason = if (turnedAway) "denied" else "busy"
             runCatching { SignalingConnection(socket, {}, {}).also { it.start() }.sendAndClose(RemotePlayRtc.bye(reason)) }
                 .onFailure { runCatching { socket.close() } }
@@ -296,54 +427,89 @@ object RemotePlayHost {
         val connection = try {
             SignalingConnection(
                 socket,
-                onMessage = { message -> main.post { if (session === created) created.onSignal(message) } },
-                onClosed = { main.post { if (session === created) created.linkClosed() } },
+                onMessage = { message -> main.post { if (created in sessions) created.onSignal(message) } },
+                onClosed = { main.post { if (created in sessions) created.linkClosed() } },
             )
         } catch (_: IOException) {
             runCatching { socket.close() }
             return
         }
-        created = HostSession(
-            app, TcpLink(connection), game, online = false,
-            onFinished = { ended, message -> main.post { if (session === ended) sessionEnded(ended, message) } },
-        )
-        session = created
-        sessionAddress = address
+        created = newSession(app, TcpLink(connection), game, online = false, address = address)
         created.expectAnswerWithin(WIFI_ANSWER_TIMEOUT_MS)
         connection.start()
+        // The last seat went to someone here: the online code has nothing left to offer.
+        if (!hasRoom()) closeInvite()
+        refresh()
     }
 
     /** [message] is shown to the player when the session ended on a problem, not by choice. */
     private fun sessionEnded(ended: HostSession, message: String?) {
-        // Player 2 is gone, whether they left or their connection did. Stopping hosting does not
+        // That player is gone, whether they left or their connection did. Stopping hosting does not
         // come through here: the host knows they did that.
-        if (ended.hadPlayer) _notice.value = Notice(ended.playerName, joined = false)
+        ended.port?.let { _notice.value = Notice(ended.playerName, it + 1, joined = false) }
+        val wasPending = ended === pending
+        if (wasPending) pending = null
+        sessions -= ended
         ended.end("ended")
-        session = null
-        sessionAddress = null
+        // The invite's own session failing (no peer connection) would fail again: the invite goes.
+        if (wasPending) closeInvite() else nextOffer()
+        if (message != null) failed(message)
+        shareUpload()
+        refresh()
         // A menu opened to ask about this viewer stays: the host may be using it by now.
-        openedToAsk = false
+        if (sessions.none { it.phase == HostSession.Phase.ASKING }) openedToAsk = false
+        if (sessions.isEmpty() && server == null && invite == null) main.removeCallbacks(gameWatch)
+    }
+
+    /**
+     * A friend the host let in is ready for the game: into the capture they go, starting it if they
+     * are the first. False when it does not start.
+     */
+    internal fun join(session: HostSession, textureInput: Boolean): RemotePlayStage? {
+        val shared = stage?.takeIf { it.running } ?: RemotePlayStage(appContext ?: return null, textureInput).also { stage = it }
+        if (!shared.attach(session)) return null
+        _problem.value = null
+        _notice.value = Notice(session.playerName, (session.port ?: 1) + 1, joined = true)
+        shareUpload()
+        refresh()
+        return shared
+    }
+
+    // Friends online share this device's upload, and those on the Wi-Fi share its air.
+    private fun shareUpload() {
+        val streaming = sessions.filter { it.phase == HostSession.Phase.PLAYING }
+        streaming.forEach { it.share(streaming.size) }
+    }
+
+    /** Works out [status] and [players] again. Any session that moves on asks for it. */
+    internal fun refresh() {
+        val playing = sessions.filter { it.phase == HostSession.Phase.PLAYING }
+        val names = playing.map { Player(it.playerName, (it.port ?: 1) + 1) }.sortedBy { it.number }
+        if (names != _players.value) {
+            _players.value = names
+            if (names.isEmpty()) {
+                com.armsx2.DiscordPresence.leaveRemotePlay(partyId)
+            } else {
+                com.armsx2.DiscordPresence.joinRemotePlay(
+                    com.armsx2.DiscordPresence.RemotePlayParty(partyId, players = names.size + 1, most = RemotePlayProtocol.MAX_PLAYERS),
+                )
+            }
+            playing.forEach { it.tellSeat(names.size + 1) }
+        }
+
+        val asking = sessions.firstOrNull { it.phase == HostSession.Phase.ASKING }
+        val connecting = sessions.firstOrNull { it.phase == HostSession.Phase.CONNECTING }
         val listener = server
+        val stopped = failure
         _status.value = when {
-            message != null -> Status.Failed(message)
-            listener != null -> Status.Waiting(appContext?.let { address(it, listener.port) })
+            asking != null -> Status.Asking(asking.playerName, freeSeat() + 1, asking.id)
+            connecting != null -> Status.Connecting(connecting.playerName)
+            invite != null && hasRoom() -> inviteStatus
+            listener != null && hasRoom() -> Status.Waiting(appContext?.let { address(it, listener.port) })
+            names.isNotEmpty() -> Status.Playing
+            stopped != null -> Status.Failed(stopped)
             else -> Status.Off
         }
-        if (message != null) {
-            // A failure ends hosting entirely, so the message is not replaced by a list nobody asked for.
-            main.removeCallbacks(gameWatch)
-            stopWifi()
-        } else if (listener == null) {
-            main.removeCallbacks(gameWatch)
-        }
-    }
-
-    internal fun report(status: Status) {
-        main.post { _status.value = status }
-    }
-
-    internal fun announce(notice: Notice) {
-        main.post { _notice.value = notice }
     }
 }
 
@@ -351,14 +517,30 @@ object RemotePlayHost {
  * One viewer, from the offer to the bye. [online]: the viewer came with an invite rather than over
  * this Wi-Fi, which sets the video bitrate and compresses the audio. Main thread unless a comment
  * says otherwise.
+ *
+ * [partyId]: this hosting's Discord party, the same for every friend. [address]: same Wi-Fi, the
+ * address the viewer connected from.
  */
-private class HostSession(
+internal class HostSession(
     private val context: Context,
     private val link: SignalLink,
     private val game: String,
+    private val partyId: String,
     private val online: Boolean,
+    val address: String?,
     private val onFinished: (HostSession, String?) -> Unit,
-) {
+) : StageViewer {
+    enum class Phase { NEW, CONNECTING, ASKING, PLAYING }
+
+    val id = nextId++
+    var phase = Phase.NEW
+        private set
+
+    /** The pad port this friend plays on, once the host let them in. Player 2 is port 1. */
+    @Volatile
+    var port: Int? = null
+        private set
+
     private val main = Handler(Looper.getMainLooper())
     private val bitrate = if (online) RemotePlayProtocol.ONLINE_BITRATE else RemotePlayProtocol.WIFI_BITRATE
 
@@ -369,16 +551,9 @@ private class HostSession(
     private var opusAudio = false
     private var viewer = "?"
 
-    // Sent to the friend with the offer, so both devices' Discord status carry the same party and
-    // Discord shows them as one remote play session.
-    private val partyId = "rp-" + java.util.UUID.randomUUID()
-
     /** Who is playing, as their device introduced itself. */
     val playerName: String get() = viewer
 
-    /** The friend got as far as playing: the stream started. Main thread. */
-    var hadPlayer = false
-        private set
     private var rtc: RemotePlayRtc.Factory? = null
     private var peer: PeerConnection? = null
     private var gather: GatherWait? = null
@@ -391,11 +566,7 @@ private class HostSession(
 
     @Volatile
     private var streaming = false
-    private var videoThread: Thread? = null
-    private var audioThread: Thread? = null
-    // Built and used on the video thread; released by end()'s thread once that one has ended.
-    @Volatile
-    private var frames: RemotePlayFrames? = null
+    private var stage: RemotePlayStage? = null
     private var offered = false
     private var answered = false
     private var connectedOnce = false
@@ -405,7 +576,7 @@ private class HostSession(
     // Same Wi-Fi: the viewer turned on QoS marking ("qos" in its hello).
     private var qos = false
 
-    // Player 2's pad packets are applied here, not on the main thread, which the game's own
+    // The friend's pad packets are applied here, not on the main thread, which the game's own
     // screens also use: a press never waits behind them. Audio priority, since each packet is a
     // few microseconds of work and its delay is the delay of the press.
     private val inputThread = HandlerThread("rp-input", Process.THREAD_PRIORITY_AUDIO).apply { start() }
@@ -422,7 +593,7 @@ private class HostSession(
     private var hasPadSeq = false
     private var lastPadAt = 0L
 
-    // Input thread. Releases player 2's buttons when its packets stop arriving, so a dropped
+    // Input thread. Releases the friend's buttons when their packets stop arriving, so a dropped
     // connection does not leave a direction held until it recovers.
     private val padWatch = object : Runnable {
         override fun run() {
@@ -479,16 +650,18 @@ private class HostSession(
     private fun ask() {
         if (asking || approved || ended) return
         asking = true
-        RemotePlayHost.ask(viewer)
+        phase = Phase.ASKING
+        RemotePlayHost.ask()
         main.post(askTell)
         main.postDelayed(askTimeout, ASK_TIMEOUT_MS)
     }
 
-    /** The host let the viewer in: the stream starts. */
-    fun approve() {
+    /** The host let the viewer in, on pad port [seat]: the stream starts. */
+    fun approve(seat: Int) {
         if (!asking || ended) return
         asking = false
         approved = true
+        port = seat
         main.removeCallbacks(askTell)
         main.removeCallbacks(askTimeout)
         startStreaming()
@@ -498,6 +671,7 @@ private class HostSession(
     fun decline() {
         if (ended) return
         asking = false
+        phase = Phase.NEW
         byeReason = "denied"
         finish(null)
     }
@@ -513,33 +687,44 @@ private class HostSession(
         }
     }
 
-    // The host's side of the stream, sent to the viewer once a second for its stats: what the game
-    // drew, what was captured and encoded, and what was dropped on the way. A few bytes a second.
+    // The host's side of the stream, sent to the viewer once a second for its stats. A few bytes a second.
     private var hostStats: RemotePlayProtocol.HostStats? = null
-    private var lastCore: IntArray? = null
-    private var lastEncoder: IntArray? = null
-
-    // Frames handed to WebRTC (rp-video thread). Those that never reach the encoder were skipped
-    // inside WebRTC, which the stats show.
-    @Volatile
-    private var framesHanded = 0
-    private var lastHanded = -1
-
-    // The longest wait between two frames handed to WebRTC since the stats last took it (ms): a
-    // stall that starts here is the game's or the capture's, not the network's.
-    private val peakHandGapMs = java.util.concurrent.atomic.AtomicInteger()
     private val rtcSampler = HostRtcSampler()
-    private val hostStatsTick = object : Runnable {
-        override fun run() {
-            if (ended || !streaming) return
-            // WebRTC answers in the background; its numbers go with the next second's stats.
-            peer?.let(rtcSampler::sample)
-            sendHostStats()
-            main.postDelayed(this, 1_000)
-        }
+
+    override fun onStageStats(stats: RemotePlayProtocol.HostStats) {
+        if (ended || !streaming) return
+        val rtc = rtcSampler.latest
+        // WebRTC answers in the background; its numbers go with the next second's stats.
+        peer?.let(rtcSampler::sample)
+        val current = if (rtc == null) stats else stats.copy(
+            sentFps = rtc.sentFps, bweKbps = rtc.bweKbps, targetKbps = rtc.targetKbps,
+            nacks = rtc.nacks, plis = rtc.plis, pacerMs = rtc.pacerMs,
+        )
+        hostStats = current
+        sendSmall(RemotePlayProtocol.encodeHostStats(current))
+        // The channel drops what it cannot deliver, so the seat is told again with the stats.
+        seat?.let { sendSmall(RemotePlayProtocol.encodeSeat(it)) }
     }
 
-    // Player 2's rumble, as the game drives it, for the viewer to feel, and whether the game is
+    // Which player the friend is, for their screen, and how many are in, for their Discord status.
+    private var seat: RemotePlayProtocol.Seat? = null
+
+    fun tellSeat(players: Int) {
+        val number = (port ?: return) + 1
+        seat = RemotePlayProtocol.Seat(number, players).also { sendSmall(RemotePlayProtocol.encodeSeat(it)) }
+    }
+
+    private fun sendSmall(packet: ByteBuffer) {
+        audioChannel?.takeIf { it.state() == DataChannel.State.OPEN }?.send(DataChannel.Buffer(packet, true))
+    }
+
+    /** [friends] streams leave this device now: each gets its part of the connection. */
+    fun share(friends: Int) {
+        val part = bitrate.sharedBy(friends)
+        peer?.setBitrate(part.min, null, part.max)
+    }
+
+    // The friend's rumble, as the game drives it, for the viewer to feel, and whether the game is
     // paused, for the viewer to say so instead of showing a frozen picture: checked every 30 ms, as
     // the local motors are, and sent on every change and every 200 ms besides.
     private var rumbleSent = -1
@@ -549,7 +734,7 @@ private class HostSession(
         override fun run() {
             if (ended || !streaming) return
             val paused = Rpcs3Bridge.isPaused()
-            val packed = Rpcs3Bridge.remoteRumble(PLAYER_2_PORT) or (if (paused) 1 shl 16 else 0)
+            val packed = Rpcs3Bridge.remoteRumble(port ?: return) or (if (paused) 1 shl 16 else 0)
             val now = SystemClock.uptimeMillis()
             val channel = audioChannel
             if ((packed != rumbleSent || now - rumbleSentAt >= 200) && channel?.state() == DataChannel.State.OPEN) {
@@ -573,7 +758,8 @@ private class HostSession(
                 }
                 viewer = message.optString("name").ifBlank { "?" }.take(40)
                 qos = message.optBoolean("qos")
-                RemotePlayHost.report(RemotePlayHost.Status.Connecting(viewer))
+                if (phase == Phase.NEW) phase = Phase.CONNECTING
+                RemotePlayHost.refresh()
                 offer()
             }
             "answer" -> {
@@ -582,7 +768,8 @@ private class HostSession(
                 answered = true
                 viewer = message.optString("name").ifBlank { viewer }.take(40)
                 opusAudio = online && message.optString("audio") == "opus"
-                RemotePlayHost.report(RemotePlayHost.Status.Connecting(viewer))
+                if (phase == Phase.NEW) phase = Phase.CONNECTING
+                RemotePlayHost.refresh()
                 pc.setRemoteDescription(
                     SdpAdapter { error -> fail("answer: $error") },
                     SessionDescription(SessionDescription.Type.ANSWER, message.optString("sdp")),
@@ -698,13 +885,18 @@ private class HostSession(
     private fun startStreaming() {
         if (streaming || ended) return
         val pc = peer ?: return
-        val source = videoSource ?: return
-
-        if (!ARMSX3.instance.remotePlayStart(RemotePlayProtocol.MAX_WIDTH, RemotePlayProtocol.MAX_HEIGHT)) {
+        videoSource ?: return
+        streaming = true
+        phase = Phase.PLAYING
+        val shared = RemotePlayHost.join(this, rtc?.textureInput == true)
+        if (shared == null) {
+            streaming = false
+            phase = Phase.NEW
+            port = null
             fail("capture did not start")
             return
         }
-        streaming = true
+        stage = shared
 
         // The frame rate and the resolution never change; a tight network only softens the picture.
         // Left to adapt, WebRTC lowered the resolution whenever the picture got busy (a scene
@@ -720,26 +912,10 @@ private class HostSession(
             sender.setParameters(parameters)
         }
 
-        RemotePlayHost.report(RemotePlayHost.Status.Playing(viewer))
-        hadPlayer = true
-        com.armsx2.DiscordPresence.joinRemotePlay(com.armsx2.DiscordPresence.RemotePlayParty(partyId))
-        RemotePlayHost.announce(RemotePlayHost.Notice(viewer, joined = true))
         wifi.hold()
-        val observer = source.capturerObserver
-        observer.onCapturerStarted(true)
-        // The pipeline is built on the video thread: it sets up a GL context and waits for it, for
-        // up to a second, which on the main thread held the host's game.
-        val textureInput = rtc?.textureInput == true
-        videoThread = thread(name = "rp-video") {
-            val pipeline = RemotePlayFrames(textureInput)
-            frames = pipeline
-            videoLoop(observer, pipeline)
-        }
-        audioThread = thread(name = "rp-audio") { audioLoop() }
         input.post { lastPadAt = SystemClock.uptimeMillis() }
         input.postDelayed(padWatch, 250)
         main.postDelayed(statsTick, 5_000)
-        main.postDelayed(hostStatsTick, 1_000)
         main.post(rumbleTick)
         RemotePlayRtc.prioritizeStreamThreads()
         main.postDelayed(prioritize, 1_000)
@@ -748,113 +924,27 @@ private class HostSession(
 
     private val prioritize = Runnable { if (!ended) RemotePlayRtc.prioritizeStreamThreads() }
 
-    private fun sendHostStats() {
-        val core = IntArray(4)
-        if (!ARMSX3.instance.remotePlayCounters(core)) return
-        val encoder = ArmsxVideoEncoderFactory.encoderCounters()
-        val peaks = ArmsxVideoEncoderFactory.takeEncoderPeaks()
-        val handed = framesHanded
-        val previousCore = lastCore
-        val previousEncoder = lastEncoder
-        val previousHanded = lastHanded
-        lastCore = core
-        lastEncoder = encoder
-        lastHanded = handed
-        if (previousCore == null || previousEncoder == null || previousHanded < 0) return
+    override val videoObserver: CapturerObserver get() = videoSource!!.capturerObserver
+    override val wantsOpus: Boolean get() = opusAudio
 
-        // Counters are running totals; the stats are the last second's share of them.
-        fun coreDelta(index: Int) = core[index] - previousCore[index]
-        fun encoderDelta(index: Int) = encoder[index] - previousEncoder[index]
-        val rtc = rtcSampler.latest
-        val link = WifiLink.read(context)
-        val current = RemotePlayProtocol.HostStats(
-            gameFps = coreDelta(0),
-            capturedFps = coreDelta(2),
-            encodedFps = encoderDelta(1),
-            droppedGpu = coreDelta(1),
-            droppedLate = coreDelta(3),
-            droppedEncoder = encoderDelta(2),
-            droppedWebrtc = (handed - previousHanded - encoderDelta(0) - encoderDelta(2)).coerceAtLeast(0),
-            peakEncodeMs = peaks[0],
-            peakFrameKb = (peaks[1] + 1023) / 1024,
-            encoder = ArmsxVideoEncoderFactory.encoderName(),
-            sentFps = rtc?.sentFps ?: 0,
-            bweKbps = rtc?.bweKbps ?: 0,
-            targetKbps = rtc?.targetKbps ?: 0,
-            nacks = rtc?.nacks ?: 0,
-            plis = rtc?.plis ?: 0,
-            wifiMhz = link?.frequencyMhz ?: 0,
-            wifiTxMbps = link?.txMbps ?: 0,
-            wifiRxMbps = link?.rxMbps ?: 0,
-            wifiRssi = link?.rssiDbm ?: 0,
-            captureGapMs = peakHandGapMs.getAndSet(0),
-            pacerMs = rtc?.pacerMs ?: 0,
-        )
-        hostStats = current
-        audioChannel?.takeIf { it.state() == DataChannel.State.OPEN }
-            ?.send(DataChannel.Buffer(RemotePlayProtocol.encodeHostStats(current), true))
+    // rp-audio thread.
+    private var audioSeq = 0
+
+    // Behind on the network: skip rather than build up delay.
+    private fun audioReady(): DataChannel? =
+        audioChannel?.takeIf { it.state() == DataChannel.State.OPEN && it.bufferedAmount() <= 64 * 1024 }
+
+    // rp-audio thread.
+    override fun sendPcm(pcm: ByteBuffer, frames: Int) {
+        val channel = audioReady() ?: return
+        channel.send(DataChannel.Buffer(RemotePlayProtocol.encodeAudio(audioSeq++, pcm, frames), true))
     }
 
-    // rp-video thread. Pulls frames from the core and hands them to the encoder: as GPU textures the
-    // encoder draws straight into its input where the device allows, otherwise as NV12 the GPU drew
-    // and this thread copies out once (see RemotePlayFrames).
-    private fun videoLoop(observer: CapturerObserver, pipeline: RemotePlayFrames) {
-        var lastHandedAt = 0L
-        while (streaming) {
-            when (val next = pipeline.poll(50)) {
-                is RemotePlayFrames.Poll.Frame -> {
-                    observer.onFrameCaptured(next.frame)
-                    framesHanded++
-                    next.frame.release()
-                    val now = SystemClock.elapsedRealtime()
-                    if (lastHandedAt != 0L) peakHandGapMs.accumulateAndGet((now - lastHandedAt).toInt()) { a, b -> maxOf(a, b) }
-                    lastHandedAt = now
-                }
-                RemotePlayFrames.Poll.Stopped -> break
-                RemotePlayFrames.Poll.Timeout -> Unit
-            }
-        }
-        observer.onCapturerStopped()
-    }
-
-    // rp-audio thread. Pulls 10 ms chunks from the core and sends them: as plain samples, a chunk to
-    // a packet, or as Opus, 20 ms to a packet with the packet before riding along (see opusAudio).
-    private fun audioLoop() {
-        val pcm = ByteBuffer.allocateDirect(RemotePlayProtocol.AUDIO_CHUNK_FRAMES * 4).order(ByteOrder.LITTLE_ENDIAN)
-        var encoder = if (opusAudio) OpusEncoder.create() else null
-        Log.i(TAG, "audio: " + (encoder?.let { "Opus ${RemotePlayProtocol.OPUS_BITRATE / 1000} kbps (${it.name})" } ?: "uncompressed"))
-        var seq = 0
-        var previous: ByteArray? = null
-        try {
-            while (streaming) {
-                val frames = ARMSX3.instance.remotePlayPollAudio(pcm, RemotePlayProtocol.AUDIO_CHUNK_FRAMES, 50)
-                if (frames < 0) break
-                if (frames == 0) continue
-                val channel = audioChannel ?: break
-                // Behind on the network: skip rather than build up delay.
-                val behind = channel.state() != DataChannel.State.OPEN || channel.bufferedAmount() > 64 * 1024
-                val opus = encoder
-                if (opus == null) {
-                    if (!behind) channel.send(DataChannel.Buffer(RemotePlayProtocol.encodeAudio(seq++, pcm, frames), true))
-                    continue
-                }
-                try {
-                    // A skipped packet still takes its number, so the viewer sees the gap and plays
-                    // the copy in the next one.
-                    opus.encode(pcm, frames) { packet ->
-                        if (!behind) channel.send(DataChannel.Buffer(RemotePlayProtocol.encodeOpus(seq, packet, previous), true))
-                        seq++
-                        previous = packet
-                    }
-                } catch (e: RuntimeException) {
-                    Log.w(TAG, "Opus encoder failed, sending uncompressed audio", e)
-                    opus.release()
-                    encoder = null
-                }
-            }
-        } finally {
-            encoder?.release()
-        }
+    // rp-audio thread. A skipped packet still takes its number, so the viewer sees the gap and plays
+    // the copy in the next one.
+    override fun sendOpus(packet: ByteArray, previous: ByteArray?) {
+        val seq = audioSeq++
+        audioReady()?.send(DataChannel.Buffer(RemotePlayProtocol.encodeOpus(seq, packet, previous), true))
     }
 
     // WebRTC's thread.
@@ -876,19 +966,20 @@ private class HostSession(
     }
 
     private fun applyPad(pad: RemotePlayProtocol.PadState) {
+        val port = port ?: return
         val old = appliedPad
         if (pad == old) return
         val changed = pad.buttons xor old.buttons
         for (bit in RemotePlayProtocol.PAD_KEYCODES.indices) {
             val mask = 1 shl bit
             if (changed and mask != 0) {
-                Rpcs3Bridge.setPadButton(PLAYER_2_PORT, RemotePlayProtocol.PAD_KEYCODES[bit], 0, pad.buttons and mask != 0)
+                Rpcs3Bridge.setPadButton(port, RemotePlayProtocol.PAD_KEYCODES[bit], 0, pad.buttons and mask != 0)
             }
         }
-        if (pad.l2 != old.l2) Rpcs3Bridge.setPadButton(PLAYER_2_PORT, KeyEvent.KEYCODE_BUTTON_L2, pad.l2 * 32767 / 255, pad.l2 > 0)
-        if (pad.r2 != old.r2) Rpcs3Bridge.setPadButton(PLAYER_2_PORT, KeyEvent.KEYCODE_BUTTON_R2, pad.r2 * 32767 / 255, pad.r2 > 0)
-        if (pad.lx != old.lx || pad.ly != old.ly) Rpcs3Bridge.setStick(PLAYER_2_PORT, true, pad.lx, pad.ly)
-        if (pad.rx != old.rx || pad.ry != old.ry) Rpcs3Bridge.setStick(PLAYER_2_PORT, false, pad.rx, pad.ry)
+        if (pad.l2 != old.l2) Rpcs3Bridge.setPadButton(port, KeyEvent.KEYCODE_BUTTON_L2, pad.l2 * 32767 / 255, pad.l2 > 0)
+        if (pad.r2 != old.r2) Rpcs3Bridge.setPadButton(port, KeyEvent.KEYCODE_BUTTON_R2, pad.r2 * 32767 / 255, pad.r2 > 0)
+        if (pad.lx != old.lx || pad.ly != old.ly) Rpcs3Bridge.setStick(port, true, pad.lx, pad.ly)
+        if (pad.rx != old.rx || pad.ry != old.ry) Rpcs3Bridge.setStick(port, false, pad.rx, pad.ry)
         appliedPad = pad
     }
 
@@ -907,12 +998,10 @@ private class HostSession(
     fun end(reason: String) {
         if (ended) return
         ended = true
-        com.armsx2.DiscordPresence.leaveRemotePlay(partyId)
         input.removeCallbacksAndMessages(null)
         main.removeCallbacks(connectTimeout)
         main.removeCallbacks(answerTimeout)
         main.removeCallbacks(statsTick)
-        main.removeCallbacks(hostStatsTick)
         main.removeCallbacks(prioritize)
         main.removeCallbacks(rumbleTick)
         main.removeCallbacks(askTell)
@@ -920,11 +1009,10 @@ private class HostSession(
         asking = false
         gather?.cancel()
 
-        if (streaming) {
-            streaming = false
-            // Unblocks both loops at once: their polls return -1.
-            ARMSX3.instance.remotePlayStop()
-        }
+        streaming = false
+        val shared = stage
+        stage = null
+        shared?.detach(this)
         // Takes no more presses from here, so none lands after the release at the end.
         inputThread.quitSafely()
         wifi.release()
@@ -944,20 +1032,16 @@ private class HostSession(
         val track = videoTrack
         val source = videoSource
         val factory = rtc
-        val video = videoThread
-        val sound = audioThread
         peer = null
         audioChannel = null
         inputChannel = null
         // Every wait is on a thread of its own. The host's game takes its input through the main
         // thread, and joining the stream's threads there held it for up to 1.2 s.
         //
-        // A loop still running would use what is disposed here (a freed video source, a disposed
-        // channel): a crash. Both are on their way out (their polls return -1, the GL waits are
-        // bounded), so they are waited for before anything goes.
+        // The stage's threads would otherwise use what is disposed here (a freed video source, a
+        // disposed channel): a crash. They take this session from their list before anything goes.
         thread(name = "rp-end", isDaemon = true) {
-            video?.join()
-            sound?.join()
+            shared?.awaitQuiet()
             runCatching { inputThread.join(200) }
             applyPad(RemotePlayProtocol.PadState())
             runCatching { pc?.close() }
@@ -968,10 +1052,11 @@ private class HostSession(
             runCatching { track?.dispose() }
             runCatching { source?.dispose() }
             factory?.dispose()
-            // The encoder is gone with the peer, so nothing draws the frame textures any more.
-            // Taken only now: the video thread builds the pipeline, and it has ended.
-            frames?.release()
-            frames = null
+            shared?.letGo()
         }
+    }
+
+    private companion object {
+        var nextId = 1
     }
 }

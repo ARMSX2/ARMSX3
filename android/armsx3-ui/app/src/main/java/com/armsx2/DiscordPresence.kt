@@ -322,13 +322,19 @@ object DiscordPresence {
     }
 
     /**
-     * A remote play session with both players in it, on either device. While there is one, Discord
-     * reads "Playing remote play (2 of 2)" under the game, and both devices publish the same [id]
+     * A remote play session with a friend in it, on any of the devices. [players] of [most] are in. While there is one, Discord
+     * reads "Playing remote play (2 of 4)" under the game, and all devices publish the same [id]
      * so Discord knows they are together. [hostGame] and [hostSerial] are the host's game, for the
      * friend's device, which runs no game of its own; on the host they stay null and it publishes
      * its own game as usual. Nobody's name or device goes into it.
      */
-    data class RemotePlayParty(val id: String, val hostGame: String? = null, val hostSerial: String = "")
+    data class RemotePlayParty(
+        val id: String,
+        val hostGame: String? = null,
+        val hostSerial: String = "",
+        val players: Int = 2,
+        val most: Int = 2,
+    )
 
     val remotePlay = mutableStateOf<RemotePlayParty?>(null)
 
@@ -446,6 +452,8 @@ object DiscordPresence {
                 putString(DiscordIpc.DATA_COVER, coverOrLogo(DiscordFriend("", hostGame, party.hostSerial, "").coverUrl))
                 putString(DiscordIpc.DATA_RA, "")
                 putString(DiscordIpc.DATA_PARTY, party.id)
+                putInt(DiscordIpc.DATA_PLAYERS, party.players)
+                putInt(DiscordIpc.DATA_MOST_PLAYERS, party.most)
                 putBoolean(DiscordIpc.DATA_SHOW_GAME, showGameInStatus)
             })
             return
@@ -455,9 +463,13 @@ object DiscordPresence {
             putString(DiscordIpc.DATA_TITLE, game?.let { it.displayTitle(false) }.orEmpty())
             putString(DiscordIpc.DATA_COVER, coverOrLogo(game?.let { g -> g.serial?.let { HOMEBREW_PICTURES[it] } ?: g.coverUrl }))
             // The game's own line where it leaves one, else the RetroAchievements one.
-            putString(DiscordIpc.DATA_RA, own?.text ?: lastRaPresence)
+            // Remote play's line takes its place while friends are in.
+            putString(DiscordIpc.DATA_RA, if (party != null) "" else own?.text ?: lastRaPresence)
             putString(DiscordIpc.DATA_PARTY, party?.id ?: own?.takeIf { it.max > 0 }?.let { gameParty }.orEmpty())
-            if (party == null && own != null) {
+            if (party != null) {
+                putInt(DiscordIpc.DATA_PLAYERS, party.players)
+                putInt(DiscordIpc.DATA_MOST_PLAYERS, party.most)
+            } else if (own != null) {
                 putString(DiscordIpc.DATA_DETAILS, own.details)
                 putInt(DiscordIpc.DATA_PLAYERS, own.players)
                 putInt(DiscordIpc.DATA_MOST_PLAYERS, own.max)

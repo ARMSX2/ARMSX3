@@ -119,7 +119,7 @@ fun XmbInGameMenu() {
         controller.closeAll()
         controller.columns.indexOfFirst { it.key == "rpcn" }.takeIf { it >= 0 }?.let { controller.selectColumn(it) }
         controller.dialog = XmbController.Dialog(
-            askTitle.format(ask.viewer),
+            askTitle.format(ask.viewer, ask.player.toString()),
             listOf(
                 XmbOption(askAccept) { com.armsx2.remoteplay.RemotePlayHost.accept() },
                 XmbOption(askDecline) { com.armsx2.remoteplay.RemotePlayHost.decline() },

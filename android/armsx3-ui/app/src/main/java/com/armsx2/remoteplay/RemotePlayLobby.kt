@@ -17,7 +17,8 @@ import java.net.URL
  * Every call blocks: use them off the main thread.
  */
 internal object RemotePlayLobby {
-    private const val BASE = "https://remote-play.armsx2mail.workers.dev/v1/armsx3/lobbies"
+    private const val HOST = "remote-play.armsx2mail.workers.dev"
+    private const val BASE = "https://$HOST/v1/armsx3/lobbies"
 
     // As the service draws them: no 0/O, 1/I/L, since a code is read aloud and typed on a pad.
     private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -34,8 +35,10 @@ internal object RemotePlayLobby {
         data object Waiting : Result
         /** No such code, or it expired. */
         data object NotFound : Result
-        /** Someone already joined. */
+        /** Another friend is joining with that code this moment. */
         data object Busy : Result
+        /** Every seat is taken. */
+        data object Full : Result
         data object Unreachable : Result
     }
 
@@ -47,6 +50,9 @@ internal object RemotePlayLobby {
 
     /** "K7M2QX" -> "K7M-2QX", easier to read out. */
     fun display(code: String): String = code.substring(0, 3) + "-" + code.substring(3)
+
+    /** The page a friend on a computer plays from, with the code already in it. */
+    fun page(code: String): String = "https://$HOST/${display(code)}"
 
     /** The host opens a lobby with its offer; null when the service cannot be reached. */
     fun open(offer: String): Lobby? {
@@ -67,9 +73,23 @@ internal object RemotePlayLobby {
             else -> Result.Unreachable
         }
 
-    /** The friend's answer once it is there; the service deletes the lobby as it hands it over. */
+    /** The friend's answer once it is there; the lobby stays, for the next friend ([next]). */
     fun collectAnswer(lobby: Lobby): Result =
-        call("GET", "/${lobby.code}/answer", token = lobby.token).toResult("answer")
+        call("GET", "/${lobby.code}/answer?keep=1", token = lobby.token).toResult("answer")
+
+    /**
+     * The next friend's offer under the same code, with a fresh ten minutes, or null for [offer] to
+     * say the game is full. Only once the last answer was collected.
+     */
+    fun next(lobby: Lobby, offer: String?): Result {
+        val body = JSONObject().apply { if (offer != null) put("offer", offer) else put("full", true) }
+        return when (call("PUT", "/${lobby.code}", body, lobby.token).first) {
+            200 -> Result.Ok("")
+            404 -> Result.NotFound
+            409 -> Result.Busy
+            else -> Result.Unreachable
+        }
+    }
 
     fun close(lobby: Lobby) {
         call("DELETE", "/${lobby.code}", token = lobby.token)
@@ -79,7 +99,7 @@ internal object RemotePlayLobby {
         200 -> second?.optString(field)?.takeIf { it.isNotEmpty() }?.let { Result.Ok(it) } ?: Result.Unreachable
         204 -> Result.Waiting
         404 -> Result.NotFound
-        409 -> Result.Busy
+        409 -> if (second?.optBoolean("full") == true) Result.Full else Result.Busy
         else -> Result.Unreachable
     }
 

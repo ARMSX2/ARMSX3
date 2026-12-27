@@ -253,7 +253,7 @@ private fun RequestNote(u: Float, m: Metrics, font: FontFamily) {
 private fun RemotePlayNote(u: Float, m: Metrics, font: FontFamily) {
     val (notice, shown) = fading(com.armsx2.remoteplay.RemotePlayHost.notice.value)
     notice ?: return
-    val text = str(if (notice.joined) "remoteplay.notice.joined" else "remoteplay.notice.left").format(notice.name)
+    val text = str(if (notice.joined) "remoteplay.notice.joined" else "remoteplay.notice.left").format(notice.name, notice.player.toString())
     XmbNoticeBox(u, shown) {
         XmbIconView(XmbIcon("xmb_ingame", "tex_friend", "👥"), (40f * u).dp)
         Spacer(Modifier.width((14f * u).dp))

@@ -394,6 +394,8 @@ private fun joinAddress(context: Context, text: String) {
 fun RemotePlayHostPanel(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val status by RemotePlayHost.status
+    val players by RemotePlayHost.players
+    val problem by RemotePlayHost.problem
     // Android 17: hosting on the same Wi-Fi needs the local network permission. Online works
     // without it, so an invite asks too (for the router port and a friend in the same house) but
     // goes ahead either way.
@@ -409,6 +411,13 @@ fun RemotePlayHostPanel(modifier: Modifier = Modifier) {
     GlassPanel(modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionTitle(str("remoteplay.title"))
+            players.forEach { player ->
+                Text(
+                    str("remoteplay.host.playing").format(player.name, player.number.toString()),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            problem?.let { ErrorText(it) }
             when (val current = status) {
                 RemotePlayHost.Status.Off -> {
                     Text(
@@ -429,7 +438,7 @@ fun RemotePlayHostPanel(modifier: Modifier = Modifier) {
                 }
 
                 is RemotePlayHost.Status.Waiting -> {
-                    Busy(str("remoteplay.host.waiting"))
+                    Busy(str(if (players.isEmpty()) "remoteplay.host.waiting" else "remoteplay.host.more"))
                     current.address?.let {
                         Text(
                             str("remoteplay.host.address").format(it),
@@ -448,7 +457,7 @@ fun RemotePlayHostPanel(modifier: Modifier = Modifier) {
 
                 is RemotePlayHost.Status.Inviting -> {
                     val lobbyCode = current.lobbyCode
-                    if (lobbyCode != null) LobbyInvitePanel(lobbyCode, stop) else InvitePanel(current.code, stop)
+                    if (lobbyCode != null) LobbyInvitePanel(lobbyCode, stop, players.isNotEmpty()) else InvitePanel(current.code, stop)
                 }
 
                 is RemotePlayHost.Status.Connecting -> {
@@ -456,11 +465,18 @@ fun RemotePlayHostPanel(modifier: Modifier = Modifier) {
                     StopButton(stop)
                 }
 
-                is RemotePlayHost.Status.Asking -> AskPanel(current.viewer)
+                is RemotePlayHost.Status.Asking -> AskPanel(current)
 
-                is RemotePlayHost.Status.Playing -> {
-                    Text(str("remoteplay.host.playing").format(current.viewer), style = MaterialTheme.typography.bodySmall)
-                    StopButton(stop)
+                RemotePlayHost.Status.Playing -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (RemotePlayHost.hasRoom()) {
+                            Button(
+                                onClick = invite,
+                                modifier = Modifier.controllerFocusable("remoteplay.host.invite", onConfirm = invite),
+                            ) { Text(str("remoteplay.host.invite")) }
+                        }
+                        StopButton(stop)
+                    }
                 }
 
                 is RemotePlayHost.Status.Failed -> {
@@ -481,12 +497,23 @@ fun RemotePlayHostPanel(modifier: Modifier = Modifier) {
     }
 }
 
-/** An online invite through the lobby service: one short code, and the friend's side connects by itself. */
+/**
+ * What the host sends a friend for an online invite: the code for the app, and the page for a friend
+ * on a computer.
+ */
+internal fun lobbyShareText(code: String): String =
+    I18n.get("remoteplay.invite.lobbyShare").format(RemotePlayLobby.display(code)) +
+        "\n\n" + I18n.get("remoteplay.invite.computer") + " " + RemotePlayLobby.page(code)
+
+/**
+ * An online invite through the lobby service: one short code for every friend, and their side
+ * connects by itself. [joined]: somebody is in already, so leaving here ends hosting.
+ */
 @Composable
-private fun LobbyInvitePanel(code: String, cancel: () -> Unit) {
+private fun LobbyInvitePanel(code: String, cancel: () -> Unit, joined: Boolean) {
     val context = LocalContext.current
     val shown = RemotePlayLobby.display(code)
-    val share = { shareText(context, I18n.get("remoteplay.invite.lobbyShare").format(shown)) }
+    val share = { shareText(context, lobbyShareText(code)) }
     val copy = { copyText(context, shown) }
 
     Text(str("remoteplay.invite.lobbyCode"), style = MaterialTheme.typography.bodySmall)
@@ -496,6 +523,11 @@ private fun LobbyInvitePanel(code: String, cancel: () -> Unit) {
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold,
         letterSpacing = 2.sp,
+    )
+    Text(
+        str("remoteplay.invite.computer") + " " + RemotePlayLobby.page(code).removePrefix("https://"),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
@@ -507,8 +539,8 @@ private fun LobbyInvitePanel(code: String, cancel: () -> Unit) {
             modifier = Modifier.controllerFocusable("remoteplay.invite.copy", onConfirm = copy),
         ) { Text(str("remoteplay.code.copy")) }
     }
-    Busy(str("remoteplay.invite.lobbyWaiting"))
-    StopButton(cancel, str("remoteplay.invite.cancel"))
+    Busy(str(if (joined) "remoteplay.host.more" else "remoteplay.invite.lobbyWaiting"))
+    if (joined) StopButton(cancel) else StopButton(cancel, str("remoteplay.invite.cancel"))
 }
 
 /** An online invite without the lobby service: send the code, then paste the friend's reply. */
@@ -622,11 +654,11 @@ private fun StopButton(stop: () -> Unit, label: String = str("remoteplay.host.st
 
 /** A friend is connected and waits to be let in: the host accepts or declines them. */
 @Composable
-private fun AskPanel(viewer: String) {
+private fun AskPanel(ask: RemotePlayHost.Status.Asking) {
     // The menu may have opened by itself over the game, so the buttons wait a moment before they
     // take a press: one still coming from play must not answer for the host.
-    var armed by remember(viewer) { mutableStateOf(false) }
-    LaunchedEffect(viewer) {
+    var armed by remember(ask.id) { mutableStateOf(false) }
+    LaunchedEffect(ask.id) {
         delay(700)
         armed = true
     }
@@ -634,7 +666,7 @@ private fun AskPanel(viewer: String) {
     val decline = { if (armed) RemotePlayHost.decline() }
 
     Text(
-        str("remoteplay.request.title").format(viewer),
+        str("remoteplay.request.title").format(ask.viewer, ask.player.toString()),
         style = MaterialTheme.typography.bodyMedium,
         fontWeight = FontWeight.SemiBold,
     )
@@ -677,7 +709,7 @@ internal fun clipboardText(context: Context): String? {
 }
 
 /**
- * "<name> joined as player 2" or "<name> left", at the top of the screen over the game, for the host:
+ * "<name> joined as player 3" or "<name> left", at the top of the screen over the game, for the host:
  * they are playing, with the in-game menu's hosting status out of sight. At the Activity root next to
  * the Discord friend banner, and the same shape. Gone again by itself.
  */
@@ -716,7 +748,7 @@ fun RemotePlayNoticeBanner() {
             shadowElevation = 14.dp,
         ) {
             Text(
-                str(if (shown.joined) "remoteplay.notice.joined" else "remoteplay.notice.left").format(shown.name),
+                str(if (shown.joined) "remoteplay.notice.joined" else "remoteplay.notice.left").format(shown.name, shown.player.toString()),
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,

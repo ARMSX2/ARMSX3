@@ -147,68 +147,114 @@ internal class CodeLink(private val show: (String) -> Unit) : SignalLink {
 }
 
 /**
- * Online through the lobby service ([RemotePlayLobby]): the offer goes up under a six-character
- * code and the answer comes back by polling, so the players swap one short code instead of two
- * pasted ones. If the service cannot be reached, [onFallback] gets a pasted code instead, so an
- * invite still works.
+ * One online invite through the lobby service ([RemotePlayLobby]): the offer goes up under a
+ * six-character code and the answer comes back by polling, so the players swap one short code
+ * instead of two pasted ones. The code stays the same for every friend: each takes the offer that is
+ * up, and the next session's offer ([link]) replaces it once their answer has been collected.
+ *
+ * If the service cannot be reached, [onFallback] gets a pasted code instead, so an invite still
+ * works, for one friend. [onExpired]: ten minutes passed with nobody joining, or the code is gone.
+ * The callbacks come on a thread of the invite's own.
  */
-internal class LobbyHostLink(
+internal class LobbyInvite(
     private val onCode: (String) -> Unit,
     private val onFallback: (String) -> Unit,
     private val onAnswer: (JSONObject) -> Unit,
     private val onExpired: () -> Unit,
-) : SignalLink {
+) {
     @Volatile
     private var lobby: RemotePlayLobby.Lobby? = null
 
     @Volatile
     private var closed = false
 
-    override fun send(message: JSONObject) {
-        if (message.optString("t") != "offer" || closed) return
-        thread(name = "rp-lobby", isDaemon = true) {
+    /** For the next friend's session, which sends its offer through it. */
+    fun link(): SignalLink = object : SignalLink {
+        override fun send(message: JSONObject) {
+            if (message.optString("t") != "offer" || closed) return
+            thread(name = "rp-lobby", isDaemon = true) { post(message) }
+        }
+
+        // The code outlives the session: a friend who leaves does not take it with them.
+        override fun close(last: JSONObject?) {}
+    }
+
+    private fun post(message: JSONObject) {
+        val open = lobby
+        if (open == null) {
             val opened = RemotePlayLobby.open(message.toString())
             if (opened == null) {
                 if (!closed) onFallback(RemotePlayProtocol.encodeCode(message))
-                return@thread
+                return
             }
             lobby = opened
             if (closed) {
                 RemotePlayLobby.close(opened)
-                return@thread
+                return
             }
             onCode(opened.code)
-
-            val opensAt = SystemClock.uptimeMillis()
-            val deadline = opensAt + RemotePlayLobby.LIFETIME_MS
-            while (!closed && SystemClock.uptimeMillis() < deadline) {
-                try {
-                    // Often while the friend is typing the code, so an answer is picked up within
-                    // a second; less often once the invite has waited a while.
-                    Thread.sleep(if (SystemClock.uptimeMillis() - opensAt < FAST_POLLING_MS) FAST_POLL_MS else SLOW_POLL_MS)
-                } catch (_: InterruptedException) {
-                    return@thread
-                }
-                if (closed) return@thread
-                when (val result = RemotePlayLobby.collectAnswer(opened)) {
-                    is RemotePlayLobby.Result.Ok -> {
-                        val answer = runCatching { JSONObject(result.value) }.getOrNull()
-                        if (answer != null) onAnswer(answer) else onExpired()
-                        return@thread
-                    }
-                    RemotePlayLobby.Result.NotFound -> {
-                        onExpired()
-                        return@thread
-                    }
-                    // Still waiting, or a network blip: keep polling.
-                    else -> Unit
-                }
-            }
-            if (!closed) onExpired()
+            waitForAnswer(opened)
+        } else if (put(open, message.toString())) {
+            waitForAnswer(open)
+        } else if (!closed) {
+            onExpired()
         }
     }
 
-    override fun close(last: JSONObject?) {
+    // The next offer, or with null that the game is full. A few tries, for a network blip.
+    private fun put(open: RemotePlayLobby.Lobby, offer: String?): Boolean {
+        repeat(4) { attempt ->
+            if (closed) return false
+            when (RemotePlayLobby.next(open, offer)) {
+                is RemotePlayLobby.Result.Ok -> return true
+                RemotePlayLobby.Result.Unreachable -> Unit
+                else -> return false
+            }
+            if (attempt < 3 && !pause(2_000)) return false
+        }
+        return false
+    }
+
+    private fun waitForAnswer(open: RemotePlayLobby.Lobby) {
+        val opensAt = SystemClock.uptimeMillis()
+        val deadline = opensAt + RemotePlayLobby.LIFETIME_MS
+        while (!closed && SystemClock.uptimeMillis() < deadline) {
+            // Often while the friend is typing the code, so an answer is picked up within a second;
+            // less often once the invite has waited a while.
+            if (!pause(if (SystemClock.uptimeMillis() - opensAt < FAST_POLLING_MS) FAST_POLL_MS else SLOW_POLL_MS)) return
+            if (closed) return
+            when (val result = RemotePlayLobby.collectAnswer(open)) {
+                is RemotePlayLobby.Result.Ok -> {
+                    val answer = runCatching { JSONObject(result.value) }.getOrNull()
+                    if (closed) return
+                    if (answer != null) onAnswer(answer) else onExpired()
+                    return
+                }
+                RemotePlayLobby.Result.NotFound -> {
+                    if (!closed) onExpired()
+                    return
+                }
+                // Still waiting, or a network blip: keep polling.
+                else -> Unit
+            }
+        }
+        if (!closed) onExpired()
+    }
+
+    private fun pause(ms: Long): Boolean = try {
+        Thread.sleep(ms)
+        true
+    } catch (_: InterruptedException) {
+        false
+    }
+
+    /** Every seat is taken: a friend who tries the code is told so instead of that it is unknown. */
+    fun full() {
+        val open = lobby ?: return
+        thread(name = "rp-lobby", isDaemon = true) { put(open, null) }
+    }
+
+    fun close() {
         if (closed) return
         closed = true
         lobby?.let { opened -> thread(isDaemon = true) { RemotePlayLobby.close(opened) } }

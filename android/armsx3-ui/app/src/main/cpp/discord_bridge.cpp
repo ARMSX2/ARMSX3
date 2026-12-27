@@ -415,13 +415,13 @@ void applyPresence(const std::string& serial, const std::string& title,
         group.SetMaxSize(most_players);
         activity.SetParty(std::move(group));
     } else if (!title.empty() && !party.empty()) {
-        // Remote play with both players in. The second line says so, and the party, the same id
-        // on both devices, is what makes Discord add "(2 of 2)" after it.
+        // Remote play with a friend in. The second line says so, and the party, the same id on
+        // every device, is what makes Discord add "(2 of 4)" after it.
         activity.SetState(std::string(kRemotePlayState));
         discordpp::ActivityParty group;
         group.SetId(party);
-        group.SetCurrentSize(2);
-        group.SetMaxSize(2);
+        group.SetCurrentSize(players > 0 ? players : 2);
+        group.SetMaxSize(most_players > 0 ? most_players : 2);
         activity.SetParty(std::move(group));
     } else if (!ra.empty()) {
         // Second line. RetroAchievements rich presence describes what you are doing

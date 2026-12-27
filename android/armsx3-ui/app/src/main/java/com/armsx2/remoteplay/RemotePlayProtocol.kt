@@ -41,8 +41,25 @@ internal object RemotePlayProtocol {
     const val MAX_WIDTH = 1280
     const val MAX_HEIGHT = 720
 
+    /** The host and up to three friends. */
+    const val MAX_PLAYERS = 4
+    const val MAX_FRIENDS = MAX_PLAYERS - 1
+
     /** Video bitrate bounds in bits per second. WebRTC moves between them as the network allows. */
-    class Bitrate(val min: Int, val start: Int, val max: Int)
+    class Bitrate(val min: Int, val start: Int, val max: Int) {
+        /**
+         * With [friends] streams leaving the same connection, each is capped lower: at most 1.5
+         * times one stream's bitrate for two, twice for three. (12, 9 and 8 Mbps online.)
+         */
+        fun sharedBy(friends: Int): Bitrate {
+            val cap = when {
+                friends <= 1 -> max
+                friends == 2 -> max / 4 * 3
+                else -> max / 3 * 2
+            }
+            return Bitrate(minOf(min, cap), minOf(start, cap), cap)
+        }
+    }
 
     /**
      * Same Wi-Fi: a fixed 10 Mbps, as Moonlight streams on a home network. Left to adapt, WebRTC's
@@ -75,6 +92,7 @@ internal object RemotePlayProtocol {
     private const val PACKET_AUDIO_OPUS: Byte = 5
     private const val PACKET_RUMBLE: Byte = 6
     private const val PACKET_WAITING: Byte = 7
+    private const val PACKET_SEAT: Byte = 8
     private const val RUMBLE_PACKET_SIZE = 8
 
     // Why a session ended, in the second byte of a bye. Every bye before these carried 0 there.
@@ -275,6 +293,23 @@ internal object RemotePlayProtocol {
     }
 
     fun isWaiting(data: ByteBuffer): Boolean = data.remaining() >= 1 && data.get(data.position()) == PACKET_WAITING
+
+    /** Which player this viewer is, and how many are playing with the host counted. */
+    class Seat(val player: Int, val players: Int)
+
+    fun encodeSeat(seat: Seat): ByteBuffer {
+        val out = ByteBuffer.allocate(4)
+        out.put(PACKET_SEAT).put(seat.player.toByte()).put(seat.players.toByte()).put(ZERO)
+        out.flip()
+        return out
+    }
+
+    fun decodeSeat(data: ByteBuffer): Seat? {
+        val at = data.position()
+        if (data.remaining() < 4 || data.get(at) != PACKET_SEAT) return null
+        val seat = Seat(data.get(at + 1).toInt(), data.get(at + 2).toInt())
+        return seat.takeIf { it.player in 2..MAX_PLAYERS && it.players in 2..MAX_PLAYERS }
+    }
 
     /**
      * The host's side of the stream over the last second, for the viewer's stats: frames the game
