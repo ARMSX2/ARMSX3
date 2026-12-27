@@ -840,9 +840,16 @@ void compressed_zstd_serialization_file_handler::initialize(utils::serial& ar)
 		// Limit thread count in order to make sure memory limits are under control (TODO: scale with RAM size)
 		const usz thread_count = std::min<u32>(std::max<u32>(utils::get_thread_count(), 2) - 1, 32);
 
+		m_input_buffer_index = 0;
+		m_thread_buffer_index = 0;
+
+		// Every slot first, then the threads. In "emplace_back().m_thread = make_unique(...)" the right side runs first,
+		// so a thread could look for its slot before it was there: a crash when a save state was made.
+		m_compression_threads.resize(thread_count);
+
 		for (usz i = 0; i < thread_count; i++)
 		{
-			m_compression_threads.emplace_back().m_thread = std::make_unique<named_thread<std::function<void()>>>(fmt::format("CompressedPrepare Thread %d", i + 1), [this]() { this->stream_data_prepare_thread_op(); });
+			m_compression_threads[i].m_thread = std::make_unique<named_thread<std::function<void()>>>(fmt::format("CompressedPrepare Thread %d", i + 1), [this]() { this->stream_data_prepare_thread_op(); });
 		}
 
 		m_file_writer_thread = std::make_unique<named_thread<std::function<void()>>>("CompressedWriter Thread"sv, [this]() { this->file_writer_thread_op(); });
