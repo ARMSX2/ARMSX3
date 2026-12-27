@@ -5465,9 +5465,7 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 
 		// EXPERIMENT (ARMSX3_NO_SPURS_SHORTCUT=1): take the normal path for the SPURS block.
 		//
-		// This shortcut writes the control block and reports success without checking the
-		// reservation, so a store built on a stale copy of the line silently overwrites whatever
-		// happened meanwhile. And res advances by 64 rather than 128, half a step, so a waiter
+		// Here res advances by 64 rather than 128, half a step, so a waiter
 		// comparing rtime against (res & -128) cannot see a single one of these writes: exactly
 		// what Black Flag's hang looks like, with every SPU asleep reading "still current" on a
 		// line that was being written.
@@ -5481,13 +5479,46 @@ bool spu_thread::do_putllc(const spu_mfc_cmd& args)
 		{
 			if (addr - spurs_addr <= 0x80)
 			{
-#ifdef __APPLE__
-				mov_rdata_ordered(*vm::_ptr<spu_rdata_t>(addr), to_write);
-#else
-				mov_rdata(*vm::_ptr<spu_rdata_t>(addr), to_write);
-#endif
-				res += 64;
-				return true;
+				// The reservation is locked, which keeps atomics out but not plain PPU stores, and libsre
+				// makes those on these two lines: cellSpursAddWorkload marks a new workload runnable with a
+				// single stb. Copying all 128 bytes here put the old state back over it, the workload never
+				// ran, and whoever waited for it waited forever (Skyrim, black screen while loading).
+				// So: the line must still hold what GETLLAR read, and only the changed chunks are written,
+				// each with a compare-and-swap.
+				auto& line = *vm::get_super_ptr<spu_rdata_t>(addr);
+
+				const auto swap_chunk = [&](usz pos, const spu_rdata_t& from, const spu_rdata_t& to)
+				{
+					u128 expected = *cast_as_const(from, pos);
+					return atomic_storage<u128>::compare_exchange(*cast_as(line, pos), expected, *cast_as_const(to, pos));
+				};
+
+				bool ok = cmp_rdata(rdata, line);
+				u32 written = 0;
+
+				for (usz i = 0; ok && i < 8; i++)
+				{
+					if (*cast_as_const(to_write, i) != *cast_as_const(rdata, i))
+					{
+						ok = swap_chunk(i, rdata, to_write);
+						written |= ok ? 1u << i : 0u;
+					}
+				}
+
+				if (!ok)
+				{
+					// A store got in between: take back what was written, the SPU reads the line again
+					for (usz i = 0; i < 8; i++)
+					{
+						if (written & (1u << i))
+						{
+							swap_chunk(i, to_write, rdata);
+						}
+					}
+				}
+
+				res += ok ? 64 : 0 - 64;
+				return ok;
 			}
 		}
 		else
