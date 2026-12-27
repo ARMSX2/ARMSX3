@@ -1378,3 +1378,396 @@ PPU-ce80647b91654477032788d990641cde6412a74f:
       - [ be32, 0x00000000, 0x4182000c ] # beq return: still a record number
       - [ be32, 0x00000000, 0x38640010 ] # addi r3,r4,0x10
       - [ be32, 0x00000000, 0x907f0090 ] # stw r3,0x90(r31): the real ones, kept
+
+# From cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3).
+# --- cAm romset 3.0 (gen_romset3_patches.py) ---
+PPU-0a2f16b80db7689cf2b91470134bece46fc91028:
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken 6":
+        T6AR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x006fa7ae, 0x0200 ]
+      - [ be16, 0x006fa7b6, 0x0200 ]
+      - [ be16, 0x006fb00e, 0x0200 ]
+      - [ be16, 0x006fb016, 0x0200 ]
+      - [ be16, 0x006fa8e6, 0x0100 ]
+
+PPU-0b25292db82fa4934ea211b6f16777a08a8874c8:
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken 6":
+        T6AR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x001de85a, 0x0100 ]
+      - [ be16, 0x001de8c0, 0x0000 ]
+  "Arcade: leaving TEST restarts the game (romset 3.0)":
+    Games:
+      "Tekken 6":
+        T6AR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Without it the emulator stops when TEST is left."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x0001062c, 0x481ce23d ]
+      - [ be32, 0x00010630, 0x60000000 ]
+      - [ be32, 0x00043d34, 0x60000000 ]
+      - [ be32, 0x00043d38, 0x60000000 ]
+      - [ be32, 0x001de868, 0x7c0802a6 ]
+      - [ be32, 0x001de86c, 0xf8010010 ]
+      - [ be32, 0x001de870, 0xf821ff81 ]
+      - [ be32, 0x001de874, 0x3c60001d ]
+      - [ be32, 0x001de878, 0x6063e8e8 ]
+      - [ be32, 0x001de87c, 0x38800000 ]
+      - [ be32, 0x001de880, 0x38a00000 ]
+      - [ be32, 0x001de884, 0x38c00000 ]
+      - [ be32, 0x001de888, 0x38e00000 ]
+      - [ be32, 0x001de88c, 0x390003e9 ]
+      - [ be32, 0x001de890, 0x39200020 ]
+      - [ be32, 0x001de894, 0x4bfd3bf1 ]
+      - [ be32, 0x001de898, 0xe8410028 ]
+      - [ be32, 0x001de89c, 0x38210080 ]
+      - [ be32, 0x001de8a0, 0xe8010010 ]
+      - [ be32, 0x001de8a4, 0x7c0803a6 ]
+      - [ be32, 0x001de8a8, 0x4e800020 ]
+      - [ be32, 0x001de8e8, 0x2f646576 ]
+      - [ be32, 0x001de8ec, 0x5f686464 ]
+      - [ be32, 0x001de8f0, 0x302f6761 ]
+      - [ be32, 0x001de8f4, 0x6d652f54 ]
+      - [ be32, 0x001de8f8, 0x36415230 ]
+      - [ be32, 0x001de8fc, 0x30303030 ]
+      - [ be32, 0x001de900, 0x2f555352 ]
+      - [ be32, 0x001de904, 0x4449522f ]
+      - [ be32, 0x001de908, 0x45424f4f ]
+      - [ be32, 0x001de90c, 0x542e4249 ]
+      - [ byte, 0x001de910, 0x4e ]
+      - [ byte, 0x001de911, 0x00 ]
+
+PPU-3ca3dba00961439b05bd52a4c8d41bdff783ba0e:
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken 6 Bloodline Rebellion":
+        T6BR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x006b8eae, 0x0200 ]
+      - [ be16, 0x006b8eb6, 0x0200 ]
+      - [ be16, 0x006b980e, 0x0200 ]
+      - [ be16, 0x006b9816, 0x0200 ]
+      - [ be16, 0x006b8fe6, 0x0100 ]
+
+PPU-243d55fa74b61045ab77584a55329f7236f57790:
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken 6 Bloodline Rebellion":
+        T6BR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x0020c15a, 0x0100 ]
+      - [ be16, 0x0020c1c0, 0x0000 ]
+  "Arcade: leaving TEST restarts the game (romset 3.0)":
+    Games:
+      "Tekken 6 Bloodline Rebellion":
+        T6BR00000: [ All ]
+    Author: "Psy3d"
+    Notes: "Without it the emulator stops when TEST is left."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00010684, 0x481fbae5 ]
+      - [ be32, 0x00010688, 0x60000000 ]
+      - [ be32, 0x0002547c, 0x60000000 ]
+      - [ be32, 0x00025480, 0x60000000 ]
+      - [ be32, 0x0020c168, 0x7c0802a6 ]
+      - [ be32, 0x0020c16c, 0xf8010010 ]
+      - [ be32, 0x0020c170, 0xf821ff81 ]
+      - [ be32, 0x0020c174, 0x3c600020 ]
+      - [ be32, 0x0020c178, 0x6063c1e8 ]
+      - [ be32, 0x0020c17c, 0x38800000 ]
+      - [ be32, 0x0020c180, 0x38a00000 ]
+      - [ be32, 0x0020c184, 0x38c00000 ]
+      - [ be32, 0x0020c188, 0x38e00000 ]
+      - [ be32, 0x0020c18c, 0x390003e9 ]
+      - [ be32, 0x0020c190, 0x39200020 ]
+      - [ be32, 0x0020c194, 0x4bfb9421 ]
+      - [ be32, 0x0020c198, 0xe8410028 ]
+      - [ be32, 0x0020c19c, 0x38210080 ]
+      - [ be32, 0x0020c1a0, 0xe8010010 ]
+      - [ be32, 0x0020c1a4, 0x7c0803a6 ]
+      - [ be32, 0x0020c1a8, 0x4e800020 ]
+      - [ be32, 0x0020c1e8, 0x2f646576 ]
+      - [ be32, 0x0020c1ec, 0x5f686464 ]
+      - [ be32, 0x0020c1f0, 0x302f6761 ]
+      - [ be32, 0x0020c1f4, 0x6d652f54 ]
+      - [ be32, 0x0020c1f8, 0x36425230 ]
+      - [ be32, 0x0020c1fc, 0x30303030 ]
+      - [ be32, 0x0020c200, 0x2f555352 ]
+      - [ be32, 0x0020c204, 0x4449522f ]
+      - [ be32, 0x0020c208, 0x45424f4f ]
+      - [ be32, 0x0020c20c, 0x542e4249 ]
+      - [ byte, 0x0020c210, 0x4e ]
+      - [ byte, 0x0020c211, 0x00 ]
+
+PPU-c83cd614439bcf49c4b2da5eab236de9ce2bba4c:
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken Tag Tournament 2":
+        TTT2A0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x01009c1e, 0x0200 ]
+      - [ be16, 0x01009c3e, 0x0100 ]
+
+PPU-9e631a703acbba371a3c4639d71086bd9cb7fb82:
+  "Arcade: L3 = Coin, Back = TEST (romset 3.0)":
+    Games:
+      "Tekken Tag Tournament 2 Unlimited":
+        TTT2U0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Coin and TEST on the same buttons as every other game."
+    Patch Version: 1.0
+    Patch:
+      - [ be16, 0x01021c1e, 0x0200 ]
+      - [ be16, 0x01021c3e, 0x0100 ]
+# --- end of cAm romset 3.0 ---
+
+# --- Sailor Zombie (gen_szakb_patches.py) ---
+# 2.0 EBOOT
+PPU-c96ab67147fe37d736bc1c08b11f2a5cdd37bb5a:
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 2.0 EBOOT_CrosshairHoldHack
+PPU-e580c9109fa424baba6c92c2fcba0d364ee1fcde:
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT, before 2026-12-25
+PPU-6430e85aa719a293fdac47a8fbcb38ed878d961b:
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT_1P_Mouse_2P_Pad, before 2026-12-25
+PPU-af53d92c66b78a7819a5c67d664be5fa6deb3cc7:
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT_2P_2Pads, before 2026-12-25
+PPU-b0754e4d6eb34d3b09504e1e90355e7dd0859e9c:
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT_2P_Mouse, before 2026-12-25
+PPU-739736da6156a7f702795ab860fc782f06b4bfae:
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT_NoCrosshairResetHack, before 2026-12-25
+PPU-f408ade54655854ea1da7ccc78708543bfcfa139:
+  "Arcade: idle SPUs sleep (job queues without busy waiting)":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Less heat: SPUs with nothing to do sleep."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00018834, 0x38800000 ]
+      - [ be32, 0x00018e3c, 0x38800000 ]
+      - [ be32, 0x0004c85c, 0x38800000 ]
+      - [ be32, 0x0004cd94, 0x38800000 ]
+  "Arcade: the game's own 30 fps with Frame Limit Auto":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: on, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3f19999a ]
+
+# 3.0 EBOOT
+PPU-9c9c39c7393fc42af35ab2b6a5aa0952da00d327:
+  "Arcade: the game's own 30 fps with PS3 Native":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: off, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3fc00000 ]
+
+# 3.0 EBOOT_1P_Mouse_2P_Pad
+PPU-1f40d543cdd3257dfd537f828646c0a850259aea:
+  "Arcade: the game's own 30 fps with PS3 Native":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: off, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3fc00000 ]
+
+# 3.0 EBOOT_2P_2Pads
+PPU-3a06abcc6f4cf99f1c9b63007daa6e04325152a1:
+  "Arcade: the game's own 30 fps with PS3 Native":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: off, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3fc00000 ]
+
+# 3.0 EBOOT_2P_Mouse
+PPU-e11a0f4455f926e95ab3efc69d2facdd84471f6b:
+  "Arcade: the game's own 30 fps with PS3 Native":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: off, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3fc00000 ]
+
+# 3.0 EBOOT_NoCrosshairResetHack
+PPU-c7e731bc7f9ff9562d50dafab318f5f87b1242b5:
+  "Arcade: the game's own 30 fps with PS3 Native":
+    Games:
+      "Sailor Zombie":
+        SZAKB0000: [ All ]
+    Author: "Psy3d"
+    Notes: "Switched by the app: off, unless Frame Limit is PS3 Native."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x00c989f8, 0x3fc00000 ]
+# --- end of Sailor Zombie ---

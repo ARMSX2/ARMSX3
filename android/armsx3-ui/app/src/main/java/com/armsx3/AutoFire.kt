@@ -199,7 +199,7 @@ object AutoFire {
     }
 
     /** A usio.yml pad button name to the Android keycode the bridge takes (A = Cross, as in Rpcs3Bridge). */
-    private fun keycodeFor(button: String): Int? = when (button) {
+    internal fun keycodeFor(button: String): Int? = when (button) {
         "Cross" -> KeyEvent.KEYCODE_BUTTON_A
         "Circle" -> KeyEvent.KEYCODE_BUTTON_B
         "Square" -> KeyEvent.KEYCODE_BUTTON_X

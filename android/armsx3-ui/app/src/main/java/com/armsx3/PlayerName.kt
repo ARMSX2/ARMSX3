@@ -24,7 +24,9 @@ import org.json.JSONObject
  *
  * Saving rebuilds the region in memory, takes the bytes that differ from the shipped file, maps
  * them to addresses, and writes them as a `byte` patch ("Card name", keyed by the PPU hash) into
- * filesDir/card_names/<ID>.yml. Ps3PatchRepo.ensureBundledPatches puts those beside the bundled
+ * filesDir/card_names/<ID>.yml. The cAm romsets 2.0 and 3.0 hold different builds of both game
+ * files, so each has its own recipe, picked by the file's MD5, and its own patch file (3.0:
+ * <ID>-3.0.yml). Ps3PatchRepo.ensureBundledPatches puts those beside the bundled
  * patches in patches/armsx3_patch.yml and switches them on. PLAYER (the shipped name) is no patch.
  *
  * The card name editor comes from cAmSX3 by Psy3d (https://github.com/Psy3d/cAmSX3), whose recipe
@@ -39,22 +41,24 @@ object PlayerName {
 
     private class Layout(val ops: List<IntArray>, val names: IntArray, val crcs: List<IntArray>)
     private class Recipe(
+        val romset: String,
         val file: String, val size: Long, val md5: String, val ppuHash: String,
         val fullwidth: Boolean, val runs: List<IntArray>, val layouts: Map<Int, Layout>,
         /** LOAD segments: file offset, size, address. */
         val segs: List<LongArray>,
     )
 
-    @Volatile private var recipes: Map<String, Recipe>? = null
+    @Volatile private var recipes: Map<String, List<Recipe>>? = null
 
     private fun ints(a: JSONArray) = IntArray(a.length()) { a.getInt(it) }
 
-    private fun load(context: Context): Map<String, Recipe> = recipes ?: synchronized(this) {
+    /** Each game's recipes, one per romset. */
+    private fun load(context: Context): Map<String, List<Recipe>> = recipes ?: synchronized(this) {
         recipes ?: run {
             val root = JSONObject(context.assets.open(ASSET).use { it.readBytes().decodeToString() })
             val games = root.getJSONObject("games")
-            games.keys().asSequence().associateWith { id ->
-                val g = games.getJSONObject(id)
+            games.keys().asSequence().associateWith { id -> games.getJSONArray(id).let { sets -> (0 until sets.length()).map { n ->
+                val g = sets.getJSONObject(n)
                 val runsJ = g.getJSONArray("runs")
                 val laysJ = g.getJSONObject("layouts")
                 val layouts = laysJ.keys().asSequence().associate { k ->
@@ -72,11 +76,11 @@ object PlayerName {
                     val s = segsJ.getJSONArray(i); longArrayOf(s.getLong(0), s.getLong(1), s.getLong(2))
                 }
                 Recipe(
-                    g.getString("file"), g.getLong("size"), g.getString("md5"), g.getString("ppuHash"),
+                    g.getString("romset"), g.getString("file"), g.getLong("size"), g.getString("md5"), g.getString("ppuHash"),
                     g.getBoolean("fullwidth"), (0 until runsJ.length()).map { ints(runsJ.getJSONArray(it)) },
                     layouts, segs,
                 )
-            }.also { recipes = it }
+            } } }.also { recipes = it }
         }
     }
 
@@ -127,20 +131,23 @@ object PlayerName {
     private fun md5(data: ByteArray) =
         MessageDigest.getInstance("MD5").digest(data).joinToString("") { "%02x".format(it) }
 
-    /** The shipped game file's bytes; the patch is keyed to exactly that file. */
-    private fun shipped(r: Recipe, f: File): ByteArray {
-        if (f.length() != r.size) error(I18n.get("arcade.cardName.changed").format(f.name, r.file))
-        val data = f.readBytes()
-        if (md5(data) != r.md5) error(I18n.get("arcade.cardName.changed").format(f.name, r.file))
-        return data
+    /** The game file's bytes and the recipe for exactly that file, or an error for the player. */
+    private fun shipped(sets: List<Recipe>, game: GameInfo): Pair<Recipe, ByteArray> {
+        val f = sets.firstNotNullOfOrNull { target(game, it) }
+            ?: error(I18n.get("arcade.cardName.noFile").format(sets.first().file))
+        if (sets.any { it.size == f.length() }) {
+            val data = f.readBytes()
+            val sum = md5(data)
+            sets.firstOrNull { it.md5 == sum }?.let { return it to data }
+        }
+        error(I18n.get("arcade.cardName.changed").format(f.name, sets.first().file))
     }
 
     /** The card name, or why it can't be set. Reads the whole file (~16 MB): call off the main thread. */
     fun inspect(context: Context, game: GameInfo): Status {
         val id = ArcadeGames.id(game)?.takeIf(::supports) ?: return Status.Unavailable(I18n.get("arcade.cardName.notCard"))
-        val r = load(context)[id] ?: return Status.Unavailable(I18n.get("arcade.cardName.notCard"))
-        val f = target(game, r) ?: return Status.Unavailable(I18n.get("arcade.cardName.noFile").format(r.file))
-        runCatching { shipped(r, f) }.onFailure { return Status.Unavailable(it.message ?: f.name) }
+        val sets = load(context)[id] ?: return Status.Unavailable(I18n.get("arcade.cardName.notCard"))
+        runCatching { shipped(sets, game) }.onFailure { return Status.Unavailable(it.message ?: id) }
         return Status.Ready(savedName(context, id))
     }
 
@@ -232,7 +239,10 @@ object PlayerName {
         return out
     }
 
-    private fun patchFile(context: Context, id: String) = File(File(context.filesDir, DIR), "$id.yml")
+    private fun patchFile(context: Context, id: String, romset: String) =
+        File(File(context.filesDir, DIR), if (romset == Romset.V2) "$id.yml" else "$id-$romset.yml")
+
+    private val ROMSETS = listOf(Romset.V2, Romset.V3)
 
     /**
      * The names as patches, for armsx3_patch.yml: every saved name's YAML, or "" when every card
@@ -243,11 +253,15 @@ object PlayerName {
         val enable = mutableListOf<Triple<String, String, String>>()
         val r = runCatching { load(context) }.getOrNull() ?: return "" to emptyList()
         for (id in TITLES.keys) {
-            val f = patchFile(context, id)
-            if (!f.isFile || savedName(context, id) == DEFAULT) continue
-            val text = runCatching { f.readText() }.getOrNull() ?: continue
-            yaml.append('\n').append(text)
-            r[id]?.let { enable += Triple(it.ppuHash, id, PATCH_NAME) }
+            if (savedName(context, id) == DEFAULT) continue
+            for (set in r[id].orEmpty()) {
+                val f = patchFile(context, id, set.romset)
+                val text = (if (f.isFile) runCatching { f.readText() }.getOrNull() else null) ?: continue
+                // Gundam has two programs in each romset (the second leaves TEST properly) but one patch file
+                if ("${set.ppuHash}:" !in text) continue
+                yaml.append('\n').append(text)
+                enable += Triple(set.ppuHash, id, PATCH_NAME)
+            }
         }
         return yaml.toString() to enable
     }
@@ -255,19 +269,41 @@ object PlayerName {
     /** Changes each time a name is saved, so the patch file is rewritten only when it has to be. */
     fun signature(context: Context): String =
         TITLES.keys.joinToString("|") { id ->
-            val f = patchFile(context, id)
-            "$id=${savedName(context, id)}:${if (f.isFile) f.length() else -1}"
+            "$id=${savedName(context, id)}:" + ROMSETS.joinToString(":") { set ->
+                val f = patchFile(context, id, set)
+                "${if (f.isFile) f.length() else -1}"
+            }
         }
+
+    /**
+     * Makes the saved name's patch for [games] whose romset has none yet: the player swapped the
+     * game folder from one romset to the other, or has both. Off the main thread.
+     */
+    fun refresh(context: Context, games: List<GameInfo>) {
+        for (game in games) {
+            val id = ArcadeGames.id(game)?.takeIf(::supports) ?: continue
+            val romset = Romset.labels[game.uri.toString()] ?: continue
+            val name = savedName(context, id)
+            if (name == DEFAULT) continue
+            val patch = patchFile(context, id, romset)
+            // Two programs in one romset (Gundam): the patch must be for the one that is there now
+            val sets = load(context)[id].orEmpty().filter { it.romset == romset }
+            val fits = patch.isFile && (sets.size < 2 || runCatching { "${shipped(sets, game).first.ppuHash}:" in patch.readText() }.getOrDefault(true))
+            if (!fits) save(context, game, name, keepOthers = true)
+        }
+    }
 
     /**
      * Sets [newName] as [game]'s card name. Off the main thread. The game file is only read.
      * Returns the name as it will show, or the error.
      */
-    fun write(context: Context, game: GameInfo, newName: String): Result<String> = runCatching {
+    fun write(context: Context, game: GameInfo, newName: String): Result<String> = save(context, game, newName, keepOthers = false)
+
+    /** [keepOthers]: the other romset's patch already has this name. */
+    @Synchronized
+    private fun save(context: Context, game: GameInfo, newName: String, keepOthers: Boolean): Result<String> = runCatching {
         val id = ArcadeGames.id(game)?.takeIf(::supports) ?: error(I18n.get("arcade.cardName.notCard"))
-        val r = load(context)[id] ?: error(I18n.get("arcade.cardName.notCard"))
-        val f = target(game, r) ?: error(I18n.get("arcade.cardName.noFile").format(r.file))
-        val data = shipped(r, f)
+        val (r, data) = shipped(load(context)[id] ?: error(I18n.get("arcade.cardName.notCard")), game)
         val nb = encode(r, newName).getOrThrow()
         val out = build(r.layouts.getValue(nb.size), data, nb)
 
@@ -283,7 +319,8 @@ object PlayerName {
         }
 
         val shown = display(r, nb.decodeToString())
-        val pf = patchFile(context, id)
+        val pf = patchFile(context, id, r.romset)
+        if (!keepOthers) for (set in ROMSETS) if (set != r.romset) patchFile(context, id, set).delete()
         if (count == 0) {
             pf.delete()
         } else {

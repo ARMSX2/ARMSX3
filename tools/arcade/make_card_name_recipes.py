@@ -14,7 +14,9 @@ plus where the name copies go and the CRC-32C fixups, as before. Bytes before th
 header's segment sizes) are left out: the patch never writes them. Every layout is rebuilt from the operations and
 checked byte for byte against cAmSX3's recipe before anything is written.
 
-    python3 -I make_card_name_recipes.py <cAmSX3 player_names.json> <out card_names.json>
+    python3 -I make_card_name_recipes.py <out card_names.json> <romset>=<player_names.json> ...
+
+One input per cAm romset (2.0=... 3.0=...), whose game files differ; a game gets one recipe for each.
 """
 import json
 import sys
@@ -104,9 +106,9 @@ def apply_ops(base, ops):
 
 
 def main():
-    src = json.load(open(sys.argv[1], encoding='utf-8'))
-    out = {'version': 1, 'games': {}}
-    for gid, g in src['games'].items():
+    out = {'version': 2, 'games': {}}
+    inputs = [a.split('=', 1) for a in sys.argv[2:]]
+    for romset, gid, g in ((r, i, g) for r, f in inputs for i, g in json.load(open(f, encoding='utf-8'))['games'].items()):
         g = dict(g, id=gid)
         first = min(s[0] for s in g['segs'])
         base = shipped_bytes(g)
@@ -125,13 +127,13 @@ def main():
                     if got.get(o, base.get(o)) != b:
                         raise SystemExit('%s L%d: rebuild differs at 0x%x' % (gid, L, o))
             layouts[str(L)] = {'ops': ops, 'names': lay['names'], 'crc32c': lay['crc32c']}
-        out['games'][gid] = {
-            'file': g['file'], 'size': g['size'], 'md5': g['md5'], 'ppuHash': g['ppuHash'],
+        out['games'].setdefault(gid, []).append({
+            'romset': romset, 'file': g['file'], 'size': g['size'], 'md5': g['md5'], 'ppuHash': g['ppuHash'],
             'fullwidth': g['fullwidth'], 'runs': [r for r in g['runs'] if r[1] > first], 'segs': g['segs'],
             'layouts': layouts,
-        }
-        print(gid, 'layouts', len(layouts), 'ops', sum(len(v['ops']) for v in layouts.values()))
-    with open(sys.argv[2], 'w', encoding='utf-8') as f:
+        })
+        print(romset, gid, 'layouts', len(layouts), 'ops', sum(len(v['ops']) for v in layouts.values()))
+    with open(sys.argv[1], 'w', encoding='utf-8', newline='\n') as f:
         json.dump(out, f, separators=(',', ':'))
         f.write('\n')
 

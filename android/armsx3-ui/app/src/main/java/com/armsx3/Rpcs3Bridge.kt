@@ -420,11 +420,16 @@ object Rpcs3Bridge {
 
         // A Namco arcade game: its own I/O board backup, the player's Arcade Controls, and Always
         // fire for the gun games. Each does nothing for any other game. (From cAmSX3 by Psy3d.)
+        PadRemap.disarm()
         if (ArcadeGames.idInPath(target) != null) {
             appContext?.let { ctx ->
                 val config = File(ARMSX3.rootDirectory, "config")
                 ArcadePack.prepareBoardBackup(ctx, config, target)
-                ArcadeControls.apply(ctx, config, target)
+                // Romset 3.0 games read the pad themselves, so their choices go on the pad instead.
+                val romset = Romset.ofBoot(path, target)
+                ArcadeControls.apply(ctx, config, target, romset)
+                PadRemap.arm(ctx, config, target, romset)
+                SailorZombiePace.beforeBoot(ctx, config, target)
                 AutoFire.arm(ctx, config, target)
             }
         }
@@ -677,6 +682,7 @@ object Rpcs3Bridge {
         stopRequested = true
         AutoFire.disarm()
         runCatching { ARMSX3.instance.kill() }
+        PadRemap.disarm()
         resetPadState()
 
         // Then WAIT for the core to actually be stopped, because kill() does not guarantee it.
@@ -1889,6 +1895,12 @@ object Rpcs3Bridge {
 
     @JvmStatic
     fun setPadButton(port: Int, index: Int, range: Int, pressed: Boolean) {
+        // Arcade romset 3.0: the player's Arcade Controls, as the buttons built into the game.
+        if (PadRemap.send(port, index, range, pressed) { i, r, p -> gamePadButton(port, i, r, p) }) return
+        gamePadButton(port, index, range, pressed)
+    }
+
+    private fun gamePadButton(port: Int, index: Int, range: Int, pressed: Boolean) {
         val pad = pads.getOrNull(port) ?: return
         val slot = dirSlot(index)
         var edge = false

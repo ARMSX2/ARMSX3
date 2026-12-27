@@ -39,9 +39,12 @@ object ArcadeGames {
             ?.takeIf(names::containsKey)
     }
 
-    /** The arcade title ID in a boot path ("<...>/T6AR00000/USRDIR/EBOOT.BIN"), or null. */
+    /**
+     * The arcade title ID in a boot path, or null: "<...>/T6AR00000/USRDIR/EBOOT.BIN", or the bare game
+     * folder "<...>/T6AR00000", which is how the library starts a game.
+     */
     fun idInPath(path: String): String? {
-        val p = path.replace('\\', '/').uppercase()
+        val p = path.replace('\\', '/').uppercase() + "/"
         return names.keys.firstOrNull { p.contains("/$it/") }
     }
 

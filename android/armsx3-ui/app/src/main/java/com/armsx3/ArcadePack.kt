@@ -195,15 +195,38 @@ object ArcadePack {
         }.toMap()
         if (found.isEmpty()) return
         libraryFolders = found
+        val folders = games.mapNotNull { g -> ArcadeGames.id(g)?.let { id -> gameFolder(g, id)?.let { id to it } } }
         val configDir = File(com.armsx3.core.ARMSX3.rootDirectory, "config")
-        Thread({ runCatching { collectUsbKeys(configDir) } }, "arcade-usb-keys").apply {
+        Thread({
+            folders.forEach { (id, folder) -> runCatching { makeEmptyFolders(id, folder) } }
+            runCatching { collectUsbKeys(configDir) }
+            // Which romset each game is from, and the saved card name for it if it was swapped.
+            runCatching { Romset.read(games) }
+            runCatching { PlayerName.refresh(com.armsx2.Pasx2Application.appContext, games) }
+        }, "arcade-usb-keys").apply {
             isDaemon = true
             start()
         }
     }
 
+    /** Folders the games ship empty. Copying tools often leave those out: Gundam then stops with a USB
+     *  memory error, and Tekken 6 (romset 3.0) has part of its built-in key missing. */
+    private val EMPTY_FOLDERS = mapOf(
+        "EXVSFB000" to listOf("USRDIR/GEF/patch_21_02/USB", "USRDIR/GEF/MUCHA"),
+        "T6AR00000" to (0..9).map { "USRDIR/K/$it" },
+        "DBZBR0000" to listOf("USRDIR/SAVDIR"),
+        "TAIKOGRN0" to listOf("USRDIR/install", "USRDIR/mucha/arcdir", "USRDIR/mucha/savedir"),
+    )
+
+    /** Makes the missing ones, where the folder they belong in is there. */
+    internal fun makeEmptyFolders(id: String, game: File) {
+        EMPTY_FOLDERS[id].orEmpty().map { File(game, it) }
+            .filter { !it.exists() && it.parentFile?.isDirectory == true }
+            .forEach { Log.i(TAG, "  $id: empty folder ${it.name} ${if (it.mkdir()) "was missing - created" else "MISSING (could not create)"}") }
+    }
+
     /** The folder named [id] that [game]'s library entry is in or is. */
-    private fun gameFolder(game: com.armsx2.GameInfo, id: String): File? {
+    internal fun gameFolder(game: com.armsx2.GameInfo, id: String): File? {
         val path = when (game.uri.scheme) {
             "file", null -> game.uri.path
             "content" -> com.armsx2.storage.ContentUri.sharedStoragePath(game.uri)
@@ -276,7 +299,8 @@ object ArcadePack {
 
         KEY_GAMES.forEach { id ->
             val game = File(gameRoot, id)
-            if (game.isDirectory) {
+            // A cAm romset 3.0 game has its key inside and no DONGLE folder: none is made for it.
+            if (game.isDirectory && Romset.of(id, game) != Romset.V3) {
                 val dongle = File(game, "DONGLE")
                 val existed = dongle.isDirectory
                 dongle.mkdirs()
@@ -290,7 +314,6 @@ object ArcadePack {
             }
         }
 
-        val gundam = File(gameRoot, "EXVSFB000")
-        if (gundam.isDirectory) File(gundam, "USRDIR/GEF/patch_21_02/USB").mkdirs()
+        EMPTY_FOLDERS.keys.forEach { makeEmptyFolders(it, File(gameRoot, it)) }
     }
 }

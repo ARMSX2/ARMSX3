@@ -240,17 +240,50 @@ object ArcadeControls {
         return player[t.function]?.takeIf { it != NONE }
     }
 
+    /** The buttons an action is on in the shipped layout; the first is the one built into romset 3.0. */
+    private fun shippedButtons(context: Context, gameId: String, action: Action): List<String> {
+        val t = action.targets.first()
+        val player = shippedLayout(context, gameId).firstOrNull { it.first == "Player ${t.player}" }?.second ?: return emptyList()
+        return listOfNotNull(player[t.function], player["${t.function} 2"], player["${t.function} 3"]).filter { it != NONE }
+    }
+
+    /**
+     * Romset 3.0 ([PadRemap]): button pressed on pad [port] to the buttons the game should get, or empty
+     * when they are all the same. A built-in button whose control was moved elsewhere gives nothing.
+     */
+    fun padMap(context: Context, gameId: String, port: Int): Map<String, Set<String>> {
+        val g = game(gameId) ?: return emptyMap()
+        val actions = when {
+            port == 0 -> g.actions
+            port == 1 && g.twoPlayer -> player2(g) + g.actions.filter { a -> a.targets.any { it.player == 2 } }
+            else -> return emptyMap()
+        }
+        val out = LinkedHashMap<String, MutableSet<String>>()
+        val builtIn = LinkedHashSet<String>()
+        actions.forEach { action ->
+            val shipped = shippedButtons(context, g.id, action)
+            val target = shipped.firstOrNull() ?: return@forEach
+            builtIn += target
+            val choice = override(g.id, action.key) ?: followed(g, action.key)?.let { override(g.id, it.key) }
+            val pressed = if (choice == null) shipped else listOf(choice).filter { it != NONE }
+            pressed.forEach { out.getOrPut(it) { LinkedHashSet() } += target }
+        }
+        builtIn.forEach { out.getOrPut(it) { LinkedHashSet() } }
+        return if (out.all { (from, to) -> to == setOf(from) }) emptyMap() else out
+    }
+
     /**
      * Before a boot (and after each change): write `usio_<ID>.yml` for the game in [bootPath].
      * Without choices a game that ships its own file gets that file back, and any other game's
-     * file is removed so the core falls back to the shipped usio.yml.
+     * file is removed so the core falls back to the shipped usio.yml. The same for romset 3.0, whose
+     * choices go through [PadRemap].
      */
-    fun apply(context: Context, configDir: File, bootPath: String) {
+    fun apply(context: Context, configDir: File, bootPath: String, romset: String? = null) {
         val g = game(ArcadeGames.idInPath(bootPath)) ?: return
         runCatching {
             val file = File(configDir, "usio_${g.id}.yml")
             val asset = shippedAsset(context, g.id)
-            if (!hasOverrides(g.id)) {
+            if (romset == Romset.V3 || !hasOverrides(g.id)) {
                 if (asset == "usio.yml") {
                     if (file.isFile) file.delete()
                 } else {
