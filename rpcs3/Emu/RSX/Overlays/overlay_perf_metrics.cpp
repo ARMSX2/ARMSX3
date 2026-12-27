@@ -14,6 +14,9 @@
 
 #include "util/cpu_stats.hpp"
 
+// Whether the frame being presented is the game's own (RSXDisplayEngine.cpp)
+extern atomic_t<bool> g_rsx_presenting_guest_frame;
+
 namespace rsx
 {
 	namespace overlays
@@ -491,9 +494,12 @@ namespace rsx
 			const auto elapsed_update = m_update_timer.GetElapsedTimeInMilliSec();
 			const bool do_update = m_force_update || elapsed_update >= m_update_interval;
 
+			// A redraw for a popup or an overlay is not a frame of the game
+			const bool guest_frame = g_rsx_presenting_guest_frame.observe();
+
 			if (m_is_initialised)
 			{
-				if (m_frametime_graph_enabled && !m_force_update)
+				if (m_frametime_graph_enabled && !m_force_update && guest_frame)
 				{
 					const float elapsed_frame = static_cast<float>(m_frametime_timer.GetElapsedTimeInMilliSec());
 					m_frametime_timer.Start();
@@ -507,7 +513,7 @@ namespace rsx
 				}
 			}
 
-			if (!m_force_update)
+			if (!m_force_update && guest_frame)
 			{
 				++m_frames;
 			}
@@ -525,7 +531,7 @@ namespace rsx
 					{
 					case detail_level::high:
 					{
-						m_frametime = std::max(0.f, static_cast<float>(elapsed_update / m_frames));
+						m_frametime = std::max(0.f, static_cast<float>(elapsed_update / std::max<u32>(m_frames, 1)));
 
 						m_rsx_load = rsx_thread.get_load();
 
