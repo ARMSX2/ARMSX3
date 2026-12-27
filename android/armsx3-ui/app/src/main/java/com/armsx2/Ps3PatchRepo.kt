@@ -1003,6 +1003,15 @@ object Ps3PatchRepo {
             appVersion = "01.00",
             sinceRevision = 37,
         ),
+        // Same game -- ours. A full draw list goes on in a second buffer without repeating its shader,
+        // and the first draw in it crashed (Northwatch Keep, Broken Oar Grotto).
+        Bundled(
+            hash = "PPU-ce80647b91654477032788d990641cde6412a74f",
+            name = "ARMSX3 draw list fix",
+            serial = "BLUS31202",
+            appVersion = "01.00",
+            sinceRevision = 38,
+        ),
     ) + tlouBundled() + unchartedBundled()
 
     /**
@@ -1095,7 +1104,7 @@ object Ps3PatchRepo {
      * install re-imports and enables the new ones. Not a timestamp: it has to be
      * something a diff of this file makes obvious.
      */
-    private const val BUNDLED_REVISION = 37
+    private const val BUNDLED_REVISION = 38
 
     private const val PREFS_NAME = "ARMSX2"
     private const val KEY_BUNDLED_REVISION = "ps3_bundled_patch_revision"
