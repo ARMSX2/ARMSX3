@@ -1337,6 +1337,9 @@ error_code sys_usbd_finalize(ppu_thread& ppu, u32 handle)
 	auto& usbh = g_fxo->get<named_thread<usb_handler_thread>>();
 
 	std::lock_guard lock(usbh.mutex);
+
+	// add_event() and sys_usbd_receive_event() use the waiter queue under mutex_sq
+	std::lock_guard lock_sq(usbh.mutex_sq);
 	usbh.is_init = false;
 
 	// Forcefully awake all waiters
@@ -1408,6 +1411,16 @@ error_code sys_usbd_register_extra_ldd(ppu_thread& ppu, u32 handle, vm::cptr<cha
 	{
 		if (usbh.last_attach_time != attach_before)
 		{
+			// Sending the ATTACH woke a libusbd thread, which may already have suspended and resumed this thread.
+			// That leaves cpu_flag::signal set: sleep() then fails and the thread dies (the game hangs while loading).
+			// Take the pending suspend/signal first.
+			if (ppu.check_state())
+			{
+				ppu.state += cpu_flag::again;
+				return {};
+			}
+
+			ppu.state += cpu_flag::wait;
 			lv2_obj::sleep(ppu);
 			if (!lv2_obj::wait_timeout(100'000, &ppu, true, true))
 			{
