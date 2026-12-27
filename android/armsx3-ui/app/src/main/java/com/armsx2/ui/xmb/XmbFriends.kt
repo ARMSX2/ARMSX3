@@ -583,7 +583,7 @@ private fun xmbRemotePlayNode(controller: XmbController): XmbNode {
             val long = st.code
             when {
                 code != null -> listOf(
-                    XmbNode.Action("remote.code", code, icon, lobbyCode) { 
+                    XmbNode.Action("remote.code", code, icon, lobbyCode) {
                         controller.tell("$lobbyCode\n${com.armsx2.remoteplay.RemotePlayLobby.display(code)}\n\n$computer\n" + com.armsx2.remoteplay.RemotePlayLobby.page(code).removePrefix("https://"), ok)
                     },
                     XmbNode.Action("remote.share", share, icon) { com.armsx2.remoteplay.shareText(context, com.armsx2.remoteplay.lobbyShareText(code)) },

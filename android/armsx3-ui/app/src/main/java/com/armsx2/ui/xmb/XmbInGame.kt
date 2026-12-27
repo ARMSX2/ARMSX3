@@ -114,17 +114,23 @@ fun XmbInGameMenu() {
     val askTitle = str("remoteplay.request.title")
     val askAccept = str("remoteplay.request.accept")
     val askDecline = str("remoteplay.request.decline")
+    val asked = remember { arrayOfNulls<XmbController.Dialog>(1) }
     LaunchedEffect(hosting) {
+        // The question before is settled or ran out: it does not stay up with buttons that do nothing.
+        asked[0]?.let { if (controller.dialog === it) controller.dialog = null }
+        asked[0] = null
         val ask = hosting as? com.armsx2.remoteplay.RemotePlayHost.Status.Asking ?: return@LaunchedEffect
         controller.closeAll()
         controller.columns.indexOfFirst { it.key == "rpcn" }.takeIf { it >= 0 }?.let { controller.selectColumn(it) }
-        controller.dialog = XmbController.Dialog(
+        val question = XmbController.Dialog(
             askTitle.format(ask.viewer, ask.player.toString()),
             listOf(
                 XmbOption(askAccept) { com.armsx2.remoteplay.RemotePlayHost.accept() },
                 XmbOption(askDecline) { com.armsx2.remoteplay.RemotePlayHost.decline() },
             ),
         )
+        asked[0] = question
+        controller.dialog = question
         XmbSounds.play(XmbSounds.Sfx.OPTION)
     }
 

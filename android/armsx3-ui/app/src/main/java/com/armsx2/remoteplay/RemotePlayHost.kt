@@ -46,8 +46,11 @@ private const val ROUTER_SEARCH_MS = 6_000L
 /** On the same Wi-Fi, how long a viewer that connected gets to answer the offer. */
 private const val WIFI_ANSWER_TIMEOUT_MS = 30_000L
 
-/** How long the host gets to let a friend in before the friend is told there was no answer. */
-private const val ASK_TIMEOUT_MS = 60_000L
+/**
+ * How long the host gets to let a friend in, from when the question is on their screen, before the
+ * friend is told there was no answer. The host may be in a chat app, still sending the invite.
+ */
+private const val ASK_TIMEOUT_MS = 2 * 60_000L
 
 /** While the host decides, how often the friend's screen is told it is waiting for them. */
 private const val ASK_TELL_MS = 500L
@@ -510,6 +513,7 @@ object RemotePlayHost {
             stopped != null -> Status.Failed(stopped)
             else -> Status.Off
         }
+        asking?.questionShown()
     }
 }
 
@@ -623,6 +627,7 @@ internal class HostSession(
     // Nobody streams to a viewer, or takes their pad, until the host lets them in: connecting is
     // not joining. [asking] while the host is being asked; [approved] once they said yes.
     private var asking = false
+    private var shown = false
     private var approved = false
 
     // Why the viewer is told the session ended, when it is not the reason end() is given: the host
@@ -653,6 +658,12 @@ internal class HostSession(
         phase = Phase.ASKING
         RemotePlayHost.ask()
         main.post(askTell)
+    }
+
+    /** The host is being asked about this viewer now, not about another one first. */
+    fun questionShown() {
+        if (shown || !asking) return
+        shown = true
         main.postDelayed(askTimeout, ASK_TIMEOUT_MS)
     }
 
