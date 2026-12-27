@@ -29,9 +29,13 @@
 #include "Emu/RSX/rsx_profiler.h"
 #include "Emu/Cell/SPURecompiler.h"
 #include "Emu/Cell/timers.hpp"
+#include "Emu/arcade_log.h"
 
 #include "Emu/RSX/Core/RSXReservationLock.hpp"
 
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <cmath>
 #include <cfenv>
 #include <thread>
@@ -478,6 +482,9 @@ static bool spu_is_ea_job_manager(spu_thread& spu)
 // SPUs held a host core at 100% between jobs (12-21). For this title every SPU thread may park, and the
 // gap allowed between two reads of the poll is 50 us instead of 5, since its 5 us spin sits between them.
 static atomic_t<bool> g_spu_poll_park_title{false};
+
+// Set for the Namco arcade games only: see spu_jobchain_park
+static atomic_t<bool> g_spu_arcade_idle{false};
 
 static bool spu_poll_park_title(std::string_view title)
 {
@@ -2838,6 +2845,7 @@ spu_thread::spu_thread(lv2_spu_group* group, u32 index, std::string_view name, u
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
 	g_spu_light_putlluc = spu_light_putlluc_title(Emu.GetTitleID());
 	g_spu_poll_park_title = spu_poll_park_title(Emu.GetTitleID());
+	g_spu_arcade_idle = arcade_log::is_game(Emu.GetTitleID());
 	spu_ea_cache_forget(id);
 
 	if (g_cfg.core.mfc_debug)
@@ -2912,6 +2920,7 @@ spu_thread::spu_thread(utils::serial& ar, lv2_spu_group* group)
 	g_spu_noop_putllc_keeps_reservation = spu_noop_putllc_keeps_reservation_title(Emu.GetTitleID());
 	g_spu_light_putlluc = spu_light_putlluc_title(Emu.GetTitleID());
 	g_spu_poll_park_title = spu_poll_park_title(Emu.GetTitleID());
+	g_spu_arcade_idle = arcade_log::is_game(Emu.GetTitleID());
 	spu_ea_cache_forget(id);
 
 	if (g_cfg.core.mfc_debug)
@@ -6792,6 +6801,236 @@ void spu_poll_park_inline_dma(spu_thread& spu, u32 cmd, u32 eal, u32 lsa, u32 si
 	}
 }
 
+// Idle SPUs in the Namco System 357/369 games (from cAmSX3 by Psy3d, https://github.com/Psy3d/cAmSX3).
+//
+// An idle SPURS job chain ends in a "jump to self": a command holding its own address with the opcode NEXT (3) in the
+// low bits. The PPU adds work by overwriting it. Until then the job chain policy module goes round and round: lock the
+// chain's line, read the command, unlock the line. On a PS3 that costs nothing. Here most of those stores take
+// vm::writer_lock, which stops every PPU thread; Tekken 6 Bloodline Rebellion did it about 2 million times a second.
+//
+// So the module's GETLLAR waits here while nothing it looks at changes, at most 500 us. To the guest it is one slow
+// GETLLAR: nothing is skipped or written, so at worst the loop runs once per 500 us.
+using spu_idle_line = std::array<u64, 16>;
+
+static u64 spu_idle_read(u32 ea)
+{
+	return reinterpret_cast<const atomic_t<be_t<u64>>*>(vm::base(ea))->observe();
+}
+
+static spu_idle_line spu_idle_read_line(u32 ea)
+{
+	spu_idle_line line;
+
+	for (u32 i = 0; i < 16; i++)
+	{
+		line[i] = spu_idle_read(ea + i * 8);
+	}
+
+	return line;
+}
+
+// The first line of the SPURS object: ready counts, contention, signals. The module leaves its loop when the kernel
+// would pick another workload, which depends on all of it but byte 0x73 (idle SPUs).
+static spu_idle_line spu_idle_read_spurs(u32 ea)
+{
+	spu_idle_line line = spu_idle_read_line(ea);
+	line[14] &= ~0xff'0000'0000ull;
+	return line;
+}
+
+// The SPURS object the kernel context in local storage names, or 0
+static u32 spu_idle_spurs(const spu_thread& spu, u32 addr)
+{
+	const u32 spurs = spu._ref<be_t<u32>>(0x1c4);
+
+	if (!spurs || spurs % 128 || !vm::check_addr(spurs, vm::page_readable, 128) || !vm::check_addr(addr, vm::page_readable, 128))
+	{
+		return 0;
+	}
+
+	return spurs;
+}
+
+// Waits until changed() or the thread's state says so, or 500 us have passed
+template <typename F>
+static void spu_idle_wait(spu_thread& spu, F&& changed)
+{
+	const u64 freq = utils::get_tsc_freq();
+	const u64 start = utils::get_tsc();
+	const u64 spin_end = start + freq * 5 / 1'000'000;
+	const u64 time_end = start + freq * 500 / 1'000'000;
+
+	bool waiting = false;
+
+	while (!changed() && !(+spu.state - cpu_flag::wait))
+	{
+		const u64 now = utils::get_tsc();
+
+		if (now >= time_end)
+		{
+			break;
+		}
+
+		if (now < spin_end)
+		{
+			utils::pause();
+			continue;
+		}
+
+		if (!waiting)
+		{
+			// From here on other threads need not wait for this one
+			waiting = true;
+			spu.state += cpu_flag::wait;
+
+#ifdef __linux__
+			// The default slack adds 50 us to every sleep
+			static thread_local const int s_slack = ::prctl(PR_SET_TIMERSLACK, 1'000);
+			static_cast<void>(s_slack);
+#endif
+		}
+
+		std::this_thread::sleep_for(std::chrono::microseconds(30));
+	}
+
+	if (waiting)
+	{
+		static_cast<void>(spu.test_stopped());
+	}
+
+	// What changed must be read after whatever ended the wait
+	atomic_fence_acquire();
+}
+
+static void spu_jobchain_park(spu_thread& spu, u32 addr)
+{
+	const u32 spurs = spu_idle_spurs(spu, addr);
+
+	if (!spurs)
+	{
+		return;
+	}
+
+	// The chain must belong to that SPURS object
+	const u64 chain_pc = spu_idle_read(addr);
+
+	if (spu_idle_read(addr + 0x78) != spurs || !chain_pc || chain_pc > 0xffff'fff8 || chain_pc % 8 || spu_idle_read(addr + 0x30))
+	{
+		return;
+	}
+
+	// The module reads the line twice per pass. The second time it holds the line's lock (byte 0x29) itself: never wait there.
+	if (spu_idle_read(addr + 0x28) & 0xff'0000'0000'0000)
+	{
+		return;
+	}
+
+	const u32 pc_ea = static_cast<u32>(chain_pc);
+	const u64 jump_to_self = chain_pc | 3;
+
+	if (!vm::check_addr(pc_ea, vm::page_readable, 8) || spu_idle_read(pc_ea) != jump_to_self)
+	{
+		return;
+	}
+
+	// What this SPU's last pass through the loop could already see. If the line has changed since, that pass may have
+	// missed it: go round once more before waiting.
+	static thread_local spu_idle_line s_seen{};
+	static thread_local u32 s_seen_spurs = 0;
+
+	if (const auto line = spu_idle_read_spurs(spurs); s_seen_spurs != spurs || line != s_seen)
+	{
+		s_seen_spurs = spurs;
+		s_seen = line;
+		return;
+	}
+
+	// 0x20-0x27 holds the halted flag; the lock byte at 0x29 is left out, the other SPUs flip it all the time
+	constexpr u64 flags_mask = 0xff'ff00'0000;
+	const u64 chain_flags = spu_idle_read(addr + 0x20) & flags_mask;
+
+	spu_idle_wait(spu, [&]
+	{
+		if (spu_idle_read(pc_ea) != jump_to_self || spu_idle_read(addr) != chain_pc || spu_idle_read(addr + 0x30) || (spu_idle_read(addr + 0x20) & flags_mask) != chain_flags)
+		{
+			return true;
+		}
+
+		if (const auto line = spu_idle_read_spurs(spurs); line != s_seen)
+		{
+			s_seen = line;
+			return true;
+		}
+
+		return false;
+	});
+}
+
+// The same for SPURS job queues (libspurs_jq), which Sailor Zombie keeps nearly always empty: lock the queue's first line
+// (byte 0x66, bit 0x80), look, unlock, start again. It waits only when this SPU has gone round the loop several times in a
+// row, quickly, with the queue's line and the SPURS line the same each time: then nothing it can see has changed.
+static void spu_jobqueue_park(spu_thread& spu, u32 addr)
+{
+	// This version of the module: its lock store and the branch back to the lock read
+	if (spu._ref<be_t<u32>>(0x1ac8) != 0x21a00a8cu || spu._ref<be_t<u32>>(0x1a34) != 0x56c0058au || spu._ref<be_t<u32>>(0x1ad0) != 0x217fe286u)
+	{
+		return;
+	}
+
+	const u32 spurs = spu_idle_spurs(spu, addr);
+
+	if (!spurs)
+	{
+		return;
+	}
+
+	const auto read_queue = [&]()
+	{
+		spu_idle_line line = spu_idle_read_line(addr);
+		line[12] &= ~0x8000ull; // the lock bit: the other SPUs flip it all the time
+		return line;
+	};
+
+	struct slot_t
+	{
+		u32 addr = 0;
+		u32 same = 0;
+		u64 last = 0;
+		spu_idle_line queue{};
+		spu_idle_line spurs{};
+	};
+
+	static thread_local std::array<slot_t, 4> s_slots{};
+	static thread_local u32 s_next = 0;
+
+	auto slot = std::find_if(s_slots.begin(), s_slots.end(), [&](const slot_t& s) { return s.addr == addr; });
+
+	if (slot == s_slots.end())
+	{
+		slot = s_slots.begin() + s_next++ % s_slots.size();
+		*slot = {};
+		slot->addr = addr;
+	}
+
+	const u64 now = utils::get_tsc();
+	const auto queue = read_queue();
+	const auto kernel = spu_idle_read_spurs(spurs);
+
+	// An SPU that ran a job in between took longer than an empty pass does
+	const bool quick = now - slot->last < utils::get_tsc_freq() * 50 / 1'000'000;
+
+	slot->same = quick && queue == slot->queue && kernel == slot->spurs ? slot->same + 1 : 0;
+	slot->last = now;
+	slot->queue = queue;
+	slot->spurs = kernel;
+
+	if (slot->same >= 4)
+	{
+		spu_idle_wait(spu, [&] { return read_queue() != queue || spu_idle_read_spurs(spurs) != kernel; });
+		slot->last = utils::get_tsc();
+	}
+}
+
 bool spu_thread::process_mfc_cmd()
 {
 
@@ -6846,6 +7085,20 @@ bool spu_thread::process_mfc_cmd()
 		return true;
 	case MFC_GETLLAR_CMD:
 	{
+		if (g_spu_arcade_idle.observe()) [[unlikely]]
+		{
+			// The job chain policy module (loaded at 0xa00) keeps its copy of the chain at 0x4a00
+			if ((ch_mfc_cmd.lsa & 0x3ff80) == 0x4a00 && pc >= 0xa00 && pc < 0x4a00)
+			{
+				spu_jobchain_park(*this, ch_mfc_cmd.eal & -128);
+			}
+			// The job queue policy module's lock read
+			else if (pc == 0x1a20)
+			{
+				spu_jobqueue_park(*this, ch_mfc_cmd.eal & -128);
+			}
+		}
+
 		perf_meter<"GETLLAR"_u64> perf0;
 
 		const u32 addr = ch_mfc_cmd.eal & -128;
