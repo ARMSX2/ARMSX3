@@ -32,4 +32,10 @@ class RemotePlaySeatTest {
         val wifi = RemotePlayProtocol.WIFI_BITRATE.sharedBy(3)
         assertEquals(wifi.max, wifi.min)
     }
+
+    @Test
+    fun homeAddresses() {
+        for (home in listOf("192.168.1.20", "10.0.0.7", "172.16.4.2", "172.31.0.1")) assertEquals(home, true, HostRtcSampler.isPrivate(home))
+        for (away in listOf("172.32.0.1", "8.8.8.8", "110.0.0.7", "192.169.1.1", "10.example.com", "", null)) assertEquals(away, false, HostRtcSampler.isPrivate(away))
+    }
 }

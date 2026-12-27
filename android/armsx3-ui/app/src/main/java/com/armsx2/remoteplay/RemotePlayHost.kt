@@ -546,7 +546,7 @@ internal class HostSession(
         private set
 
     private val main = Handler(Looper.getMainLooper())
-    private val bitrate = if (online) RemotePlayProtocol.ONLINE_BITRATE else RemotePlayProtocol.WIFI_BITRATE
+    private var bitrate = if (online) RemotePlayProtocol.ONLINE_BITRATE else RemotePlayProtocol.WIFI_BITRATE
 
     // Online, the audio goes out as Opus when the viewer plays it. On the same Wi-Fi it stays plain
     // samples: there is bandwidth to spare, and the sound arrives sooner (Opus gathers 20 ms before
@@ -705,6 +705,13 @@ internal class HostSession(
     override fun onStageStats(stats: RemotePlayProtocol.HostStats) {
         if (ended || !streaming) return
         val rtc = rtcSampler.latest
+        // Joined with a code from the same network, a friend on a computer at home say: it has the
+        // room for the bitrate this Wi-Fi hosting uses, without WebRTC's caution about the internet.
+        if (rtc?.local == true && bitrate !== RemotePlayProtocol.WIFI_BITRATE) {
+            Log.i(TAG, "remote play: the friend is on this network, streaming at its bitrate")
+            bitrate = RemotePlayProtocol.WIFI_BITRATE
+            share(sharing)
+        }
         // WebRTC answers in the background; its numbers go with the next second's stats.
         peer?.let(rtcSampler::sample)
         val current = if (rtc == null) stats else stats.copy(
@@ -729,10 +736,15 @@ internal class HostSession(
         audioChannel?.takeIf { it.state() == DataChannel.State.OPEN }?.send(DataChannel.Buffer(packet, true))
     }
 
+    private var sharing = 0
+
     /** [friends] streams leave this device now: each gets its part of the connection. */
     fun share(friends: Int) {
         val part = bitrate.sharedBy(friends)
-        peer?.setBitrate(part.min, null, part.max)
+        // While this friend waited to be let in nothing was sent and the estimate sagged: it starts over.
+        val start = if (sharing == 0) part.start else null
+        sharing = friends
+        peer?.setBitrate(part.min, start, part.max)
     }
 
     // The friend's rumble, as the game drives it, for the viewer to feel, and whether the game is

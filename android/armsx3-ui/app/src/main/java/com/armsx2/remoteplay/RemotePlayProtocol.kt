@@ -70,8 +70,12 @@ internal object RemotePlayProtocol {
      */
     val WIFI_BITRATE = Bitrate(min = 10_000_000, start = 10_000_000, max = 10_000_000)
 
-    /** Online: the host's upload decides, so start where most connections cope. */
-    val ONLINE_BITRATE = Bitrate(min = 1_000_000, start = 4_000_000, max = 12_000_000)
+    /**
+     * Online: the host's upload decides, so start where most connections cope. Several streams
+     * leaving one device make each other's estimate back off, down to the least allowed with plenty
+     * to spare (test 172), so the least is what the picture still looks fine at.
+     */
+    val ONLINE_BITRATE = Bitrate(min = 2_000_000, start = 4_000_000, max = 12_000_000)
 
     const val SAMPLE_RATE = 48_000
     const val AUDIO_CHUNK_FRAMES = 480 // 10 ms

@@ -121,7 +121,7 @@ internal class RemotePlayStats(private val sending: Boolean) {
  * low estimate that holds the encoder back, show up here and nowhere else.
  */
 internal class HostRtcSampler {
-    class Sample(val sentFps: Int, val bweKbps: Int, val targetKbps: Int, val nacks: Int, val plis: Int, val pacerMs: Int)
+    class Sample(val sentFps: Int, val bweKbps: Int, val targetKbps: Int, val nacks: Int, val plis: Int, val pacerMs: Int, val local: Boolean)
 
     private var last: Map<String, Double> = emptyMap()
     private var lastTimeUs = 0.0
@@ -157,10 +157,18 @@ internal class HostRtcSampler {
                 plis = delta("pliCount").roundToInt(),
                 // Seconds summed over packets: the average wait of a packet in the last second.
                 pacerMs = delta("packetsSent").takeIf { it > 0 }?.let { (delta("totalPacketSendDelay") * 1000 / it).roundToInt() } ?: 0,
+                local = isPrivate(report.statsMap[pair?.members?.get("remoteCandidateId")?.toString()]?.members?.get("address")?.toString()),
             )
         }
         last = totals
         lastTimeUs = rtp.timestampUs
+    }
+
+    internal companion object {
+        private val PRIVATE = Regex("(10|192\\.168|172\\.(1[6-9]|2\\d|3[01]))(\\.\\d{1,3})+")
+
+        /** A home network's own address: the stream reaches the friend without leaving it. */
+        fun isPrivate(address: String?): Boolean = address != null && PRIVATE.matches(address)
     }
 }
 
