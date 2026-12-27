@@ -1021,7 +1021,7 @@ object Ps3PatchRepo {
             appVersion = "01.00",
             sinceRevision = 38,
         ),
-    ) + tlouBundled() + unchartedBundled()
+    ) + tlouBundled() + unchartedBundled() + unleashedBundled()
 
     /**
      * THE LAST OF US -- RPCS3's own patches, the ones its wiki marks highly recommended: they
@@ -1106,6 +1106,22 @@ object Ps3PatchRepo {
         ).flatten()
     }
 
+    /**
+     * SONIC UNLEASHED -- illusion's two patches that take work off the SPUs, at the cost of the moving
+     * shadows and the real-time reflections. The SPUs are what holds this game back, most of all in the
+     * hubs. The discs have them on 01.02 only: 01.00 has another executable, without these patches.
+     *
+     * Names, hashes, serials and versions as in RPCS3's database of 12-27.
+     */
+    private fun unleashedBundled(): List<Bundled> = listOf(
+        Triple("PPU-c2911b4248ca2090819299f90d1a2d37f50fd5a8", "BLUS30244", "01.02"),
+        Triple("PPU-dfe27b6a57f3fd01f310e402e97a297836b46ceb", "BLES00425", "01.02"),
+        Triple("PPU-88b57d524597bbee38df3a452eb0e86c5e789f73", "NPUB31204", "All"),
+        Triple("PPU-d0bf7a33f1763725609feaa87e0e4d18ab9e8acd", "NPEB01347", "All"),
+    ).flatMap { (hash, serial, version) ->
+        listOf("Disable Dynamic Shadows", "Disable Real-time Reflections").map { Bundled(hash, it, serial, version, 39) }
+    }
+
     private const val BUNDLED_ASSET = "canary_patches.yml"
 
     /**
@@ -1113,7 +1129,7 @@ object Ps3PatchRepo {
      * install re-imports and enables the new ones. Not a timestamp: it has to be
      * something a diff of this file makes obvious.
      */
-    private const val BUNDLED_REVISION = 38
+    private const val BUNDLED_REVISION = 39
 
     private const val PREFS_NAME = "ARMSX2"
     private const val KEY_BUNDLED_REVISION = "ps3_bundled_patch_revision"
