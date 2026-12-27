@@ -439,6 +439,14 @@ void _sys_rsx_drain_event_queue(rsx::context* ctx, u64 event_flags = umax, u64 w
 		// Wait
 		thread_ctrl::wait_for(100);
 
+		// cAmSX3: keep serving the guest, as the wait in _sys_rsx_send_event does. The handler this waits
+		// for can itself need the RSX thread (a flush of memory it touches, or an eng_lock); without this
+		// both stood still until the timeout: 1 second freezes in Soulcalibur IV.
+		if (const auto cpu = get_current_cpu_thread(); cpu && cpu->get_class() == thread_class::rsx)
+		{
+			cpu->cpu_wait({});
+		}
+
 		// Check for timeout
 		if (wait_timeout_ms == umax)
 		{
@@ -455,7 +463,8 @@ void _sys_rsx_drain_event_queue(rsx::context* ctx, u64 event_flags = umax, u64 w
 		const auto elapsed_ms = (get_system_time() - start_ts) / 1000ull;
 		if (elapsed_ms > wait_timeout_ms)
 		{
-			sys_rsx.error("RSX queue appears to be stuck. We have been waiting for %llums already. Aborting wait...", elapsed_ms);
+			std::lock_guard lock(queue->mutex);
+			sys_rsx.error("RSX queue appears to be stuck. We have been waiting for %llums already. Aborting wait... (events=%u, handler waiting=%d)", elapsed_ms, ::size32(queue->events), queue->pq ? 1 : 0);
 			break;
 		}
 	}
