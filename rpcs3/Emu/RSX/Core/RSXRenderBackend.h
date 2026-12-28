@@ -48,6 +48,7 @@ namespace rsx
 #ifdef __APPLE__
 		bool requires_copy_for_feedback_reads;   // Sampling a bound render target in place is not coherent on tile-based hosts
 #endif
+		bool supports_aliased_framebuffer_image; // Can handle drawing with aliasing attachment images
 	};
 
 	enum class device_status
