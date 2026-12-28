@@ -104,7 +104,8 @@ namespace rsx
 
 			const std::u16string new_str = text.length() <= char_limit ? text : text.substr(0, char_limit);
 
-			osk.notice("Setting osk text (text='%s', new_str='%s', char_limit=%d)", utf16_to_ascii8(text), utf16_to_ascii8(new_str), char_limit);
+			// Never log what is typed, only how long it is. It can be a password, and players send us their logs.
+			osk.notice("Setting osk text (length=%d, new_length=%d, char_limit=%d)", text.length(), new_str.length(), char_limit);
 
 			m_preview.caret_position = new_str.length();
 			m_preview.set_unicode_text(utf16_to_u32string(new_str));
@@ -124,7 +125,7 @@ namespace rsx
 			// Try to lock. Insert might be called recursively.
 			const bool locked = m_preview_mutex.try_lock();
 
-			osk.notice("Inserting into osk at position %d (text='%s', char_limit=%d)", m_preview.caret_position, utf16_to_ascii8(text), char_limit);
+			osk.notice("Inserting into osk at position %d (length=%d, char_limit=%d)", m_preview.caret_position, text.length(), char_limit);
 
 			// Append to output text
 			if (m_preview.value.empty())
@@ -926,7 +927,7 @@ namespace rsx
 			// Pure meta keys need to be treated with care, as their out key code contains the meta key code instead of the normal key code.
 			const bool is_meta_key = mkey != 0 && key_code == CELL_KEYC_NO_EVENT && key.empty();
 
-			osk.notice("osk_dialog::on_key_pressed(led=%d, mkey=%d, key_code=%d, out_key_code=%d, pressed=%d, is_key_string_fallback=%d, is_meta_key=%d)", led, mkey, key_code, out_key_code, pressed, is_key_string_fallback, is_meta_key);
+			osk.notice("osk_dialog::on_key_pressed(led=%d, mkey=%d, pressed=%d, is_key_string_fallback=%d, is_meta_key=%d)", led, mkey, pressed, is_key_string_fallback, is_meta_key);
 
 			// Find matching key in the OSK
 			const auto find_key = [&]() -> bool
@@ -1052,7 +1053,7 @@ namespace rsx
 			const usz length = std::min(osk_text.size(), ws.length() + 1) * sizeof(char16_t);
 			memcpy(osk_text.data(), ws.c_str(), length);
 
-			osk.notice("on_text_changed: osk_text='%s'", utf16_to_ascii8(ws));
+			osk.notice("on_text_changed: length=%d", ws.length());
 
 			// Muted contrast for placeholder text
 			m_preview.fore_color.a = m_preview.value.empty() ? 0.5f : 1.f;

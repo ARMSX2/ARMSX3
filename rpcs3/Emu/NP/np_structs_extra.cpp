@@ -119,9 +119,7 @@ namespace extra_nps
 			print_SceNpMatching2BinAttr(&req->roomBinAttrExternal[i]);
 
 		sceNp2.warning("roomPassword: *0x%x", req->roomPassword);
-
-		if (req->roomPassword)
-			sceNp2.warning("data: %s", fmt::buf_to_hexstring(req->roomPassword->data, sizeof(req->roomPassword->data)));
+		// The password itself is not logged: players send us their logs
 
 		sceNp2.warning("groupConfig: *0x%x", req->groupConfig);
 		sceNp2.warning("groupConfigNum: %d", req->groupConfigNum);

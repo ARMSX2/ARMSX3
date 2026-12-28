@@ -416,7 +416,8 @@ error_code cellOskDialogLoadAsync(u32 container, vm::ptr<CellOskDialogParam> dia
 		std::lock_guard lock(info.text_mtx);
 		auto event_hook_callback = info.osk_hardware_keyboard_event_hook_callback.load();
 
-		cellOskDialog.notice("on_osk_key_input_entered: led=%d, mkey=%d, keycode=%d, hook_event_mode=%d, event_hook_callback=*0x%x", key_message.led, key_message.mkey, key_message.keycode, info.hook_event_mode.load(), event_hook_callback);
+		// Never log key codes or typed text. They can spell out a password, and players send us their logs.
+		cellOskDialog.notice("on_osk_key_input_entered: led=%d, mkey=%d, hook_event_mode=%d, event_hook_callback=*0x%x", key_message.led, key_message.mkey, info.hook_event_mode.load(), event_hook_callback);
 
 		const auto osk = _get_osk_dialog(false);
 
@@ -487,7 +488,7 @@ error_code cellOskDialogLoadAsync(u32 container, vm::ptr<CellOskDialogParam> dia
 
 		if (!is_hook_key)
 		{
-			cellOskDialog.notice("on_osk_key_input_entered: not a hook key: led=%d, mkey=%d, keycode=%d, hook_event_mode=%d", key_message.led, key_message.mkey, key_message.keycode, info.hook_event_mode.load());
+			cellOskDialog.notice("on_osk_key_input_entered: not a hook key: led=%d, mkey=%d, hook_event_mode=%d", key_message.led, key_message.mkey, info.hook_event_mode.load());
 			return;
 		}
 
@@ -509,28 +510,23 @@ error_code cellOskDialogLoadAsync(u32 container, vm::ptr<CellOskDialogParam> dia
 			vm::var<u32> action(CELL_OSKDIALOG_CHANGE_NO_EVENT);
 			vm::var<u16[], vm::hle_malloc_allocator> pActionInfo(::narrow<u32>(string_to_send.size()), string_to_send.data());
 
-			// Create helpers for logging
-			std::u16string utf16_string(reinterpret_cast<const char16_t*>(string_to_send.data()), string_to_send.size());
-			std::string utf8_string = utf16_to_ascii8(utf16_string);
-
-			cellOskDialog.notice("osk_hardware_keyboard_event_hook_callback(led=%d, mkey=%d, keycode=%d, action=%d, pActionInfo='%s')", keyMessage->led, keyMessage->mkey, keyMessage->keycode, *action, utf8_string);
+			cellOskDialog.notice("osk_hardware_keyboard_event_hook_callback(led=%d, mkey=%d, action=%d)", keyMessage->led, keyMessage->mkey, *action);
 
 			// Call the hook function. The game reads and writes pActionInfo. We need to react based on the returned action.
 			const bool return_value = event_hook_callback(cb_ppu, keyMessage, action, pActionInfo);
 			ensure(action);
 			ensure(pActionInfo);
 
-			// Parse returned text for logging
-			utf16_string.clear();
+			// Parse returned text
+			std::u16string utf16_string;
 			for (u32 i = 0; i < max_size; i++)
 			{
 				const u16 code = pActionInfo[i];
 				if (!code) break;
 				utf16_string.push_back(code);
 			}
-			utf8_string = utf16_to_ascii8(utf16_string);
 
-			cellOskDialog.notice("osk_hardware_keyboard_event_hook_callback: return_value=%d, action=%d, pActionInfo='%s'", return_value, *action, utf8_string);
+			cellOskDialog.notice("osk_hardware_keyboard_event_hook_callback: return_value=%d, action=%d, length=%d", return_value, *action, utf16_string.length());
 
 			// Check if the hook function was successful
 			if (return_value)
@@ -556,7 +552,7 @@ error_code cellOskDialogLoadAsync(u32 container, vm::ptr<CellOskDialogParam> dia
 				case CELL_OSKDIALOG_CHANGE_WORDS_INPUT:
 				{
 					// TODO: Replace unconfirmed string.
-					cellOskDialog.todo("osk_hardware_keyboard_event_hook_callback: replace unconfirmed string with '%s'", utf8_string);
+					cellOskDialog.todo("osk_hardware_keyboard_event_hook_callback: replace unconfirmed string (length=%d)", utf16_string.length());
 					break;
 				}
 				case CELL_OSKDIALOG_CHANGE_WORDS_INSERT:
@@ -565,14 +561,14 @@ error_code cellOskDialogLoadAsync(u32 container, vm::ptr<CellOskDialogParam> dia
 					cellOskDialog.todo("osk_hardware_keyboard_event_hook_callback: remove unconfirmed string");
 
 					// Set confirmed string and reset unconfirmed string
-					cellOskDialog.notice("osk_hardware_keyboard_event_hook_callback: inserting string '%s'", utf8_string);
+					cellOskDialog.notice("osk_hardware_keyboard_event_hook_callback: inserting string (length=%d)", utf16_string.length());
 					osk->Insert(utf16_string);
 					break;
 				}
 				case CELL_OSKDIALOG_CHANGE_WORDS_REPLACE_ALL:
 				{
 					// Replace confirmed string and remove unconfirmed string.
-					cellOskDialog.notice("osk_hardware_keyboard_event_hook_callback: replacing all strings with '%s'", utf8_string);
+					cellOskDialog.notice("osk_hardware_keyboard_event_hook_callback: replacing all strings (length=%d)", utf16_string.length());
 					osk->SetText(utf16_string);
 					break;
 				}
