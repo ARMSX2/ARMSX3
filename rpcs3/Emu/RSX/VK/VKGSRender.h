@@ -342,6 +342,7 @@ private:
 	VkRect2D m_scissor {};
 
 	std::vector<u8> m_draw_buffers;
+	std::vector<u8> m_read_buffers; // Read buffers indirection in case of sparsity
 
 	shared_mutex m_flush_queue_mutex;
 	vk::flush_request_task m_flush_requests;
@@ -390,12 +391,7 @@ private:
 		u64 window_start = 0;
 	} m_clear_stats;
 
-	bool clear_on_load(const std::vector<VkClearAttachment>& clears, bool full_frame);
-#ifdef __APPLE__
-	// Stand-ins for write-masked MRT slots that alias an earlier slot's surface
-	std::unordered_map<u64, std::unique_ptr<vk::viewable_image>> m_mrt_alias_dummies;
-	vk::image* get_mrt_alias_dummy(vk::image* surface);
-#endif
+	bool clear_on_load(const rsx::simple_array<VkClearAttachment>& clears, bool full_frame);
 
 	std::unique_ptr<vk::image> m_overlay_recording_img;
 

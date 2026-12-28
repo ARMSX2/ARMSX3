@@ -3,13 +3,15 @@
 #include "VulkanAPI.h"
 #include "Utilities/geometry.h"
 
+#include <span>
+
 namespace vk
 {
 	class image;
 	class command_buffer;
 
-	u64 get_renderpass_key(const std::vector<vk::image*>& images, const std::vector<u8>& input_attachment_ids = {});
-	u64 get_renderpass_key(const std::vector<vk::image*>& images, u64 previous_key, const std::vector<u8>& input_attachment_ids = {});
+	u64 get_renderpass_key(std::span<const vk::image* const> images, std::span<const u8> input_attachment_ids = {});
+	u64 get_renderpass_key(std::span<const vk::image* const> images, u64 previous_key, std::span<const u8> input_attachment_ids = {});
 	u64 get_renderpass_key(VkFormat surface_format, u8 color_attachment_count = 1, u8 sample_count = 1);
 	u64 get_renderpass_key(VkFormat color_format, VkFormat depth_format, u8 color_attachment_count = 1, u8 sample_count = 1);
 	u64 get_renderpass_key_no_attachments(u8 sample_count);
@@ -34,7 +36,7 @@ namespace vk
 	// clear_values and attachments are indexed by attachment, colour attachments first and depth/stencil last.
 	bool begin_renderpass_cleared(VkDevice dev, const vk::command_buffer& cmd, u64 renderpass_key, VkRenderPass pass, VkFramebuffer target,
 		const coordu& framebuffer_region, u32 color_clear_mask, VkImageAspectFlags ds_clear_aspects, u32 clear_value_count, const VkClearValue* clear_values,
-		const std::vector<vk::image*>& attachments);
+		std::span<vk::image* const> attachments);
 	void end_renderpass(const vk::command_buffer& cmd);
 	bool is_renderpass_open(const vk::command_buffer& cmd);
 

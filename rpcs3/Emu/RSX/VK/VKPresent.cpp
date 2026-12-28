@@ -2526,7 +2526,7 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 			image_to_flip->pop_layout(*m_current_command_buffer);
 			m_overlay_recording_img->change_layout(*m_current_command_buffer, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
-			vk::framebuffer_holder* sshot_fbo = vk::get_framebuffer(*m_device, buffer_width, buffer_height, VK_FALSE, single_target_pass, { m_overlay_recording_img.get() });
+			vk::framebuffer_holder* sshot_fbo = vk::get_framebuffer(*m_device, buffer_width, buffer_height, VK_FALSE, single_target_pass, std::to_array<const vk::image*>({ m_overlay_recording_img.get() }));
 			sshot_fbo->add_ref();
 #ifdef __APPLE__
 			// The screen's draw later in this flip steps the overlays; stepping them here too doubled the performance overlay's FPS.
@@ -3120,7 +3120,7 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 
 				const VkRenderPass layer_pass = vk::get_renderpass(*m_device, vk::get_renderpass_key(layer_format));
 				ensure(layer_pass != VK_NULL_HANDLE);
-				vk::framebuffer_holder* layer_fbo = vk::get_framebuffer(*m_device, layer_w, layer_h * 2, VK_FALSE, layer_pass, { layer });
+				vk::framebuffer_holder* layer_fbo = vk::get_framebuffer(*m_device, layer_w, layer_h * 2, VK_FALSE, layer_pass, std::to_array<const vk::image*>({ layer }));
 				layer_fbo->add_ref();
 
 				vk::get_overlay_pass<vk::attachment_clear_pass>()->run(*m_current_command_buffer, layer_fbo,

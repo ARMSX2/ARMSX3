@@ -188,7 +188,9 @@ void VKGSRender::begin_render_pass(bool writes_depth_stencil)
 		const bool has_ds = m_fbo_images.size() > color_count;
 		const u32 attachment_count = color_count + (has_ds ? 1u : 0u);
 
-		if (color_count <= rsx::limits::color_buffers_count && m_fbo_images.size() == attachment_count)
+		// With a blank slot the attachments no longer sit at their slot number: begin_renderpass does the clears instead
+		if (color_count <= rsx::limits::color_buffers_count && m_fbo_images.size() == attachment_count &&
+			std::ranges::none_of(m_fbo_images, FN(x == nullptr)))
 		{
 			std::array<VkClearValue, rsx::limits::color_buffers_count + 1> values{};
 			std::array<vk::render_target*, rsx::limits::color_buffers_count> cleared{};
@@ -283,8 +285,7 @@ void VKGSRender::invalidate_render_pass()
 	std::vector<u8> input_attachments{};
 	if (m_ctx->program.fragment_program.ctrl & RSX_SHADER_CONTROL_PROGRAMMABLE_BLENDING)
 	{
-		input_attachments.resize(m_draw_buffers.size());
-		std::iota(input_attachments.begin(), input_attachments.end(), 0);
+		input_attachments = m_read_buffers;
 	}
 
 	if (const auto key = vk::get_renderpass_key(m_fbo_images, m_current_renderpass_key, input_attachments);
@@ -1418,7 +1419,7 @@ bool VKGSRender::bind_texture_env()
 
 		for (u32 i = 0; i < m_ctx->program.fragment_program.mrt_buffers_count; ++i)
 		{
-			auto viewable = static_cast<vk::viewable_image*>(m_fbo_images[i]);
+			auto viewable = static_cast<vk::viewable_image*>(m_fbo_images[m_read_buffers[i]]);
 			if (viewable->current_layout != VK_IMAGE_LAYOUT_GENERAL &&
 				viewable->current_layout != VK_IMAGE_LAYOUT_ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT)
 			{
@@ -1787,6 +1788,11 @@ void VKGSRender::emit_geometry(u32 sub_index)
 		// Subpass inter-draw dependency for input attachment reads. Preserves open renderpasses.
 		for (u32 i = 0; i < m_ctx->program.fragment_program.mrt_buffers_count; ++i)
 		{
+			if (!m_fbo_images[i])
+			{
+				continue;
+			}
+
 			vk::insert_image_memory_barrier(
 				*m_current_command_buffer,
 				m_fbo_images[i]->value,
