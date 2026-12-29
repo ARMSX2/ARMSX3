@@ -1140,19 +1140,34 @@ data class Settings(
      * (ConfigStore.resolveForGame), from before and after the change was saved.
      */
     fun applyChangesSince(before: Settings) {
-        val baseline = HashMap<String, String>()
-        emitSink = { section, key, _, value -> baseline[section + '\u0000' + key] = value }
-        try {
-            before.applyTo()
-        } finally {
-            emitSink = null
-        }
-        liveBaselineByThread.set(baseline)
+        liveBaselineByThread.set(liveBaseline(before))
         try {
             applyTo()
         } finally {
             liveBaselineByThread.set(null)
         }
+    }
+
+    /** The keys [applyChangesSince] may skip, each with the value the running game already has. */
+    internal fun liveBaseline(before: Settings): Map<String, String> {
+        val was = emittedKeys(before)
+        val now = emittedKeys(this)
+        // Scaling Mode and the shader chain's switch both write Output Scaling Mode: the first always,
+        // the second only when on. One changed without the other left the shader on the screen after it
+        // was switched off, or took it away when Scaling Mode changed under it. So they go together.
+        if (outputScalingKeys.any { was[it] != now[it] }) outputScalingKeys.forEach { was.remove(it) }
+        return was
+    }
+
+    private fun emittedKeys(settings: Settings): HashMap<String, String> {
+        val keys = HashMap<String, String>()
+        emitSink = { section, key, _, value -> keys[section + '\u0000' + key] = value }
+        try {
+            settings.applyTo()
+        } finally {
+            emitSink = null
+        }
+        return keys
     }
 
     private fun applyToInner() {
@@ -2580,6 +2595,9 @@ data class Settings(
         /** While set on this thread, [put] skips every key whose value equals this map's
          *  ("section\u0000key" to value). Per thread like [emitSink]: see [applyChangesSince]. */
         private val liveBaselineByThread = ThreadLocal<Map<String, String>?>()
+
+        /** The keys that share RPCS3's Output Scaling Mode: see [liveBaseline]. */
+        internal val outputScalingKeys = listOf("EmuCore/GS\u0000CASMode", "EmuCore/GS\u0000ShaderChainEnabled")
 
         @JvmStatic
         internal var emitSink: ((String, String, String, String) -> Unit)?
