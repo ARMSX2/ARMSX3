@@ -492,7 +492,27 @@ namespace rsx
 			ar(v.attr, v.size, v.type, v.vertex_count, v.dword_count, v.data);
 		}
 
-		ar(ctx.draw_processor.m_element_push_buffer, ctx.fb.zcull_surface_active, ctx.fb.surface_info, ctx.fb.depth_surface_info, ctx.fb.layout);
+		ar(ctx.draw_processor.m_element_push_buffer, ctx.fb.zcull_surface_active, ctx.fb.surface_info, ctx.fb.depth_surface_info);
+
+		if (ar.is_writing() || version >= 10)
+		{
+			ar(ctx.fb.layout);
+		}
+		else
+		{
+			// Stored as raw bytes. Before version 10 it had no color_memory_owner, so read around it.
+			auto& layout = ctx.fb.layout;
+			constexpr usz gap = offsetof(framebuffer_layout, color_memory_owner);
+			constexpr usz gap_size = sizeof(framebuffer_layout::color_memory_owner);
+			std::array<u8, sizeof(framebuffer_layout) - gap_size> old{};
+			ar(old);
+
+			auto* dst = reinterpret_cast<u8*>(&layout);
+			std::memcpy(dst, old.data(), gap);
+			std::memcpy(dst + gap + gap_size, old.data() + gap, old.size() - gap);
+			layout.color_memory_owner = { 0, 1, 2, 3 };
+		}
+
 		ar(ctx.display_buffers, ctx.display_buffers_count, ctx.current_display_buffer);
 		ar(ctx.in_begin_end, ctx.register_state->current_draw_clause);
 		ar(ctx.fw.label_addr, ctx.fw.main_mem_size, ctx.fw.rsx_event_port, ctx.fw.driver_info, ctx.fw.unsent_gcm_events);
