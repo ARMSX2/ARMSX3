@@ -253,6 +253,20 @@ private fun xmbHomeColumns(
     val addHomeFailed = str("games.addToHome.unsupported")
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val gameArt = rememberXmbGameArt(controller)
+    val nameSet = str("info.customName.set")
+    val nameChange = str("info.customName.change")
+    val nameClear = str("info.customName.clear")
+    val nameHint = str("info.customName.placeholder")
+    fun renameGame(game: GameInfo) {
+        val now = com.armsx2.CustomNames.stored(game.settingsKey) ?: game.title
+        XmbKeyboard.ask(nameHint, now) { typed ->
+            if (typed.trim() != now.trim()) {
+                com.armsx2.CustomNames.rename(game, typed)
+                // Turned off in the normal library, the new name would not show here.
+                if (!com.armsx2.CustomNames.enabled.value) com.armsx2.CustomNames.set(true)
+            }
+        }
+    }
     fun clearCache(game: GameInfo) {
         if (MainActivityRuntime.eState.value != com.armsx2.EmuState.STOPPED) {
             controller.tell(cacheStopFirst, ok)
@@ -273,11 +287,14 @@ private fun xmbHomeColumns(
         }
     }
     fun gameOptions(game: GameInfo, title: String) {
+        val named = com.armsx2.CustomNames.stored(game.settingsKey) != null
         controller.options = XmbController.Options(
             title,
             listOfNotNull(
                 XmbOption(playWord) { viewModel.launch(game) },
                 XmbOption(settingsWord) { openSettings(game) },
+                if (game.settingsKey != null) XmbOption(if (named) nameChange else nameSet) { renameGame(game) } else null,
+                if (named) XmbOption(nameClear) { com.armsx2.CustomNames.setName(game.settingsKey, null) } else null,
                 gameArt.option(game, title),
                 XmbOption(clearCacheWord) { clearCache(game) },
                 XmbOption(addHome) {
@@ -291,7 +308,8 @@ private fun xmbHomeColumns(
     // every redraw.
     val coverSource = com.armsx2.CoverSource.custom.value
     val artVersion = com.armsx2.GameArt.version.intValue
-    val games = remember(state.visibleGames, media, forceEn, lastPlayed, coverSource, artVersion) {
+    val nameVersion = com.armsx2.CustomNames.version.intValue
+    val games = remember(state.visibleGames, media, forceEn, lastPlayed, coverSource, artVersion, nameVersion) {
         state.visibleGames.map { game ->
         val found = media[game.uri.toString()]
         val dir = found?.dir

@@ -94,7 +94,7 @@ fun InfoTab(game: GameInfo?) {
         if (renaming.value && !LibraryKeyboard.visible.value) {
             renaming.value = false
             // Blank clears the override and restores the parsed title.
-            CustomNames.setName(game.settingsKey, LibraryKeyboard.text.value)
+            CustomNames.rename(game, LibraryKeyboard.text.value)
         }
     }
 

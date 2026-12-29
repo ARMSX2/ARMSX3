@@ -130,6 +130,9 @@ object CustomNames {
         }.apply()
         version.intValue++
     }
+
+    /** What was typed as [game]'s name. Its own title is no custom name: stored, it would stay when the title changes. */
+    fun rename(game: GameInfo, typed: String) = setName(game.settingsKey, typed.takeIf { it.trim() != game.title.trim() })
 }
 
 /**
