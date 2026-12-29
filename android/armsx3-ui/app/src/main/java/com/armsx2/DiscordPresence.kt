@@ -87,6 +87,13 @@ object DiscordPresence {
         "SMG2PS301" to "https://raw.githubusercontent.com/jpolo1224/smg2-ps3/main/art/discord.png",
         // Sonic and the Black Knight, the PS3 port
         "SBKPS3001" to "https://raw.githubusercontent.com/jpolo1224/sbk-ps3/main/art/discord.png",
+        // btest: the ARMSX3 logo shows until the picture is up
+        "BTSTPS301" to "https://raw.githubusercontent.com/jpolo1224/btest/main/art/discord.png",
+    )
+
+    /** Pictures for a second version inside the same package, by title ID and the "pack" its presence.txt names. */
+    private val PACK_PICTURES = mapOf(
+        ("BTSTPS301" to 1) to "https://raw.githubusercontent.com/jpolo1224/btest/main/art/discord-pack1.png",
     )
 
     /** The picture for a game on Discord and in the friends list: its own, or the Cover Source's. */
@@ -230,7 +237,7 @@ object DiscordPresence {
     }
 
     /** What a running game says about itself: a short line, a longer one, and how many of how many players. */
-    private data class GameStatus(val text: String, val details: String, val players: Int, val max: Int)
+    private data class GameStatus(val text: String, val details: String, val players: Int, val max: Int, val pack: Int)
 
     private var lastGameStatus: GameStatus? = null
 
@@ -245,8 +252,11 @@ object DiscordPresence {
      *     details=v1.5.1 - Character Select, Day Night Cycle
      *     players=3
      *     max=16
+     *     pack=1
      *
      * Discord gives text one row, with "(3 of 16)" behind it, and lets details run over several.
+     * pack says which version of the game is running when one package holds several under one title
+     * ID, and picks its picture from [PACK_PICTURES]; the regular game leaves it out.
      * All but text may be left out. A file from before this app was started is a leftover.
      */
     private fun gameStatus(): GameStatus? {
@@ -264,7 +274,9 @@ object DiscordPresence {
             val details = line("details").takeIf { it.length >= 2 }.orEmpty()
             val players = lines["players"]?.toIntOrNull() ?: 0
             val max = lines["max"]?.toIntOrNull() ?: 0
-            if (players in 1..max && max <= 1000) GameStatus(text, details, players, max) else GameStatus(text, details, 0, 0)
+            val pack = lines["pack"]?.toIntOrNull() ?: 0
+            if (players in 1..max && max <= 1000) GameStatus(text, details, players, max, pack)
+            else GameStatus(text, details, 0, 0, pack)
         }.getOrNull()
     }
 
@@ -461,7 +473,9 @@ object DiscordPresence {
         send(DiscordIpc.MSG_SET_PLAYING, Bundle().apply {
             putString(DiscordIpc.DATA_SERIAL, game?.serial.orEmpty())
             putString(DiscordIpc.DATA_TITLE, game?.let { it.displayTitle(false) }.orEmpty())
-            putString(DiscordIpc.DATA_COVER, coverOrLogo(game?.let { g -> g.serial?.let { HOMEBREW_PICTURES[it] } ?: g.coverUrl }))
+            putString(DiscordIpc.DATA_COVER, coverOrLogo(game?.let { g ->
+                g.serial?.let { PACK_PICTURES[it to (own?.pack ?: 0)] ?: HOMEBREW_PICTURES[it] } ?: g.coverUrl
+            }))
             // The game's own line where it leaves one, else the RetroAchievements one.
             // Remote play's line takes its place while friends are in.
             putString(DiscordIpc.DATA_RA, if (party != null) "" else own?.text ?: lastRaPresence)
