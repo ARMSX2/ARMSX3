@@ -355,13 +355,26 @@ vk::vertex_upload_info VKGSRender::upload_vertex_data()
 			vk::get_resource_manager()->dispose(m_volatile_attribute_storage);
 		}
 
-		m_vertex_env_buffer_info = { *m_vertex_env_ring_info.heap, 0, VK_WHOLE_SIZE };
-		m_vertex_constants_buffer_info = { *m_transform_constants_ring_info.heap, 0, VK_WHOLE_SIZE };
-		m_fragment_env_buffer_info = { *m_fragment_env_ring_info.heap, 0, VK_WHOLE_SIZE };
-		m_fragment_texture_params_buffer_info = { *m_fragment_texture_params_ring_info.heap, 0, VK_WHOLE_SIZE };
-		m_raster_env_buffer_info = { *m_raster_env_ring_info.heap, 0, VK_WHOLE_SIZE };
-		m_vertex_layout_stream_info = { *m_vertex_layout_ring_info.heap, 0, VK_WHOLE_SIZE };
-		m_fragment_constants_buffer_info = { *m_fragment_constants_ring_info.heap, 0, VK_WHOLE_SIZE };
+		// Only a buffer that was replaced needs a new binding. The others are bound through a window that
+		// starts where load_program_env left it, and their offsets count from there. Putting them all back to
+		// the start of their heap moved every offset, and until its state was next uploaded (often not before
+		// the next frame) each draw read the wrong viewport, constants and fragment state. One heap growing in
+		// the middle of a frame blacked out the rest of that frame.
+		const auto rebind = [](VkDescriptorBufferInfoEx& info, const vk::data_heap& ring)
+		{
+			if (info.buffer != ring.heap->value)
+			{
+				info = { *ring.heap, 0, VK_WHOLE_SIZE };
+			}
+		};
+
+		rebind(m_vertex_env_buffer_info, m_vertex_env_ring_info);
+		rebind(m_vertex_constants_buffer_info, m_transform_constants_ring_info);
+		rebind(m_fragment_env_buffer_info, m_fragment_env_ring_info);
+		rebind(m_fragment_texture_params_buffer_info, m_fragment_texture_params_ring_info);
+		rebind(m_raster_env_buffer_info, m_raster_env_ring_info);
+		rebind(m_vertex_layout_stream_info, m_vertex_layout_ring_info);
+		rebind(m_fragment_constants_buffer_info, m_fragment_constants_ring_info);
 
 		vk::clear_status_interrupt(vk::heap_changed);
 	}
