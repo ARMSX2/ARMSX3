@@ -15,6 +15,9 @@
 #include <vulkan/vulkan_core.h>
 #ifdef __ANDROID__
 #include "Emu/RSX/VK/vk_android_loader.h"
+
+// Utilities/File.cpp, set by the app: its own cache folder on the internal storage, or empty
+extern std::string g_android_private_cache_dir;
 #endif
 #ifdef __APPLE__
 #include <vulkan/vulkan_beta.h>
@@ -1592,6 +1595,37 @@ namespace vk
 		return cache_dir.empty() ? std::string{} : cache_dir + "vk_pipeline_cache.bin";
 	}
 
+#ifdef __ANDROID__
+	// The cache is written whole each time and can be over 100 MB. In the data folder, which can be on an
+	// SD card, that took seconds, while the library loads its pictures from the same card. So it goes in the
+	// app's own cache folder on the internal storage, which the app's Clear cache empties as well.
+	static std::string get_private_pipeline_cache_path()
+	{
+		std::string dir = g_android_private_cache_dir;
+
+		if (dir.empty())
+		{
+			return {};
+		}
+
+		if (dir.back() != '/')
+		{
+			dir += '/';
+		}
+
+		return dir + "vk_pipeline_cache.bin";
+	}
+
+	// A failed write is fatal, and saves come before the cache: with less than this left, the data folder is used.
+	static bool has_room_for_private_pipeline_cache()
+	{
+		constexpr u64 min_free = 1ull << 30;
+		fs::device_stat stat{};
+		return fs::statfs(g_android_private_cache_dir, stat) && stat.avail_free >= min_free + k_pipeline_cache_size_limit;
+	}
+
+#endif
+
 	void render_device::load_pipeline_cache()
 	{
 		m_pipeline_cache = VK_NULL_HANDLE;
@@ -1623,7 +1657,17 @@ namespace vk
 #else
 		std::vector<u8> initial_data;
 #endif
+#ifdef __ANDROID__
+		// One of the two exists: a save removes the other. The data folder's is also what older versions wrote.
+		std::string path = get_private_pipeline_cache_path();
+
+		if (path.empty() || !fs::is_file(path))
+		{
+			path = get_pipeline_cache_path();
+		}
+#else
 		const std::string path = get_pipeline_cache_path();
+#endif
 
 		if (!path.empty())
 		{
@@ -1738,7 +1782,17 @@ namespace vk
 		m_pipeline_cache_save_time = now;
 
 #endif
+#ifdef __ANDROID__
+		std::string path = get_private_pipeline_cache_path();
+		std::string other_path = get_pipeline_cache_path();
+
+		if (path.empty() || !has_room_for_private_pipeline_cache())
+		{
+			std::swap(path, other_path);
+		}
+#else
 		const std::string path = get_pipeline_cache_path();
+#endif
 
 		if (path.empty())
 		{
@@ -1775,6 +1829,12 @@ namespace vk
 #else
 			rsx_log.notice("vk: pipeline cache grew past %llu bytes; dropping it rather than letting it grow unbounded.", k_pipeline_cache_size_limit);
 			fs::remove_file(path);
+#ifdef __ANDROID__
+			if (!other_path.empty())
+			{
+				fs::remove_file(other_path);
+			}
+#endif
 #endif
 			return;
 		}
@@ -1885,6 +1945,12 @@ namespace vk
 		{
 			m_pipeline_cache_saved_size = data_size;
 			rsx_log.notice("vk: wrote %zu bytes of driver pipeline cache.", data_size);
+#ifdef __ANDROID__
+			if (!other_path.empty())
+			{
+				fs::remove_file(other_path);
+			}
+#endif
 		}
 		else
 		{
