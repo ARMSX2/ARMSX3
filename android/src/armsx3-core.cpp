@@ -1763,6 +1763,21 @@ static bool tryUnlockGame(const psf::registry &psf) {
 static void collectGamePaths(std::vector<std::string> &paths,
                              const std::string &rootDir) {
   std::error_code ec;
+
+  // Installed games are one folder per title with its PARAM.SFO at the top, so only those are
+  // looked at. Walking every file inside them took over 20 s on an SD card holding 150,000 of
+  // them, and the library scan waits for this.
+  if (const std::filesystem::path root(rootDir);
+      root.filename() == "game" && root.parent_path().filename() == "dev_hdd0") {
+    for (std::filesystem::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+      std::error_code sfo_ec;
+      if (std::filesystem::is_regular_file(it->path() / "PARAM.SFO", sfo_ec)) {
+        paths.push_back(it->path().string());
+      }
+    }
+    return;
+  }
+
   std::vector<std::filesystem::path> workList;
   workList.reserve(32);
   if (!std::filesystem::is_directory(rootDir)) {

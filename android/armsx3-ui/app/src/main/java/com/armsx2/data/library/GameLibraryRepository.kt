@@ -413,6 +413,16 @@ class GameLibraryRepository(private val context: Context) {
             else scanRawDirectory(dir, collected, 0)
         }
         addAutoPlaylists(collected)
+        // Saved before the core is asked about licences, with what it said last time: closing the
+        // app during that step lost a changed title for good, since its new icon is only read once.
+        val known = cachedGames.associateBy { it.uri.toString() }
+        saveCache(
+            directories,
+            collected.values.map { game ->
+                val before = known[game.uri.toString()] ?: return@map game
+                game.copy(locked = game.locked || before.locked, trial = game.trial || before.trial)
+            }.sortedBy { it.title.lowercase() },
+        )
         val flags = coreGameFlags()
         android.util.Log.i(
             ScanTag,
@@ -1397,11 +1407,19 @@ class GameLibraryRepository(private val context: Context) {
         return false
     }
 
-    /** True when a game kept as a folder has an icon newer than the copy the library saved. */
+    /**
+     * True when a game kept as a folder has an icon, or a PARAM.SFO (its title), newer than the
+     * copy of the icon the library saved. A time still to come says nothing: it would count as new
+     * on every return to the library.
+     */
     private fun hasNewerIcon(path: String, serial: String): Boolean {
         if (!DiscIcons.has(serial)) return false
-        val icon = listOf("ICON0.PNG", "PS3_GAME/ICON0.PNG").map { File(path, it) }.firstOrNull { it.isFile }
-        return icon != null && icon.lastModified() > DiscIcons.fileFor(serial).lastModified()
+        val saved = DiscIcons.fileFor(serial).lastModified()
+        val now = System.currentTimeMillis()
+        return listOf("ICON0.PNG", "PARAM.SFO").any { name ->
+            val file = listOf(name, "PS3_GAME/$name").map { File(path, it) }.firstOrNull { it.isFile }
+            file != null && file.lastModified() in (saved + 1)..now
+        }
     }
 
     /**
@@ -1413,7 +1431,7 @@ class GameLibraryRepository(private val context: Context) {
         val path = game.uri.path ?: return@any false
         val newer = game.uri.scheme == "file" && game.extension.equals("folder", ignoreCase = true) &&
             hasNewerIcon(path, serial)
-        if (newer) android.util.Log.i(ScanTag, "'$serial' has a new icon")
+        if (newer) android.util.Log.i(ScanTag, "'$serial' has a new icon or title")
         newer
     }
 
