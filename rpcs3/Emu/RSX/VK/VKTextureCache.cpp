@@ -1517,7 +1517,19 @@ namespace vk
 			}
 		}
 
-		const bool upload_async = rsx::get_current_renderer()->get_backend_config().supports_asynchronous_compute;
+		bool upload_async = rsx::get_current_renderer()->get_backend_config().supports_asynchronous_compute;
+
+		// ARMSX3: not on Turnip's spare graphics queue while frames are being generated. With LSFG on, The Last
+		// of Us hung the GPU of an Adreno 830 within a minute or two of play (device lost), every time; with its
+		// uploads on the graphics queue it does not. Asked for each upload, because frame generation can be
+		// switched on and off in a running game. What is already recorded for the spare queue still goes out,
+		// and in order, with the next submission.
+		if (upload_async && m_device->transfer_queue_is_spare_graphics_queue() &&
+			(zerofg_wanted() || g_cfg.video.frame_generation != frame_generation_mode::off))
+		{
+			upload_async = false;
+		}
+
 		rsx::flags32_t create_flags = 0;
 
 		if (context == rsx::texture_upload_context::shader_read &&
