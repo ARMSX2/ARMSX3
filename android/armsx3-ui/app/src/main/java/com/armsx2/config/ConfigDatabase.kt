@@ -418,6 +418,8 @@ object ConfigDatabase {
         // sm64coopdx (PS3 port): an online game, so it starts with the network on. The app keeps the
         // network off otherwise, and the lobby list would stay empty. A per-game choice still wins.
         "COOPDX001" to "Net:\n  Internet enabled: Connected\n",
+        // btest: online too, so the network is on for it as well.
+        "BTSTPS301" to "Net:\n  Internet enabled: Connected\n",
 
         // Super Mario Sunshine (PS3 port): it has an MSAA setting of its own. Auto only follows what
         // the game asks for, so nothing changes until it is turned on in the game's menu. Its online
