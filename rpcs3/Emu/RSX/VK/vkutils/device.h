@@ -12,6 +12,7 @@
 #include <util/atomic.hpp>
 
 #include <string>
+#include <thread>
 #include <vector>
 #include <unordered_map>
 
@@ -229,6 +230,10 @@ namespace vk
 #ifdef __APPLE__
 		mutable std::mutex m_pipeline_cache_save_lock;
 		mutable std::chrono::steady_clock::time_point m_pipeline_cache_save_time{};
+#else
+		// Writes the cache for flush_pipeline_cache. Joined before the next write and before the cache goes.
+		mutable std::thread m_pipeline_cache_writer;
+		mutable atomic_t<bool> m_pipeline_cache_writing = false;
 #endif
 
 		std::string get_pipeline_cache_path() const;
@@ -284,7 +289,12 @@ namespace vk
 		// Writes the driver pipeline cache to disk now if it grew since the last write. The
 		// cache is otherwise only written when the device is destroyed, which an Android
 		// process killed from the background never reaches. RSX thread only.
+#ifdef __APPLE__
 		void flush_pipeline_cache() const { save_pipeline_cache(); }
+#else
+		// Returns at once: the file can be over 60 MB, which on an SD card held the game for seconds.
+		void flush_pipeline_cache() const;
+#endif
 
 		const gpu_shader_types_support& get_shader_types_support() const { return pgpu->shader_types_support; }
 		const custom_border_color_features& get_custom_border_color_support() const { return pgpu->custom_border_color_support; }

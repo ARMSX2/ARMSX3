@@ -1745,9 +1745,9 @@ namespace vk
 			return;
 		}
 
-		// Called on the RSX thread (flush_pipeline_cache, on a pause request) and from destroy(),
-		// which only runs once the RSX thread has exited, so the two never overlap. Pipeline
-		// compiler threads may still add to the cache meanwhile; the driver synchronises that.
+		// Called on the writer thread (flush_pipeline_cache, on a pause request) and from destroy(),
+		// which joins that thread first, so the two never overlap. The RSX and pipeline compiler
+		// threads may still add to the cache meanwhile; the driver synchronises that.
 		usz data_size = 0;
 
 		if (vkGetPipelineCacheData(dev, m_pipeline_cache, &data_size, nullptr) != VK_SUCCESS || !data_size)
@@ -1894,8 +1894,38 @@ namespace vk
 #endif
 	}
 
+#ifndef __APPLE__
+	void render_device::flush_pipeline_cache() const
+	{
+		// Still writing for an earlier pause. What was added since goes out with the next one.
+		if (m_pipeline_cache == VK_NULL_HANDLE || m_pipeline_cache_writing)
+		{
+			return;
+		}
+
+		if (m_pipeline_cache_writer.joinable())
+		{
+			m_pipeline_cache_writer.join();
+		}
+
+		m_pipeline_cache_writing = true;
+		m_pipeline_cache_writer = std::thread([this]()
+		{
+			save_pipeline_cache();
+			m_pipeline_cache_writing = false;
+		});
+	}
+
+#endif
 	void render_device::save_and_destroy_pipeline_cache()
 	{
+#ifndef __APPLE__
+		if (m_pipeline_cache_writer.joinable())
+		{
+			m_pipeline_cache_writer.join();
+		}
+
+#endif
 		if (m_pipeline_cache == VK_NULL_HANDLE)
 		{
 			return;
