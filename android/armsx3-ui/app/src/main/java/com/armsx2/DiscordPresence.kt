@@ -237,7 +237,9 @@ object DiscordPresence {
     }
 
     /** What a running game says about itself: a short line, a longer one, and how many of how many players. */
-    private data class GameStatus(val text: String, val details: String, val players: Int, val max: Int, val pack: Int)
+    private data class GameStatus(
+        val text: String, val details: String, val players: Int, val max: Int, val pack: Int, val title: String,
+    )
 
     private var lastGameStatus: GameStatus? = null
 
@@ -253,11 +255,13 @@ object DiscordPresence {
      *     players=3
      *     max=16
      *     pack=1
+     *     title=The second version's name
      *
      * Discord gives text one row, with "(3 of 16)" behind it, and lets details run over several.
      * pack says which version of the game is running when one package holds several under one title
-     * ID, and picks its picture from [PACK_PICTURES]; the regular game leaves it out.
-     * All but text may be left out. A file from before this app was started is a leftover.
+     * ID, and picks its picture from [PACK_PICTURES]; the regular game leaves it out. title is shown
+     * in place of the package's own name. Any line may be left out, but one of text, title and pack
+     * has to be there. A file from before this app was started is a leftover.
      */
     private fun gameStatus(): GameStatus? {
         val serial = MainActivityRuntime.currentGame.value?.serial?.takeIf { GAME_ID.matches(it) } ?: return null
@@ -270,13 +274,16 @@ object DiscordPresence {
             val lines = file.readLines().associate { it.substringBefore('=').trim() to it.substringAfter('=', "").trim() }
             fun line(key: String) = lines[key].orEmpty().filter { !it.isISOControl() }.take(RA_STATE_MAX)
             // Discord turns down the whole status for a line of one character.
-            val text = line("text").takeIf { it.length >= 2 } ?: return null
+            val text = line("text").takeIf { it.length >= 2 }.orEmpty()
+            val title = line("title").takeIf { it.length >= 2 }.orEmpty()
             val details = line("details").takeIf { it.length >= 2 }.orEmpty()
             val players = lines["players"]?.toIntOrNull() ?: 0
             val max = lines["max"]?.toIntOrNull() ?: 0
             val pack = lines["pack"]?.toIntOrNull() ?: 0
-            if (players in 1..max && max <= 1000) GameStatus(text, details, players, max, pack)
-            else GameStatus(text, details, 0, 0, pack)
+            if (text.isEmpty() && title.isEmpty() && pack == 0) return null
+            // A count without a line of the game's own would read as remote play.
+            if (text.isNotEmpty() && players in 1..max && max <= 1000) GameStatus(text, details, players, max, pack, title)
+            else GameStatus(text, details, 0, 0, pack, title)
         }.getOrNull()
     }
 
@@ -472,13 +479,13 @@ object DiscordPresence {
         }
         send(DiscordIpc.MSG_SET_PLAYING, Bundle().apply {
             putString(DiscordIpc.DATA_SERIAL, game?.serial.orEmpty())
-            putString(DiscordIpc.DATA_TITLE, game?.let { it.displayTitle(false) }.orEmpty())
+            putString(DiscordIpc.DATA_TITLE, own?.title?.ifEmpty { null } ?: game?.displayTitle(false).orEmpty())
             putString(DiscordIpc.DATA_COVER, coverOrLogo(game?.let { g ->
                 g.serial?.let { PACK_PICTURES[it to (own?.pack ?: 0)] ?: HOMEBREW_PICTURES[it] } ?: g.coverUrl
             }))
             // The game's own line where it leaves one, else the RetroAchievements one.
             // Remote play's line takes its place while friends are in.
-            putString(DiscordIpc.DATA_RA, if (party != null) "" else own?.text ?: lastRaPresence)
+            putString(DiscordIpc.DATA_RA, if (party != null) "" else own?.text?.ifEmpty { null } ?: lastRaPresence)
             putString(DiscordIpc.DATA_PARTY, party?.id ?: own?.takeIf { it.max > 0 }?.let { gameParty }.orEmpty())
             if (party != null) {
                 putInt(DiscordIpc.DATA_PLAYERS, party.players)
