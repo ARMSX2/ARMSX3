@@ -373,9 +373,11 @@ object ControllerMappings {
     // output, so a stick that can't physically reach its corners still hits 100%
     // (short-throw / handheld sticks like the AYN Odin). 0 = off. Applied in
     // MainActivityRuntime.shapeStickMag as the upper edge of the post-deadzone re-normalize window.
+    // On by default at 10%: a pad held all the way can read as little as 92%, and a game that wants
+    // nearly all of it to run (Persona 5, about 98%) then keeps dropping to a walk.
     private const val KEY_STICK_OUTER = "pad.stick.outerDeadzone"
     const val STICK_OUTER_MAX = 0.40f
-    private val prefStickOuter = PerStickPref(KEY_STICK_OUTER, 0.0f, 0f, STICK_OUTER_MAX)
+    private val prefStickOuter = PerStickPref(KEY_STICK_OUTER, 0.10f, 0f, STICK_OUTER_MAX)
     fun stickOuterDeadzone(left: Boolean): Float = prefStickOuter.get(left)
     fun setStickOuterDeadzone(left: Boolean, v: Float) = prefStickOuter.set(left, v)
 
