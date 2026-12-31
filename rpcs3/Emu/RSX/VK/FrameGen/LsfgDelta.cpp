@@ -120,7 +120,7 @@ LsfgDelta::LsfgDelta(const Device& device, MemoryAllocator& memory_allocator,
     for (size_t slot = 0; slot < LSFG_GENERATION_SLOTS; ++slot) {
         Generation& pass = generations[slot];
         const VkBuffer buffer =
-            resources.GetBuffer(LsfgSlotTimestamp(slot), false, previous_gamma == nullptr);
+            resources.GetBuffer(LsfgSlotTimestamp(slot), false, previous1 == nullptr);
 
         for (size_t i = 0; i < LSFG_HISTORY_SLOTS; ++i) {
             pass.first_descriptor_sets[i] = owned_sets[next++];
@@ -142,7 +142,7 @@ LsfgDelta::LsfgDelta(const Device& device, MemoryAllocator& memory_allocator,
                 .AddSampler(edge_sampler)
                 .AddSampledImages((*inputs)[(i + 2) % LSFG_HISTORY_SLOTS])
                 .AddSampledImages((*inputs)[i % LSFG_HISTORY_SLOTS])
-                .AddSampledImage(previous_gamma)
+                .AddSampledImage(previous1)
                 .AddStorageImages(temp1)
                 .Build(device);
             LsfgDescriptorWriter(pass.sixth_descriptor_sets[i])
@@ -178,7 +178,7 @@ LsfgDelta::LsfgDelta(const Device& device, MemoryAllocator& memory_allocator,
             .AddSampler(sampler)
             .AddSampler(edge_sampler)
             .AddSampledImages(temp2)
-            .AddSampledImage(previous_gamma)
+            .AddSampledImage(previous1)
             .AddSampledImage(*flow_input)
             .AddStorageImage(out_image1)
             .Build(device);
@@ -221,7 +221,7 @@ void LsfgDelta::Dispatch(vk::CommandBuffer cmdbuf, u64 frame_count, size_t slot)
     LsfgBarriers(cmdbuf)
         .WriteToReadAll((*inputs)[previous_history])
         .WriteToReadAll((*inputs)[history])
-        .WriteToRead(previous_gamma)
+        .WriteToRead(previous1)
         .ReadToWriteAll(temp1)
         .Build();
     passes[0].Bind(cmdbuf, pass.first_descriptor_sets[history]);
@@ -241,7 +241,7 @@ void LsfgDelta::Dispatch(vk::CommandBuffer cmdbuf, u64 frame_count, size_t slot)
 
     LsfgBarriers(cmdbuf)
         .WriteToReadAll(temp2)
-        .WriteToRead(previous_gamma)
+        .WriteToRead(previous1)
         .WriteToRead(*flow_input)
         .ReadToWrite(out_image1)
         .Build();

@@ -12,9 +12,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Ported from Eden (eden-emu PR #4263), src/video_core/renderer_vulkan/present/lsfg_chain.cpp.
-// The wiring is unchanged: which mip level feeds which gamma/delta instance, and the order the
-// stages are recorded in, is the shader contract rather than style, so this stays verbatim and
-// diffable against upstream. Only the includes are remapped onto the PCSX2 shim.
+// Which mip level feeds which gamma/delta instance, and the order the stages are recorded in, is
+// the shader contract rather than style. One change from upstream: what the delta levels read from
+// the level before them (see the constructor). Only the includes are remapped onto the PCSX2 shim.
 // See LsfgVkCompat.h.
 
 #include <algorithm>
@@ -67,10 +67,14 @@ LsfgChain::LsfgChain(const Device& device, MemoryAllocator& memory_allocator,
             continue;
         }
 
+        // Delta refines its own motion from the coarser delta level (its first five passes), and
+        // only the detail half reads gamma's. The coarsest delta level has no delta before it, but
+        // it does have a gamma, which that half always samples.
+        // Camille LaVey, who wrote this implementation, found that the delta inputs were wrong.
         const size_t index = i - FIRST_DELTA_LEVEL;
         delta[index] = LsfgDelta(
             device, memory_allocator, shaders, resources, descriptor_pool, alpha[level].Outputs(),
-            beta.Output(level), i == FIRST_DELTA_LEVEL ? nullptr : &gamma[i - 1].Output(),
+            beta.Output(level), &gamma[i - 1].Output(),
             i == FIRST_DELTA_LEVEL ? nullptr : &delta[index - 1].Output1(),
             i == FIRST_DELTA_LEVEL ? nullptr : &delta[index - 1].Output2());
     }
