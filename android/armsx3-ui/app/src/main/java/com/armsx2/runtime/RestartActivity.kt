@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Process
+import com.armsx2.input.SessionPins
 import java.io.File
 
 /**
@@ -36,6 +37,7 @@ class RestartActivity : Activity() {
                 val main = Intent(this, com.armsx2.Main::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 if (game != null) main.putExtra(EXTRA_BOOT, game)
+                    .putExtra(SessionPins.EXTRA_PLAYERS, intent.getStringArrayExtra(SessionPins.EXTRA_PLAYERS))
                 startActivity(main)
                 finish()
                 Process.killProcess(Process.myPid())
@@ -55,7 +57,8 @@ class RestartActivity : Activity() {
                 Intent(context, RestartActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra(EXTRA_PID, Process.myPid())
-                    .putExtra(EXTRA_BOOT, game),
+                    .putExtra(EXTRA_BOOT, game)
+                    .putExtra(SessionPins.EXTRA_PLAYERS, MainActivityRuntime.launchPlayers.toTypedArray()),
             )
             Process.killProcess(Process.myPid())
         }

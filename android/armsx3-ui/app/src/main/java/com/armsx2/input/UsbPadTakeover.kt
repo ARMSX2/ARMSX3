@@ -51,11 +51,12 @@ object UsbPadTakeover {
         endpointIn: UsbEndpoint,
         dualsense: Boolean,
         port: Int,
+        descriptor: String?,
     ) {
         stop()
         // Claim the slot for our synthetic id before any event goes out, or the first press
         // arrives as player 1 regardless of what the user pinned.
-        val delivery = UsbPadInput(port)
+        val delivery = UsbPadInput(port, descriptor)
         input = delivery
         running = true
         reader = Thread {

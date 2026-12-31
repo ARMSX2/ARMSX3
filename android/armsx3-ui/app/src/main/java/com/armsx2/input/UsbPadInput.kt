@@ -12,7 +12,7 @@ import com.armsx2.runtime.MainActivityRuntime
  * Key edges go through the activity so menus, bindings, hotkeys and macros keep their precedence.
  * Pressure changes update only a gameplay press that the activity actually accepted.
  */
-internal class UsbPadInput(port: Int) {
+internal class UsbPadInput(port: Int, descriptor: String? = null) {
     private val deviceId = nextDeviceId--
     class Report(val buttons: Int, val axes: IntArray, val pressure: IntArray? = null)
 
@@ -22,7 +22,7 @@ internal class UsbPadInput(port: Int) {
 
     init {
         pads[deviceId] = this
-        PadRouter.setSyntheticPad(deviceId, port)
+        PadRouter.setSyntheticPad(deviceId, port, descriptor)
     }
 
     fun submit(report: Report) {

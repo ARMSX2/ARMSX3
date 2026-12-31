@@ -2257,10 +2257,9 @@ object Rpcs3Bridge {
         //
         // Pinned pads and pinned ports are removed from both sides first, so an explicit
         // assignment is never part of the deal and never has a leftover handed to it.
-        val pins = PadRouter.pins()
-        val free = PadRouter.connectedPads().filter { pins[it.descriptor] == null }
+        val free = PadRouter.connectedPads().filter { PadRouter.activePin(it.descriptor) == null }
         if (free.isNotEmpty()) {
-            val pinnedPorts = pins.values.toSet()
+            val pinnedPorts = PadRouter.reservedPorts()
             var rank = 0
             for (p in 0 until port) if (p !in pinnedPorts) rank++
             free.getOrNull(rank)?.let { pad ->

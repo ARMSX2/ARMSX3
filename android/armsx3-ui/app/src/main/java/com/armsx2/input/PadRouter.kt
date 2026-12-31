@@ -52,6 +52,38 @@ object PadRouter {
     private val pinned = LinkedHashMap<String, Int>()
     private const val KEY_PINNED = "pad_router_pinned"
 
+    /** The players the running game's launch named, over [pinned]. Never saved. */
+    @Volatile private var session = SessionPins.NONE
+
+    // Games start on their own thread while presses arrive on the main one.
+    @Synchronized private fun updateSession(change: (SessionPins) -> SessionPins) {
+        session = change(session)
+    }
+
+    private fun pinFor(descriptor: String?): Int? = session.pinFor(descriptor, pinned, allToPlayer1)
+
+    /** Every controller plays as player 1 and the launch listed none to play as someone else. */
+    private fun onlyPlayer1(): Boolean = allToPlayer1 && session.isEmpty()
+
+    /** A game starts: re-pair, with the players its launch asked for ([SessionPins.clean]). */
+    fun startSession(players: List<String>) {
+        val next = if (players.all { it.isEmpty() }) SessionPins.NONE else
+            SessionPins.of(players, connectedPads().map { it.descriptor } + syntheticDescriptors.values)
+        updateSession { next }
+        reset()
+        if (!session.isEmpty()) android.util.Log.i(
+            "ARMSX3-Launch",
+            "controllers from the launch: " + players.joinToString(",") { it.take(8).ifEmpty { "-" } },
+        )
+    }
+
+    /** The game is gone, and the players its launch asked for with it. */
+    fun endSession() {
+        if (session.isEmpty()) return
+        updateSession { SessionPins.NONE }
+        reset()
+    }
+
     /**
      * Where a controller's rumble should go.
      *
@@ -80,6 +112,8 @@ object PadRouter {
     fun setAllToPlayer1(on: Boolean) {
         // Pads delivered over USB change player with this: let go of what they hold first.
         UsbPadInput.resetAll()
+        // Turned on mid-game it means every controller, the launch's own list included.
+        if (on) updateSession { SessionPins.NONE }
         allToPlayer1 = on
         reset()
         com.armsx2.runtime.MainActivityRuntime.prefs.edit().putBoolean(KEY_ALL_P1, on).apply()
@@ -132,12 +166,18 @@ object PadRouter {
             .putString(KEY_PINNED, obj.toString()).apply()
     }
 
-    /** The user's pins, descriptor -> port. */
+    /** The user's saved pins, descriptor -> port. What plays right now is [activePin]. */
     fun pins(): Map<String, Int> = LinkedHashMap(pinned)
+
+    /** The player this controller is pinned to in the running game, or null. */
+    fun activePin(descriptor: String): Int? = pinFor(descriptor)
+
+    /** The players a pin keeps for its controller in the running game. */
+    fun reservedPorts(): Set<Int> = session.reservedPorts(pinned)
 
     /** True when this controller is pinned to some OTHER player than [port]. */
     fun pinnedElsewhere(descriptor: String?, port: Int): Boolean {
-        val pin = descriptor?.let { pinned[it] } ?: return false
+        val pin = pinFor(descriptor) ?: return false
         return pin != port
     }
 
@@ -150,15 +190,16 @@ object PadRouter {
      * gives it up (both its claim here and the pin's), so the screen agrees with where input goes.
      */
     fun setPin(descriptor: String, port: Int?) {
+        if (port != null && port !in 0 until MAX_PADS) return
+        updateSession { it.repinned(descriptor, port) }
         if (port == null) {
             pinned.remove(descriptor)
         } else {
-            if (port !in 0 until MAX_PADS) return
             pinned[descriptor] = port
             val claimed = slots[port]
             if (claimed >= 0) {
                 val owner = descriptorOf(claimed)
-                if (owner != descriptor && (owner == null || pinned[owner] != port)) slots[port] = -1
+                if (owner != descriptor && (owner == null || pinFor(owner) != port)) slots[port] = -1
             }
             for (i in slots.indices) {
                 if (i != port && slots[i] >= 0 && descriptorOf(slots[i]) == descriptor) slots[i] = -1
@@ -231,12 +272,12 @@ object PadRouter {
         // controllers on one player, that is the one in the player's hands, so it gets the rumble.
         val claimed = slots[port]
         val claimedDev = if (claimed >= 0) runCatching { InputDevice.getDevice(claimed) }.getOrNull() else null
-        if (allToPlayer1) {
+        if (onlyPlayer1()) {
             if (port != 0) return -1
             if (claimedDev != null) return claimed
             return connectedPads().firstOrNull()?.deviceId ?: -1
         }
-        if (claimedDev != null && pinned[claimedDev.descriptor] == port) return claimed
+        if (claimedDev != null && pinFor(claimedDev.descriptor) == port) return claimed
 
         // A PIN OUTRANKS AN AUTOMATIC CLAIM. Slots are filled first-to-press, so a pad can
         // auto-claim a port before the user ever states a preference -- on a handheld the built-in
@@ -247,7 +288,7 @@ object PadRouter {
         // Checked against connected pads, so a pin for a controller that is not plugged in
         // does not black-hole the port.
         for (pad in connectedPads()) {
-            if (pinned[pad.descriptor] == port) return pad.deviceId
+            if (pinFor(pad.descriptor) == port) return pad.deviceId
         }
 
         // Drop the claim if the device is gone (ids are reassigned on every reconnect) or if it
@@ -272,13 +313,22 @@ object PadRouter {
      * the user pinned -- which is the one thing the pin exists to control.
      */
     @Volatile private var syntheticPads: Map<Int, Int> = emptyMap()
+    // The descriptor each had as an Android device, when known: a launch lists it by that.
+    @Volatile private var syntheticDescriptors: Map<Int, String> = emptyMap()
 
-    fun setSyntheticPad(deviceId: Int, port: Int) {
+    fun setSyntheticPad(deviceId: Int, port: Int, descriptor: String? = null) {
         syntheticPads = syntheticPads + (deviceId to port.coerceIn(0, MAX_PADS - 1))
+        if (descriptor != null) syntheticDescriptors = syntheticDescriptors + (deviceId to descriptor)
     }
 
     fun clearSyntheticPad(deviceId: Int) {
         syntheticPads = syntheticPads - deviceId
+        syntheticDescriptors = syntheticDescriptors - deviceId
+    }
+
+    private fun syntheticPort(deviceId: Int): Int? {
+        val given = syntheticPads[deviceId] ?: return null
+        return session.listed(syntheticDescriptors[deviceId]) ?: if (allToPlayer1) 0 else given
     }
 
     fun hasDirectUsbPad(port: Int): Boolean = directUsbSlots and (1 shl port) != 0
@@ -299,7 +349,7 @@ object PadRouter {
         val port = available.firstOrNull { port ->
             val assigned = slots[port]
             val reservedByOther = connected.any { pad ->
-                pinned[pad.descriptor] == port && candidates.none { it.deviceId == pad.deviceId }
+                pinFor(pad.descriptor) == port && candidates.none { it.deviceId == pad.deviceId }
             }
             !reservedByOther &&
                 (assigned == -1 || InputDevice.getDevice(assigned) == null ||
@@ -322,19 +372,19 @@ object PadRouter {
      * controller's sensor stream is not a player pressing a button.
      */
     fun claimedPort(deviceId: Int): Int {
-        if (allToPlayer1) {
+        if (onlyPlayer1()) {
             val ours = deviceId >= 0 || syntheticPads.containsKey(deviceId)
             return if (ours) 0 else -1
         }
-        syntheticPads[deviceId]?.let { return it }
+        syntheticPort(deviceId)?.let { return it }
         for (i in slots.indices) if (slots[i] == deviceId) return i
         // Another controller pressed last on a player this one shares: it still holds that port.
         val descriptor = descriptorOf(deviceId) ?: return -1
-        return pinned[descriptor] ?: -1
+        return pinFor(descriptor) ?: -1
     }
 
     fun portForDevice(deviceId: Int): Int {
-        if (allToPlayer1) {
+        if (onlyPlayer1()) {
             // Remembered as the last to press, for rumble (deviceIdForPort). Only a real pad node:
             // a DualSense's touchpad node is not where its motors are.
             if (deviceId >= 0 && slots[0] != deviceId) {
@@ -346,7 +396,7 @@ object PadRouter {
             return 0
         }
         // A pad delivered over USB (the takeover's synthetic ids) belongs to the port it was given.
-        syntheticPads[deviceId]?.let { port ->
+        syntheticPort(deviceId)?.let { port ->
             if (port == 1 && !pad2Enabled) { pad2Enabled = true; onPlayer2Joined?.invoke() }
             return port
         }
@@ -374,7 +424,8 @@ object PadRouter {
         // the live assignment agrees with the pin.
         val descriptor = dev?.descriptor
         if (descriptor != null) {
-            pinned[descriptor]?.let { port ->
+            updateSession { it.seen(descriptor) }
+            pinFor(descriptor)?.let { port ->
                 slots[port] = deviceId
                 if (port == 1 && !pad2Enabled) { pad2Enabled = true; onPlayer2Joined?.invoke() }
                 return port
@@ -384,10 +435,11 @@ object PadRouter {
         // controllers; the PS3 does not -- extra pads simply connect, so gating
         // on a multitap toggle would cap us at two for no reason.
         val maxSlots = MAX_PADS
+        val reserved = reservedPorts()
         for (i in 0 until maxSlots) {
             // A pinned slot belongs to its controller even while that controller is away;
             // handing it to the next pad to press a button is what the pin exists to prevent.
-            if (pinned.containsValue(i) || hasDirectUsbPad(i)) continue
+            if (i in reserved || hasDirectUsbPad(i)) continue
             if (slots[i] == -1) {
                 slots[i] = deviceId
                 if (i == 1 && !pad2Enabled) { pad2Enabled = true; onPlayer2Joined?.invoke() }

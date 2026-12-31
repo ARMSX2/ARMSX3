@@ -229,16 +229,18 @@ object UsbRumble {
             return
         }
         var port = PadRouter.defaultSyntheticPort()
+        var descriptor: String? = null
         for (candidate in PadRouter.connectedPads()) {
             if (!namesMatch(candidate.name, open.productName)) continue
             port = PadRouter.pins()[candidate.descriptor] ?: port
+            descriptor = candidate.descriptor
             break
         }
         if (!open.claim()) {
             Log.i(TAG, "usb pad takeover: could not claim ${open.productName}'s interface")
             return
         }
-        UsbPadTakeover.start(open.connection, ep, open.dualsense, port)
+        UsbPadTakeover.start(open.connection, ep, open.dualsense, port, descriptor)
     }
 
     /**

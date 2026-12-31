@@ -481,7 +481,11 @@ open class MainActivityRuntime : ComponentActivity() {
         val focusRequester = FocusRequester()
 
         private var m_szGamefile = ""
+        /** The controllers the current game's launch gave each player, or empty ([SessionPins]). */
+        @Volatile internal var launchPlayers: List<String> = emptyList()
+            private set
         private val pendingExternalLaunch = mutableStateOf<String?>(null)
+        private var pendingExternalPlayers: List<String> = emptyList()
         // The queued launch is ARMSX3's own restart (RestartActivity), not another app's: the
         // player picked it in ARMSX3, so stopping it returns to the library like any other game.
         @Volatile private var pendingLaunchIsRestart = false
@@ -638,6 +642,7 @@ open class MainActivityRuntime : ComponentActivity() {
          *  stayed locked in the game's landscape until the process was killed. Idempotent. */
         private fun onReturnedToLibrary() {
             currentGame.value = null
+            com.armsx2.input.PadRouter.endSession()
             emulationOwnsOrientation = false
             // Never leave the device pinned once the game is gone (#425).
             com.armsx2.ui.ScreenPinning.stop()
@@ -804,7 +809,7 @@ open class MainActivityRuntime : ComponentActivity() {
                     com.armsx2.PadDeviceClass.forGame(currentGame.value?.settingsKey)
                     // Local co-op: re-pair controllers each session (first pad = P1,
                     // next = P2) so player slots are deterministic per boot.
-                    com.armsx2.input.PadRouter.reset()
+                    com.armsx2.input.PadRouter.startSession(launchPlayers)
                     WindowImpl.showLibrary.value = false
                     WindowImpl.overlayVisible.value = false
                     WindowImpl.toolbarVisible.value = false
@@ -1147,7 +1152,7 @@ open class MainActivityRuntime : ComponentActivity() {
          * without re-querying gamedb. Pass null when launching from a
          * path that doesn't have a GameInfo (Swap/Boot Disc file picker).
          */
-        fun launchGame(uri: String, info: GameInfo? = null, external: Boolean = false) {
+        fun launchGame(uri: String, info: GameInfo? = null, external: Boolean = false, players: List<String> = emptyList()) {
             if (uri.isBlank()) {
                 println("@@ANDROID_LAUNCH_REJECT@@ reason=blank_uri title=${info?.title ?: ""}")
                 return
@@ -1187,6 +1192,7 @@ open class MainActivityRuntime : ComponentActivity() {
             }
             currentGame.value = info
             launchedExternally = external
+            launchPlayers = players
             m_szGamefile = uri
             synchronized(vmLifecycleLock) {
                 if (eState.value != EmuState.STOPPED || vmStopInProgress || vmRunLoopActive) {
@@ -1219,7 +1225,7 @@ open class MainActivityRuntime : ComponentActivity() {
             // while the same title launched from our own library applied them correctly.
             // Build a GameInfo for the incoming URI so the external path keys off the same
             // settingsKey the library path does (serial for discs, filename stem otherwise).
-            launchGame(queued, externalGameInfo(queued), external = !restart)
+            launchGame(queued, externalGameInfo(queued), external = !restart, players = pendingExternalPlayers)
         }
 
         /**
@@ -1339,6 +1345,7 @@ open class MainActivityRuntime : ComponentActivity() {
         fun startBios() {
             currentGame.value = null
             m_szGamefile = ""
+            launchPlayers = emptyList()
             // The system menu is not a game: a standard pad, whatever the last game used.
             com.armsx2.PadDeviceClass.forGame(null)
             val shouldStart = synchronized(vmLifecycleLock) {
@@ -1359,7 +1366,7 @@ open class MainActivityRuntime : ComponentActivity() {
                     com.armsx3.Rpcs3Bridge.clearPause()
                     eState.value = EmuState.RUNNING
                     println("@@ANDROID_START_VM@@ kind=bios path=<empty>")
-                    com.armsx2.input.PadRouter.reset()
+                    com.armsx2.input.PadRouter.startSession(launchPlayers)
                     // The BIOS is emulation too: claim the renderer rotation tier so it honours the
                     // Renderer page (global, since there is no game) instead of the launcher's.
                     emulationOwnsOrientation = true
@@ -6371,6 +6378,7 @@ open class MainActivityRuntime : ComponentActivity() {
             intent.removeExtra(RestartActivity.EXTRA_BOOT)
             currentGame.value = null
             pendingLaunchIsRestart = true
+            pendingExternalPlayers = playersFrom(intent)
             pendingExternalLaunch.value = game
             return
         }
@@ -6413,9 +6421,15 @@ open class MainActivityRuntime : ComponentActivity() {
         // path -- so anything launching us with file:// (a file manager, a front-end, adb) failed.
         // DiscGames.launchPath also keeps a second game on a disc image (a "#PS3_GM01" fragment,
         // as recent_games.json exports it) from booting the first.
+        pendingExternalPlayers = playersFrom(intent)
         pendingExternalLaunch.value = com.armsx2.DiscGames.launchPath(uri)
         launchPendingExternalGameIfReady()
     }
+
+    /** The controller order a launch asks for (issue #447). Android answers a wrong type with null. */
+    private fun playersFrom(intent: Intent?): List<String> = com.armsx2.input.SessionPins.clean(
+        runCatching { intent?.getStringArrayExtra(com.armsx2.input.SessionPins.EXTRA_PLAYERS) }.getOrNull(),
+    )
 
     /** Maps a `.cue` sheet to the track file it points at. Returns null for anything that
      *  isn't a resolvable cue, so the caller keeps the original URI. */
