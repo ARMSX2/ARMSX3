@@ -1746,6 +1746,14 @@ void VKGSRender::emit_geometry(u32 sub_index)
 		const u64 alloc_size = REGS(m_ctx)->current_draw_clause.pass_count() * 168;
 		m_vertex_layout_dynamic_offset = m_vertex_layout_ring_info.alloc<8>(alloc_size);
 	}
+	else
+	{
+		// The upload above can replace a view when its data falls outside the 64M the view covers, and
+		// the offsets it returns are then relative to the new view. Later ranges of a draw have to bind
+		// it too, or they read through the old one: Minecraft drew map sections with the vertices of
+		// other sections for single frames (RPCS3 issue 17392). Unchanged views are skipped in bind_uniform.
+		update_descriptors = true;
+	}
 
 	// Update vertex fetch parameters
 	update_vertex_env(sub_index, upload_info);
