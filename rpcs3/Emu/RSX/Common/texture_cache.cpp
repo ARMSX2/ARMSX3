@@ -378,6 +378,20 @@ namespace rsx
 			const bool is_block_transfer = (dst_w == src_w && dst_h == src_h && (src.pitch == dst.pitch || src_h == 1));
 			const bool is_mirror_op = (dst.scale_x < 0.f || dst.scale_y < 0.f);
 
+			// The mip level that would follow the last one copied on the CPU. RSX thread only.
+			static struct { u32 address, pitch; u16 width, height; } s_next_mip{};
+
+			const bool continues_cpu_mip_chain = is_trivial_copy && !is_mirror_op && s_next_mip.address &&
+				dst_address == s_next_mip.address && dst.pitch == s_next_mip.pitch &&
+				dst_w == s_next_mip.width && dst_h == s_next_mip.height;
+
+			const auto copy_on_cpu = [&]()
+			{
+				s_next_mip = { dst_address + dst.pitch * dst_h, dst.pitch, std::max<u16>(dst_w / 2, 1), std::max<u16>(dst_h / 2, 1) };
+				config.fall_back_to_cpu = true;
+				return config;
+			};
+
 			// Always use GPU blit if src or dst is in the surface store
 			if (dst_is_render_target)
 			{
@@ -399,8 +413,16 @@ namespace rsx
 				// NOTE: This case overrides the GPU texture scaling option
 				if (is_block_transfer && !is_mirror_op)
 				{
-					config.fall_back_to_cpu = true;
-					return config;
+					return copy_on_cpu();
+				}
+
+				// The levels of one texture have to end up in the same place. A linear mip chain keeps the pitch of
+				// its first level, so only that one passes for a block transfer above. With the others on the GPU,
+				// sampling the texture had to read them back first, and wait for the GPU to get there: about 4 ms a
+				// frame in Minecraft, which updates its block texture every frame.
+				if (continues_cpu_mip_chain)
+				{
+					return copy_on_cpu();
 				}
 			}
 
