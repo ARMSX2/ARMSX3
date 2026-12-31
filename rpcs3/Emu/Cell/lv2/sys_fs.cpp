@@ -3646,9 +3646,9 @@ error_code sys_fs_disk_free(ppu_thread& ppu, vm::cptr<char> path, vm::ptr<u64> t
 		available = (40ull * 1024 * 1024 * 1024 - mp->sector_size); // Read explanation in cellHddGameCheck
 	}
 
-	// HACK: Hopefully nothing uses this value or once at max because its hacked here:
-	// The total size can change based on the size of the directory
-	const u64 total = available + fs::get_dir_size(local_path, mp->sector_size);
+	// A made-up total: cellFsGetFreeSize drops it. It used to add the size of everything on the device, which
+	// means going through every installed file: 18 to 45 seconds with many games on an SD card.
+	const u64 total = available + (mp == &g_mp_sys_dev_hdd1 ? 0 : 20ull * 1024 * 1024 * 1024);
 
 	ppu.check_state();
 	*total_free = total;
