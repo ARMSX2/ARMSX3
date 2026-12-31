@@ -89,11 +89,13 @@ object DiscordPresence {
         "SBKPS3001" to "https://raw.githubusercontent.com/jpolo1224/sbk-ps3/main/art/discord.png",
         // Super Smash Bros. Brawl, the PS3 port
         "BTSTPS301" to "https://raw.githubusercontent.com/jpolo1224/brawl-ps3/main/art/discord.png",
+        "BTSTPS401" to "https://raw.githubusercontent.com/jpolo1224/mkwii-ps3/main/art/discord.png",
     )
 
     /** Pictures for a second version inside the same package, by title ID and the "pack" its presence.txt names. */
     private val PACK_PICTURES = mapOf(
         ("BTSTPS301" to 1) to "https://raw.githubusercontent.com/jpolo1224/brawl-ps3/main/art/discord-pack1.png",
+        ("BTSTPS401" to 1) to "https://raw.githubusercontent.com/jpolo1224/mkwii-ps3/main/art/discord-pack1.png",
     )
 
     /** The picture for a game on Discord and in the friends list: its own, or the Cover Source's. */
