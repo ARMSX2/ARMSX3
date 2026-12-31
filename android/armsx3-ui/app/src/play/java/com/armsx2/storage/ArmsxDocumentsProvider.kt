@@ -1,9 +1,15 @@
 package com.armsx2.storage
 
+import android.content.Context
+import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.net.Uri
 import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.webkit.MimeTypeMap
@@ -39,12 +45,17 @@ import java.io.FileNotFoundException
  * serve files from the volume they stopped using.
  *
  * Document ids are paths RELATIVE to that root, for the same reason: an absolute id would break
- * the moment the data folder moved, and every id the picker had handed out would dangle.
+ * the moment the data folder moved, and every id the picker had handed out would dangle. They start
+ * with [ID_PREFIX], so the root has an id too: Android cannot address a document whose id is empty,
+ * and with an empty root id the Files app could only say "Can't load content at the moment" (#448).
  */
 class ArmsxDocumentsProvider : android.provider.DocumentsProvider() {
 
     private companion object {
         const val ROOT_ID = "armsx3"
+
+        /** The id of the root folder, and what every id below it starts with. */
+        const val ID_PREFIX = "data:"
 
         val DEFAULT_ROOT_COLUMNS = arrayOf(
             Root.COLUMN_ROOT_ID,
@@ -67,7 +78,23 @@ class ArmsxDocumentsProvider : android.provider.DocumentsProvider() {
         )
     }
 
+    private var authority = ""
+
+    override fun attachInfo(context: Context, info: ProviderInfo) {
+        authority = info.authority
+        super.attachInfo(context, info)
+    }
+
     override fun onCreate(): Boolean = true
+
+    // An open Files window lists a folder again when it hears that the folder changed. Without this a
+    // new folder or a copied game only shows up after leaving the folder and coming back.
+    private fun childrenUri(folder: File): Uri =
+        DocumentsContract.buildChildDocumentsUri(authority, idFor(folder))
+
+    private fun changed(folder: File?) {
+        if (folder != null) context?.contentResolver?.notifyChange(childrenUri(folder), null)
+    }
 
     // ---- root -------------------------------------------------------------------------
 
@@ -99,7 +126,9 @@ class ArmsxDocumentsProvider : android.provider.DocumentsProvider() {
     private fun fileFor(documentId: String): File? {
         val root = rootDir() ?: return null
         val rootPath = root.canonicalFile.path
-        val target = if (documentId.isEmpty()) root else File(root, documentId)
+        // An id handed out before the prefix existed is the bare relative path.
+        val relative = documentId.removePrefix(ID_PREFIX)
+        val target = if (relative.isEmpty()) root else File(root, relative)
         val canonical = runCatching { target.canonicalFile }.getOrNull() ?: return null
         val path = canonical.path
         if (path != rootPath && !path.startsWith("$rootPath/")) return null
@@ -107,11 +136,14 @@ class ArmsxDocumentsProvider : android.provider.DocumentsProvider() {
     }
 
     private fun idFor(file: File): String {
-        val root = rootDir() ?: return ""
+        val root = rootDir() ?: return ID_PREFIX
         val rootPath = root.canonicalFile.path
         val path = runCatching { file.canonicalFile.path }.getOrDefault(file.path)
-        return path.removePrefix(rootPath).trimStart('/')
+        return ID_PREFIX + path.removePrefix(rootPath).trimStart('/')
     }
+
+    /** The data folder itself, which nothing outside the app may delete, rename or move. */
+    private fun isRoot(file: File): Boolean = idFor(file) == ID_PREFIX
 
     override fun queryRoots(projection: Array<out String>?): Cursor {
         val cursor = MatrixCursor(projection ?: DEFAULT_ROOT_COLUMNS)
@@ -119,7 +151,7 @@ class ArmsxDocumentsProvider : android.provider.DocumentsProvider() {
 
         cursor.newRow().apply {
             add(Root.COLUMN_ROOT_ID, ROOT_ID)
-            add(Root.COLUMN_DOCUMENT_ID, "")
+            add(Root.COLUMN_DOCUMENT_ID, ID_PREFIX)
             add(Root.COLUMN_TITLE, "ARMSX3")
             // The path is the summary because a user dropping a 40 GB game in wants to know
             // WHICH volume they are writing to, and internal and SD card look identical here.
@@ -154,13 +186,14 @@ class ArmsxDocumentsProvider : android.provider.DocumentsProvider() {
         val cursor = MatrixCursor(projection ?: DEFAULT_DOCUMENT_COLUMNS)
         val parent = fileFor(parentDocumentId) ?: throw FileNotFoundException("no such folder")
         parent.listFiles()?.sortedBy { it.name.lowercase() }?.forEach { addRow(cursor, it) }
+        context?.contentResolver?.let { cursor.setNotificationUri(it, childrenUri(parent)) }
         return cursor
     }
 
     private fun addRow(cursor: MatrixCursor, file: File) {
         val isDir = file.isDirectory
         var flags = if (isDir) Document.FLAG_DIR_SUPPORTS_CREATE else Document.FLAG_SUPPORTS_WRITE
-        if (file.canWrite()) {
+        if (file.canWrite() && !isRoot(file)) {
             flags = flags or Document.FLAG_SUPPORTS_DELETE or
                 Document.FLAG_SUPPORTS_RENAME or
                 Document.FLAG_SUPPORTS_MOVE
@@ -189,7 +222,12 @@ class ArmsxDocumentsProvider : android.provider.DocumentsProvider() {
         signal: CancellationSignal?,
     ): ParcelFileDescriptor {
         val file = fileFor(documentId) ?: throw FileNotFoundException("no such document")
-        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
+        val access = ParcelFileDescriptor.parseMode(mode)
+        if (access == ParcelFileDescriptor.MODE_READ_ONLY) return ParcelFileDescriptor.open(file, access)
+        // Listed again once the copy is done, for its size.
+        return ParcelFileDescriptor.open(file, access, Handler(Looper.getMainLooper())) {
+            changed(file.parentFile)
+        }
     }
 
     // ---- writes -----------------------------------------------------------------------
@@ -210,6 +248,7 @@ class ArmsxDocumentsProvider : android.provider.DocumentsProvider() {
         }.getOrDefault(false)
 
         if (!ok) throw FileNotFoundException("could not create ${target.name}")
+        changed(parent)
         return idFor(target)
     }
 
@@ -231,15 +270,19 @@ class ArmsxDocumentsProvider : android.provider.DocumentsProvider() {
 
     override fun deleteDocument(documentId: String) {
         val file = fileFor(documentId) ?: throw FileNotFoundException("no such document")
+        if (isRoot(file)) throw FileNotFoundException("the data folder stays")
         val ok = if (file.isDirectory) file.deleteRecursively() else file.delete()
         if (!ok) throw FileNotFoundException("could not delete ${file.name}")
+        changed(file.parentFile)
     }
 
     override fun renameDocument(documentId: String, displayName: String): String {
         val file = fileFor(documentId) ?: throw FileNotFoundException("no such document")
+        if (isRoot(file)) throw FileNotFoundException("the data folder stays")
         val parent = file.parentFile ?: throw FileNotFoundException("no parent")
         val target = uniqueChild(parent, displayName)
         if (!file.renameTo(target)) throw FileNotFoundException("could not rename ${file.name}")
+        changed(parent)
         return idFor(target)
     }
 
@@ -255,10 +298,14 @@ class ArmsxDocumentsProvider : android.provider.DocumentsProvider() {
         targetParentDocumentId: String,
     ): String {
         val source = fileFor(sourceDocumentId) ?: throw FileNotFoundException("no such document")
+        if (isRoot(source)) throw FileNotFoundException("the data folder stays")
         val targetParent = fileFor(targetParentDocumentId)
             ?: throw FileNotFoundException("no such folder")
         val target = uniqueChild(targetParent, source.name)
+        val sourceParent = source.parentFile
         if (!source.renameTo(target)) throw FileNotFoundException("could not move ${source.name}")
+        changed(sourceParent)
+        changed(targetParent)
         return idFor(target)
     }
 
