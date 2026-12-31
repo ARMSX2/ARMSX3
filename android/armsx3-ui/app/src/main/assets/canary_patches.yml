@@ -1771,3 +1771,21 @@ PPU-c7e731bc7f9ff9562d50dafab318f5f87b1242b5:
     Patch:
       - [ be32, 0x00c989f8, 0x3fc00000 ]
 # --- end of Sailor Zombie ---
+
+# BAYONETTA, BLUS30367 -- ours.
+#
+# The game's own bug, also on desktop RPCS3 (RPCS3/rpcs3#2481): for single frames the cape and the
+# hair ribbon fly off or snap to their rest pose. The cloth runs as SPURS jobs. The game step starts
+# them at its end (0x1c7060) and waits for them only at the start of the next step (0x1c6cb0), so
+# what it prepares in between can read cloth that is still being worked out. The slot after the
+# start is a nop; this puts the game's own wait (0x28eb0) there. The later wait then returns at once.
+PPU-fdb78afab78aa27d81cb93e35e4bc73158f25d95:
+  "Cape Flicker Fix":
+    Games:
+      "Bayonetta":
+        BLUS30367: [ All ]
+    Author: "ARMSX3"
+    Notes: "Keeps the cape and the hair ribbon from jumping for single frames."
+    Patch Version: 1.0
+    Patch:
+      - [ be32, 0x001c7064, 0x4be61e4d ] # nop -> bl 0x28eb0
