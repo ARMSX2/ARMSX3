@@ -380,6 +380,17 @@ namespace VKZeroFG
 			std::array<OwnedImage, COUNT> outputs;
 			std::array<bool, COUNT> output_busy = {};
 			std::array<bool, COUNT> output_initialized = {};
+			/// The other pictures of a pair, made with the first one asked for (x3, x4: the engine makes them in one pass for less)
+			/// and kept until the presenter asks for each. Once another pair is asked for, those not wanted are free again.
+			struct Ahead
+			{
+				bool valid = false;
+				uint64_t previous_source_id = 0;
+				uint64_t current_source_id = 0;
+				u32 frame_index = 0;
+				u32 frame_count = 0;
+			};
+			std::array<Ahead, COUNT> ahead = {};
 			VkImageUsageFlags output_usage = 0;
 			VkExtent2D extent = {};
 			u32 pool_high_water = 0;
@@ -1033,7 +1044,7 @@ namespace VKZeroFG
 		/// The engine on device B, built for a PS2-sized frame. Auto takes the fast paths device B
 		/// has enabled; when it is refused, the portable Compat form gets one try, as the
 		/// integration guide says.
-		/// The engine: ZeroFG 1.2 has one, RZ+ (the core's ReallyZero).
+		/// The engine: ZeroFG has one, RZ+ (the core's ReallyZero).
 		zerofg::Mode ConfiguredMode()
 		{
 			return zerofg::Mode::kReallyZero;
@@ -1550,6 +1561,27 @@ namespace VKZeroFG
 			}
 			GenerationContext& context = *s.generation;
 
+			// This picture may have been made with the first one of its pair. What is left of another pair or size was not wanted.
+			u32 selected = GenerationContext::COUNT;
+			for (u32 i = 0; i < GenerationContext::COUNT; i++)
+			{
+				GenerationContext::Ahead& ahead = context.ahead[i];
+				if (!ahead.valid)
+					continue;
+				if (ahead.previous_source_id != request.previous_source_id || ahead.current_source_id != request.current_source_id ||
+					ahead.frame_count != request.frame_count || context.extent.width != request.extent.width ||
+					context.extent.height != request.extent.height)
+				{
+					ahead.valid = false;
+					context.output_busy[i] = false;
+				}
+				else if (ahead.frame_index == request.frame_index)
+				{
+					selected = i;
+				}
+			}
+			const bool made_ahead = selected != GenerationContext::COUNT;
+
 			// A new picture size: the engine and the Synthetic pool follow it, between Generations.
 			if (context.extent.width != request.extent.width || context.extent.height != request.extent.height)
 			{
@@ -1579,8 +1611,7 @@ namespace VKZeroFG
 				return fail(FailureStage::kPreparationYield);
 			}
 
-			u32 selected = GenerationContext::COUNT;
-			for (u32 i = 0; i < GenerationContext::COUNT; i++)
+			for (u32 i = 0; !made_ahead && i < GenerationContext::COUNT; i++)
 			{
 				if (!context.output_busy[i])
 				{
@@ -1591,7 +1622,25 @@ namespace VKZeroFG
 			}
 			if (selected == GenerationContext::COUNT)
 				return fail(FailureStage::kSyntheticPool);
-			const auto release_before_submit = [&context, selected]() { context.output_busy[selected] = false; };
+			// With the first picture of a pair, the ones after it where as many outputs are free.
+			std::array<u32, ZeroFGIndependentPresenter::kZeroFGMfgMaxN> together = {selected};
+			u32 together_count = 1;
+			if (!made_ahead && request.frame_index + 1 < request.frame_count)
+			{
+				const u32 wanted = request.frame_count - request.frame_index;
+				if (wanted <= together.size() && wanted <= s.engine->PicturesTogether())
+				{
+					for (u32 i = 0; i < GenerationContext::COUNT && together_count < wanted; i++)
+					{
+						if (!context.output_busy[i])
+							together[together_count++] = i;
+					}
+					if (together_count < wanted)
+						together_count = 1;
+				}
+			}
+			// A picture already made stays kept for the next time it is asked for.
+			const auto release_before_submit = [&context, selected, made_ahead]() { context.output_busy[selected] = made_ahead; };
 			u32 occupancy = 0;
 			for (bool busy : context.output_busy)
 				occupancy += busy;
@@ -1633,15 +1682,17 @@ namespace VKZeroFG
 			}
 			f.vkCmdPipelineBarrier(command.buffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
 				VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 2, reals);
-			if (!context.output_initialized[selected])
+			for (u32 k = 0; k < together_count; k++)
 			{
+				if (context.output_initialized[together[k]])
+					continue;
 				VkImageMemoryBarrier initialize = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
 				initialize.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 				initialize.newLayout = FRAME_LAYOUT;
 				initialize.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 				initialize.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
 				initialize.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-				initialize.image = context.outputs[selected].image;
+				initialize.image = context.outputs[together[k]].image;
 				initialize.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
 				f.vkCmdPipelineBarrier(command.buffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
 					VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1, &initialize);
@@ -1662,23 +1713,57 @@ namespace VKZeroFG
 				wrapped.active_rect = {0, 0, request.extent.width, request.extent.height};
 				return wrapped;
 			};
-			zerofg::Image output = {};
-			output.image = context.outputs[selected].image;
-			output.view = context.outputs[selected].view;
-			output.layout = FRAME_LAYOUT;
-			output.format = FRAME_FORMAT;
-			output.width = request.extent.width;
-			output.height = request.extent.height;
-			output.usage = context.output_usage;
-			output.creation_facts_known = true;
-			output.active_rect = {0, 0, request.extent.width, request.extent.height};
+			const auto wrap_output = [&context, &request](u32 index) {
+				zerofg::Image output = {};
+				output.image = context.outputs[index].image;
+				output.view = context.outputs[index].view;
+				output.layout = FRAME_LAYOUT;
+				output.format = FRAME_FORMAT;
+				output.width = request.extent.width;
+				output.height = request.extent.height;
+				output.usage = context.output_usage;
+				output.creation_facts_known = true;
+				output.active_rect = {0, 0, request.extent.width, request.extent.height};
+				return output;
+			};
 			// RPCS3's overlays never enter the pair: the HUD handoff carries them as a layer for the Post, not as ZeroGS's planes.
 			const zerofg::Image real_previous = wrap_real(request.previous_image, request.previous_view, request.previous_layout,
 				request.previous_source_id);
 			const zerofg::Image real_current = wrap_real(request.current_image, request.current_view, request.current_layout,
 				request.current_source_id);
-			const zerofg::Status status =
-				s.engine->Interpolate(command.buffer, selected, real_previous, real_current, request.phase, output);
+			// A recording the engine has made moves its memory of the pair on, so it must not be thrown away: the queue is taken
+			// before it and held through the submission.
+			const uint64_t queue_request_ns = NowNs();
+			const u32 family = device->queue_family_graphics_compute();
+			const u32 queue_index = device->queue_index_zerofg_presenter();
+			std::optional<VulkanDevice::Queue::Acquisition> queue = device->TryAcquireQueue(family, queue_index);
+			while (!queue && request.queue_commit_allowed && request.queue_commit_allowed())
+			{
+				std::this_thread::yield();
+				queue = device->TryAcquireQueue(family, queue_index);
+			}
+			if (queue && request.queue_commit_allowed && !request.queue_commit_allowed())
+				queue.reset();
+			result.queue_wait_ns = NowNs() - queue_request_ns;
+			if (!queue || s.kit_device_b->RejectZeroFGSubmitAfterTeardownIdle())
+			{
+				f.vkResetCommandPool(device->device(), command.pool, 0);
+				release_before_submit();
+				return fail(FailureStage::kQueueBusy);
+			}
+			zerofg::Status status = zerofg::Status::kSuccess;
+			if (!made_ahead)
+			{
+				std::array<float, together.size()> phases = {};
+				std::array<zerofg::Image, together.size()> pictures = {};
+				for (u32 k = 0; k < together_count; k++)
+				{
+					phases[k] = k ? static_cast<float>(request.frame_index + k) / static_cast<float>(request.frame_count) : request.phase;
+					pictures[k] = wrap_output(together[k]);
+				}
+				status = s.engine->Interpolate(command.buffer, selected, real_previous, real_current, phases.data(), pictures.data(),
+					together_count);
+			}
 			if (status != zerofg::Status::kSuccess)
 			{
 				f.vkResetCommandPool(device->device(), command.pool, 0);
@@ -1725,36 +1810,24 @@ namespace VKZeroFG
 			submit.pCommandBuffers = &command.buffer;
 			submit.signalSemaphoreCount = signal_sync_fd ? 2 : 1;
 			submit.pSignalSemaphores = signal_semaphores;
-			const uint64_t queue_request_ns = NowNs();
-			{
-				const u32 family = device->queue_family_graphics_compute();
-				const u32 index = device->queue_index_zerofg_presenter();
-				std::optional<VulkanDevice::Queue::Acquisition> queue = device->TryAcquireQueue(family, index);
-				while (!queue && request.queue_commit_allowed && request.queue_commit_allowed())
-				{
-					std::this_thread::yield();
-					queue = device->TryAcquireQueue(family, index);
-				}
-				if (queue && request.queue_commit_allowed && !request.queue_commit_allowed())
-					queue.reset();
-				if (!queue || s.kit_device_b->RejectZeroFGSubmitAfterTeardownIdle())
-				{
-					result.queue_wait_ns = NowNs() - queue_request_ns;
-					f.vkResetCommandPool(device->device(), command.pool, 0);
-					release_before_submit();
-					return fail(FailureStage::kQueueBusy);
-				}
-				const uint64_t submit_begin_ns = NowNs();
-				result.queue_wait_ns = submit_begin_ns - queue_request_ns;
-				vk_result = f.vkQueueSubmit(queue->queue(), 1, &submit, VK_NULL_HANDLE);
-				result.submit_host_ns = NowNs() - submit_begin_ns;
-			}
+			const uint64_t submit_begin_ns = NowNs();
+			vk_result = f.vkQueueSubmit(queue->queue(), 1, &submit, VK_NULL_HANDLE);
+			result.submit_host_ns = NowNs() - submit_begin_ns;
+			queue.reset();
 			if (vk_result != VK_SUCCESS)
 			{
 				release_before_submit();
 				return fail_vk(FailureStage::kQueueSubmit, vk_result);
 			}
 			result.submission_accepted = true;
+			context.ahead[selected].valid = false;
+			for (u32 k = 1; k < together_count; k++)
+			{
+				context.output_busy[together[k]] = true;
+				context.output_initialized[together[k]] = true;
+				context.ahead[together[k]] = {
+					true, request.previous_source_id, request.current_source_id, request.frame_index + k, request.frame_count};
+			}
 			command.signal_value = signal_value;
 			command.submit_time_ns = NowNs();
 			command.submitted = true;

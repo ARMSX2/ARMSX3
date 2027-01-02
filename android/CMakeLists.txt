@@ -137,7 +137,7 @@ set_property(SOURCE "${CMAKE_SOURCE_DIR}/rpcs3/Emu/Cell/SPUCommonRecompiler.cpp"
 # ---------------------------------------------------------------------------
 # ZeroFG: frame generation on its own Vulkan 1.3 device (rpcs3/Emu/RSX/VK/ZeroFG/)
 #
-# The engine is the ZeroFG library (https://github.com/hy300leosquizz-ctrl/ZeroFG,
+# The engine is the ZeroFG library (https://github.com/ZeroFGLabs/ZeroFG,
 # Apache-2.0 OR GPL-2.0-or-later, taken here under the GPL). ZEROFG_SOURCE_DIR points at a local
 # checkout; without one the pinned commit is fetched. The presenter side is the same repository's
 # portable host kit (host/portable), which builds the ZeroFG Independent Presenter unchanged and
@@ -177,12 +177,12 @@ if(ARMSX3_ENABLE_ZEROFG AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
         set(_zerofg_root "${ZEROFG_SOURCE_DIR}")
     else()
         FetchContent_Declare(zerofg
-            GIT_REPOSITORY https://github.com/hy300leosquizz-ctrl/ZeroFG.git
-            # ZeroFG by Leosquizz (hy300leosquizz-ctrl); 1.3 contributed by him in PR #396.
-            # ZeroFG 1.3.0 (RZ+ with HUD S.H.I.E.L.D., Motion R.A.N.G.E. and Clean S.C.O.U.T., x2 to x4),
+            GIT_REPOSITORY https://github.com/ZeroFGLabs/ZeroFG.git
+            # ZeroFG by Leosquizz (hy300leosquizz-ctrl) and ZeroFGLabs; 1.3 contributed by him in PR #396.
+            # ZeroFG 1.4.0 and one presenter fix after it (RZ+ with Motion M.E.D.I.C., HUD S.H.I.E.L.D. 2.0 and Scene C.U.T., x2 to x4),
             # dual-licensed Apache-2.0 OR GPL-2.0-or-later. The commit, not a tag: a tag can be moved to
             # other code after review. ios/core/CMakeLists.txt pins the same commit.
-            GIT_TAG 2d15f6e935aae056fabb57a8fde196475fb92a77)
+            GIT_TAG e4966bf68bdc3ac22485ab85d13c668935e0b14c)
         FetchContent_MakeAvailable(zerofg)
         set(_zerofg_root "${zerofg_SOURCE_DIR}")
     endif()

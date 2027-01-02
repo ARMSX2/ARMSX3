@@ -107,10 +107,10 @@ if(IOS)
     include(FetchContent)
     # Fetched only: the add_subdirectory calls below build it.
     FetchContent_Declare(armsx3_zerofg
-        GIT_REPOSITORY https://github.com/hy300leosquizz-ctrl/ZeroFG.git
-        # The commit android/CMakeLists.txt pins (ZeroFG 1.3.0). Move both together.
-        # ZeroFG by Leosquizz (hy300leosquizz-ctrl); 1.3 contributed by him in PR #396.
-        GIT_TAG 2d15f6e935aae056fabb57a8fde196475fb92a77
+        GIT_REPOSITORY https://github.com/ZeroFGLabs/ZeroFG.git
+        # The commit android/CMakeLists.txt pins (ZeroFG 1.4.0 and one presenter fix). Move both together.
+        # ZeroFG by Leosquizz (hy300leosquizz-ctrl) and ZeroFGLabs; 1.3 contributed by him in PR #396.
+        GIT_TAG e4966bf68bdc3ac22485ab85d13c668935e0b14c
         SOURCE_SUBDIR fetch-only)
     FetchContent_MakeAvailable(armsx3_zerofg)
     set(_armsx3_zerofg_root "${armsx3_zerofg_SOURCE_DIR}")
